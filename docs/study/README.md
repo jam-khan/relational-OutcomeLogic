@@ -150,7 +150,11 @@ Keep the following boundaries visible in your notes:
   Its extension to arbitrary scalar models remains separate work.
 - Ranked mixed scheduling requires strict natural-rank descent on supported
   unilateral steps. An almost-surely terminating but unbounded unilateral phase
-  is not automatically covered. A separate one-sided rule uses whole-loop losslessness.
+  is covered separately by asynchronous distributional reconstruction, with
+  normalized observers and an explicit phase-completion proof. Study
+  `AsyncReconstruction/Prefetch.lean`, then `Retry.lean` and `Boundary.lean`;
+  [the guide](../loop-alignment.md#asynchronous-distributional-reconstruction)
+  explains why both progress and control of the observer are needed.
 - The scalar construction uses total summation semirings and explicit increasing-limit
   laws. It does not implement every partial algebra in TOPLAS, continuous sampling,
   or infinite-word traces.

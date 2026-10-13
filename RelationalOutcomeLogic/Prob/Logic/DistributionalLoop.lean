@@ -9,7 +9,8 @@ commuting square and support-wise agreement of guards lift to the increasing
 limit of loop approximants. This rule does not assume termination, bounded
 runtimes, or a probability bound. It synchronizes semantic body steps: internal
 scheduler events must first be justified as one body, for example with the
-ranked asynchronous rule. It is not an unrestricted asynchronous rule.
+ranked asynchronous rule. `Logic.AsyncReconstruction` supplies a separate mixed
+asynchronous rule with distribution-valued observers and explicit phase progress.
 -/
 
 namespace RelOL.Prob

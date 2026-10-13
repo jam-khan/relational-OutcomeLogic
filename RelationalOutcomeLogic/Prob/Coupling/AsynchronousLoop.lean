@@ -1,5 +1,7 @@
 import RelationalOutcomeLogic.Algebra.Alignment
+import RelationalOutcomeLogic.Algebra.ENNReal.Sequencing
 import RelationalOutcomeLogic.Prob.Semantics.Loop
+import RelationalOutcomeLogic.Prob.Semantics.RankedObservation
 import RelationalOutcomeLogic.Prob.Coupling.Observation
 
 /-!
@@ -85,16 +87,11 @@ end AsyncSchedule
 
 /-- Pointwise comparison is needed only where the input weight is supported. -/
 theorem bind_le_bind_on_support (μ : Weight σ) {f q : σ → Weight τ}
-    (h : ∀ s ∈ Weight.support μ, f s ≤ q s) : Weight.bind μ f ≤ Weight.bind μ q := by
-  intro t
-  apply ENNReal.tsum_le_tsum
-  intro s
-  by_cases hs : μ s = 0
-  · simp [hs]
-  · exact mul_le_mul_right (h s hs t) (μ s)
+    (h : ∀ s ∈ Weight.support μ, f s ≤ q s) : Weight.bind μ f ≤ Weight.bind μ q :=
+  Weight.bind_le_bind_on_support μ h
 
-/-- Removing rank-decreasing stutters preserves the full terminating projection.
-The original fuel decreases on genuine steps; the rank decreases on stutters. -/
+/-- Deterministic projection is a special case of distribution-valued ranked
+observation. Removing silent steps preserves the full terminating projection. -/
 theorem pushforward_loopSem (π : σ → τ) (P : σ → Prop)
     (G : σ → Prop) (K : σ → Weight σ) (g : τ → Prop) (k : τ → Weight τ)
     (rank : σ → ℕ)
@@ -106,76 +103,19 @@ theorem pushforward_loopSem (π : σ → τ) (P : σ → Prop)
         ∀ t ∈ Weight.support (K s), rank t < rank s))
     (s : σ) (hs : P s) :
     pushforward π (loopSem G K s) = loopSem g k (π s) := by
-  have upper : ∀ n s, P s →
-      pushforward π (loopIter G K n s) ≤ loopSem g k (π s) := by
-    intro n
-    induction n with
-    | zero =>
-        intro s _
-        rw [loopIter_zero, pushforward_zero]
-        exact bot_le
-    | succ n ih =>
-        intro s hs
-        by_cases hG : G s
-        · rw [loopIter_succ_pos hG, pushforward_bind]
-          calc
-            Weight.bind (K s) (fun t => pushforward π (loopIter G K n t))
-                ≤ Weight.bind (K s) (fun t => loopSem g k (π t)) :=
-              bind_le_bind_on_support _ fun t ht => ih t (hinv s hs hG t ht)
-            _ = Weight.bind (pushforward π (K s)) (loopSem g k) :=
-              (bind_pushforward π (K s) (loopSem g k)).symm
-            _ = loopSem g k (π s) := by
-              rcases hstep s hs hG with ⟨hg, hmap⟩ | ⟨hmap, _⟩
-              · rw [hmap, ← loopSem_pos hg]
-              · rw [hmap, Weight.pure_bind]
-        · rw [loopIter_succ_neg hG, pushforward_pure, loopSem_neg (hdone s hs hG)]
-  have lower : ∀ n s, P s →
-      loopIter g k n (π s) ≤ pushforward π (loopSem G K s) := by
-    intro n
-    induction n with
-    | zero =>
-        intro s _
-        rw [loopIter_zero]
-        exact bot_le
-    | succ n ih =>
-        have aux : ∀ r s, rank s = r → P s →
-            loopIter g k (n + 1) (π s) ≤ pushforward π (loopSem G K s) := by
-          intro r
-          induction r using Nat.strong_induction_on with
-          | h r ihr =>
-              intro s hrs hs
-              by_cases hG : G s
-              · rw [loopSem_pos hG, pushforward_bind]
-                rcases hstep s hs hG with ⟨hg, hmap⟩ | ⟨hmap, hdecr⟩
-                · rw [loopIter_succ_pos hg]
-                  calc
-                    Weight.bind (k (π s)) (loopIter g k n)
-                        = Weight.bind (pushforward π (K s)) (loopIter g k n) := by rw [hmap]
-                    _ = Weight.bind (K s) (fun t => loopIter g k n (π t)) :=
-                      bind_pushforward π (K s) (loopIter g k n)
-                    _ ≤ Weight.bind (K s) (fun t => pushforward π (loopSem G K t)) :=
-                      bind_le_bind_on_support _ fun t ht => ih t (hinv s hs hG t ht)
-                · calc
-                    loopIter g k (n + 1) (π s)
-                        = Weight.bind (Weight.pure (π s)) (loopIter g k (n + 1)) :=
-                      (Weight.pure_bind _ _).symm
-                    _ = Weight.bind (pushforward π (K s)) (loopIter g k (n + 1)) := by rw [hmap]
-                    _ = Weight.bind (K s) (fun t => loopIter g k (n + 1) (π t)) :=
-                      bind_pushforward π (K s) (loopIter g k (n + 1))
-                    _ ≤ Weight.bind (K s) (fun t => pushforward π (loopSem G K t)) := by
-                      apply bind_le_bind_on_support
-                      intro t ht
-                      exact ihr (rank t) (by simpa only [hrs] using hdecr t ht)
-                        t rfl (hinv s hs hG t ht)
-              · rw [loopIter_succ_neg (hdone s hs hG), loopSem_neg hG, pushforward_pure]
-        exact fun s hs => aux (rank s) s rfl hs
-  apply le_antisymm
-  · have hlim : pushforward π (loopSem G K s) =
-        ⨆ n, pushforward π (loopIter G K n s) :=
-      pushforward_iSup π _ (fun _ _ hij => loopIter_monotone G K hij s)
-    rw [hlim]
-    exact iSup_le fun n => upper n s hs
-  · exact iSup_le fun n => lower n s hs
+  have h := bind_loopSem_ranked (fun t => Weight.pure (π t)) P G K g k rank hinv
+    (fun t ht hG a ha => by
+      rw [Weight.support_pure, Set.mem_singleton_iff] at ha
+      exact ha ▸ hdone t ht hG)
+    (fun t ht hG => by
+      rcases hstep t ht hG with ⟨hg, hmap⟩ | ⟨hmap, hdecr⟩
+      · refine Or.inl ⟨?_, ?_⟩
+        · intro a ha
+          rw [Weight.support_pure, Set.mem_singleton_iff] at ha
+          exact ha ▸ hg
+        · simpa only [pushforward, Weight.pure_bind] using hmap
+      · exact Or.inr ⟨hmap, hdecr⟩) s hs
+  simpa only [pushforward, Weight.pure_bind] using h
 
 namespace AsyncSchedule
 

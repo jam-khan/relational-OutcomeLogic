@@ -6,6 +6,9 @@ import RelationalOutcomeLogic.Examples.Compiler.Correctness
 import RelationalOutcomeLogic.Examples.Compiler.Lowering
 import RelationalOutcomeLogic.Examples.Probability.AlgebraBoundaries
 import RelationalOutcomeLogic.Examples.Probability.AsynchronousLoops
+import RelationalOutcomeLogic.Examples.Probability.AsyncReconstruction.Boundary
+import RelationalOutcomeLogic.Examples.Probability.AsyncReconstruction.Prefetch
+import RelationalOutcomeLogic.Examples.Probability.AsyncReconstruction.Retry
 import RelationalOutcomeLogic.Examples.Probability.Coins
 import RelationalOutcomeLogic.Examples.Probability.GeometricRetry
 import RelationalOutcomeLogic.Examples.Probability.GuardedUnrolling

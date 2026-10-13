@@ -7,6 +7,7 @@ import RelationalOutcomeLogic.Prob.Coupling.Restriction
 import RelationalOutcomeLogic.Prob.Coupling.Support
 import RelationalOutcomeLogic.Prob.Coupling.SynchronousLoop
 import RelationalOutcomeLogic.Prob.Logic.Assertions
+import RelationalOutcomeLogic.Prob.Logic.AsyncReconstruction
 import RelationalOutcomeLogic.Prob.Logic.Convergence
 import RelationalOutcomeLogic.Prob.Logic.Cost
 import RelationalOutcomeLogic.Prob.Logic.DistributionalLoop
@@ -23,6 +24,8 @@ import RelationalOutcomeLogic.Prob.Semantics.ExpectedCost
 import RelationalOutcomeLogic.Prob.Semantics.ExpectedTermination
 import RelationalOutcomeLogic.Prob.Semantics.Loop
 import RelationalOutcomeLogic.Prob.Semantics.LoopOutcomes
+import RelationalOutcomeLogic.Prob.Semantics.ProbabilisticObservation
+import RelationalOutcomeLogic.Prob.Semantics.RankedObservation
 import RelationalOutcomeLogic.Prob.Transformations.GuardedUnroll
 
 /-! # Concrete probabilistic semantics, coupling logic, and refutation -/

@@ -89,6 +89,19 @@ out an infinite unilateral phase; it is stronger than almost-sure termination of
 an unbounded retry phase. Joint steps may reset the rank, and the two programs may
 still diverge together.
 
+Distributional reconstruction uses two stochastic observers of a common control
+state; a ready-phase observer can retain a hidden history-dependent sample:
+
+| Declaration | Reading target / assumptions | Source |
+| --- | --- | --- |
+| `RelOL.Prob.bind_loopSem_ranked` | Replace a deterministic projection by a distribution-valued observer; local silent squares decrease rank. No normalization needed. | [Prob/Semantics/RankedObservation](../../RelationalOutcomeLogic/Prob/Semantics/RankedObservation.lean) |
+| `RelOL.Prob.bind_loopSem_of_silent_probability` | Normalized observer, local squares, and almost-sure silent-phase completion give the same original-loop correspondence. | [Prob/Semantics/ProbabilisticObservation](../../RelationalOutcomeLogic/Prob/Semantics/ProbabilisticObservation.lean) |
+| `RelOL.Prob.quad_reconstruct_while_ranked`, `quad_reconstruct_while_probabilistic` | Each observer advances or waits independently; terminal reconstruction yields a relational contract on arbitrary initial mixtures. | [Prob/Logic/AsyncReconstruction](../../RelationalOutcomeLogic/Prob/Logic/AsyncReconstruction.lean) |
+| `RelOL.Prob.AsyncReconstruction.Retry.retry_quad` | Local hidden launch/commit squares and a reciprocal phase potential verify the flat retrying prefetch loop. | [AsyncReconstruction/Retry](../../RelationalOutcomeLogic/Examples/Probability/AsyncReconstruction/Retry.lean) |
+
+Read `Boundary.unbounded_observation_lost` before dropping observer normalization:
+even finite expected phase duration does not justify arbitrary unbounded observers.
+
 The ENNReal outcome-family rule is a separate API for arbitrary outcome assertions:
 
 | Declaration | Reading target / assumptions | Source |

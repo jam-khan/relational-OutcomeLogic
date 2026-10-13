@@ -14,6 +14,16 @@ open scoped ENNReal
 
 variable {α β γ : Type*}
 
+/-- Continuations need only be ordered on outcomes that can be sampled. -/
+theorem bind_le_bind_on_support (μ : Weight α) {f k : α → Weight β}
+    (h : ∀ a ∈ support μ, f a ≤ k a) : bind μ f ≤ bind μ k := by
+  intro b
+  apply ENNReal.tsum_le_tsum
+  intro a
+  by_cases ha : μ a = 0
+  · simp [ha]
+  · exact mul_le_mul_right (h a ha b) _
+
 theorem bind_comm (μ : Weight α) (ν : Weight β) (f : α → β → Weight γ) :
     bind μ (fun a => bind ν (f a)) = bind ν (fun b => bind μ (fun a => f a b)) := by
   funext c

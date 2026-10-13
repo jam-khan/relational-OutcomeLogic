@@ -30,11 +30,12 @@ RelationalOutcomeLogic/
 │   ├── Metatheory.lean, Refutation.lean
 │   └── Loops/         Asynchronous
 ├── Prob/
-│   ├── Semantics/     Commands, Loop, LoopOutcomes, ExpectedCost, ExpectedTermination
+│   ├── Semantics/     Commands, Loop, LoopOutcomes, ExpectedCost, ExpectedTermination,
+│   │                  RankedObservation, ProbabilisticObservation
 │   ├── Coupling/      Basic, Assertions, Observation, Restriction, Support,
 │   │                  SynchronousLoop, AsynchronousLoop, Expectation
 │   ├── Logic/         Assertions, Judgment, Rules, OneSided, FiniteOutcomes,
-│   │                  DistributionalLoop, Convergence, OutcomeLoop, Cost
+│   │                  DistributionalLoop, AsyncReconstruction, Convergence, OutcomeLoop, Cost
 │   ├── Refutation/    EventMass, Certificate, Observation
 │   └── Transformations/ GuardedUnroll
 ├── Subsumption/
@@ -46,6 +47,7 @@ RelationalOutcomeLogic/
 │   ├── Set/           Noninterference/, AsynchronousCountdown
 │   ├── Probability/   Coins, MassDeficit, GeometricRetry, RetryCoupling,
 │   │                  GuardedUnrolling, AsynchronousLoops, AlgebraBoundaries
+│   │   ├── AsyncReconstruction/  Prefetch, Retry, Boundary
 │   │   ├── OutcomeLoops/  Rejection, Quantitative, Boundary, CostBoundary
 │   │   ├── Search/    Programs, Alignment, OutcomeContract, Cost,
 │   │                  CachedRandomness, Case
@@ -70,7 +72,7 @@ layers and examples; narrow imports can avoid unrelated developments.
 
 ## Planned development PRs
 
-Each row is a separate locally committed reviewable change. PR1 and PR2 are
+Each row is a separate locally committed reviewable change. PR1–PR3 are
 implemented; later PRs start after review and may refine their scope from that evidence.
 
 | PR | Scope | Acceptance target |
@@ -93,6 +95,17 @@ no executable instrumentation or wall-clock claim is implicit. The two-sided
 cost contract carries separate budgets alongside an arbitrary relational outcome
 assertion, rather than a general bound on the difference between two runtimes.
 See [the rules and their obligations](weighted-semantics.md#compositional-expected-cost).
+
+PR3 adds mixed asynchronous reconstruction through two distribution-valued
+observers of a common control state. Ranked silent phases work over raw ENNReal
+weights. Almost-sure silent phases use normalized observers and a phase completion
+proof; PR2's finite expected-step potential is one way to provide that proof.
+The correspondence concerns each original flat loop, not only an accelerated
+block program. A history-dependent prefetcher and its retrying implementation are
+checked clients. This does not automatically transform the existing decoder or
+worker-pool proofs into new asynchronous derivations. Read
+[the reconstruction rule](loop-alignment.md#asynchronous-distributional-reconstruction)
+for the local obligations and boundaries.
 
 ## Dependency boundaries
 

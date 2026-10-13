@@ -199,10 +199,14 @@ the client reverses the observed equality when presenting full scan on the left.
 | `CostQuad.while_fam` | Outcome-family premises plus local cost/potential inequalities and exit budgets | Relational output assertion and separate expected cost budgets retained together |
 | `costSem_le_of_potential` | Continuing steps pay their charge while preserving the expected potential; exits pay the terminal potential | Expected stopped-prefix work plus terminal continuation bounded by the initial potential |
 | `loopSem_probability_of_potential` | Normalized body transitions, unit drift, and finite initial potential | Almost-sure termination |
+| `quad_reconstruct_while_ranked` | Two distribution-valued observers; local visible/silent squares; decreasing rank for each observer's silent steps; exit reconstruction | Full-loop reconstruction for arbitrary valid initial mixtures |
+| `quad_reconstruct_while_probabilistic` | Local observation squares, normalized observers, and almost-sure completion of each silent phase | Full-loop reconstruction with unbounded stochastic waiting phases |
 
-The mixed rule permits joint divergence and arbitrary rank resets on joint steps.
-It does not cover unbounded stochastic unilateral phases merely from almost-sure
-termination. See [loop alignment](loop-alignment.md) for boundary examples.
+The original mixed coupling rule permits joint divergence and arbitrary rank
+resets on joint steps. Its rank does not cover unbounded stochastic unilateral
+phases. The distributional reconstruction rule supplies a separate phase-based
+proof: normalized observers and phase completion justify erasing those steps.
+See [loop alignment](loop-alignment.md) for the precise distinction.
 
 The outcome-family rule is in `Prob.Logic.OutcomeLoop`. Its convergence helpers
 in `Prob.Logic.Convergence` cover exact weights, masses, terminal expectations,
@@ -219,6 +223,20 @@ combined loop rule to rejection sampling and sequences a priced reporting step.
 `OutcomeLoops.CostBoundary` checks partially returning composition, loss of
 normalization, and zero-cost divergence. See the
 [expected-cost contract](weighted-semantics.md#compositional-expected-cost).
+
+`Prob.Logic.AsyncReconstruction` provides the two asynchronous reconstruction
+rules. Their semantic cores are `bind_loopSem_ranked` and
+`bind_loopSem_of_silent_probability`; the latter's phase premise can be discharged
+by `bind_loopSem_of_silent_potential`. The prefetch clients live under
+`Examples.Probability.AsyncReconstruction`:
+
+| Result | Declaration relative to `RelOL.Prob.AsyncReconstruction` |
+| --- | --- |
+| Hidden, history-dependent prefetch law from local launch/commit squares | `Prefetch.prefetch_quad`, `Prefetch.run_eq_reference` |
+| Retry phases proved by PR2's local potential | `Retry.phase_expected_steps_le`, `Retry.phase_probability` |
+| Full retrying event-loop law and termination | `Retry.retry_quad`, `Retry.run_eq_reference`, `Retry.run_probability` |
+| Retry self-loops cannot satisfy strict rank descent | `Retry.no_strict_silent_rank` |
+| Progress and bounded-observer failure cases | `Retry.run_zero_success`, `Boundary.stalled_observation_lost`, `Boundary.unbounded_observation_lost` |
 
 ## Parallel scientific sampling
 

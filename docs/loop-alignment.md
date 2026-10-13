@@ -1,9 +1,10 @@
 # Guarded unrolling and ranked asynchronous loops
 
-The alignment development has two distinct results: a semantics-preserving block
-transformation and mixed left/right/joint execution with proved terminal marginals.
-The latter is now proved generically over admissible ordered summation semirings,
-as well as being available through the existing Set and probability APIs.
+The alignment development includes guarded block transformation, mixed execution
+with exact terminal couplings, and asynchronous distributional reconstruction.
+Ranked state couplings are proved generically over admissible ordered summation
+semirings. The distribution-valued observation rules below use ENNReal weights;
+their probabilistic variant also handles almost-surely completed retry phases.
 
 ## Guarded two-iteration unrolling
 
@@ -120,16 +121,110 @@ their scalar-parametric counterparts live in `Algebra/Weighted/Observation.lean`
 `Generic/Loops/Support.lean` contains the weighted unfolding and support-invariant
 lemmas. The ranked full-loop projection theorems remain in the asynchronous modules.
 
-The rule supports ranked finite catch-up between joint steps. It does not yet support
-unilateral phases with an unbounded number of iterations that terminate only almost
-surely. Those need a more general phase-losslessness theorem. The existing standalone
-one-sided loop rule can handle such phases against skip, but does not automatically
-compose them into this mixed schedule.
+The original `AsyncSchedule` rule supports ranked finite catch-up between joint
+steps. Its natural-rank premise does not cover unbounded retry phases. The separate
+distributional-observer rule below supplies almost-sure phase erasure without
+changing the original coupling API.
 
-Random draws in the current clients align jointly. Sampling later against an already
+Random draws in the original coupling clients align jointly. Sampling later against an already
 fixed passive value must still satisfy the one-sided coupling obligation; the scheduler
 does not provide anticipatory sampling. More general control-state scheduling and
 arbitrary fair schedulers remain extensions; alignment completeness is outside the plan.
+
+## Asynchronous distributional reconstruction
+
+`Prob/Logic/AsyncReconstruction.lean` allows hidden random state to be reconstructed
+while either program waits. A proof supplies a common control state `s : σ`, its
+guard `G`, transition kernel `K`, invariant `P`, and two **distribution-valued**
+observers `C : σ → Weight α` and `D : σ → Weight β`. These observers need not be
+deterministic projections. They retain the conditional joint laws of hidden state.
+
+For each observer, each active control step is either:
+
+- **Visible:** all states supported by the observer enable the corresponding
+  program guard, and `K(s) >>= C = C(s) >>= k` reproduces its body step.
+- **Silent:** `K(s) >>= C = C(s)` preserves that observer's entire law.
+
+The two observers choose independently: left-only, right-only, and joint progress
+are possible. At a control exit their supported program states must also exit.
+The invariant is preserved on supported control transitions. Progress through
+silent phases is checked independently for each observer.
+
+`RankedObservation` requires a natural rank that decreases on every supported
+silent successor. Visible steps may reset the rank. Its soundness theorem in
+`Semantics/RankedObservation.lean` establishes
+
+```text
+loopSem(G,K,s) >>= C = C(s) >>= loopSem(g,k).
+```
+
+This works for raw weights and does not assume whole-loop termination. The
+existing deterministic `pushforward_loopSem` is recovered by taking
+`C(s) = pure(π(s))`.
+
+`ProbabilisticObservation` instead supplies an explicit silent guard and proves
+that `loopSem(silent,K,s)` has mass one on valid starts. It requires normalized
+observers. `Semantics/ProbabilisticObservation.lean` proves the same equality for
+the original event loop: the theorem does not assume equality of an accelerated
+block program with that loop. The lower-bound argument stops at the next visible
+step; local preservation, phase termination, and finite observation mass justify
+this stopping operation. PR2's `loopSem_probability_of_potential` discharges the
+phase premise using a finite expected-step potential. Other proofs of phase
+termination can also be supplied, even when expected phase length is infinite.
+
+The relational rules `quad_reconstruct_while_ranked` and
+`quad_reconstruct_while_probabilistic` combine the two observer correspondences.
+Their precondition `reconstructionPair P C D` admits arbitrary common input
+weights `ω` supported in `P`, with `μ = ω >>= C` and `ν = ω >>= D`.
+At control exits, a final reconstruction kernel `B` must satisfy
+`D(s) = C(s) >>= B`. The resulting judgment establishes `Generic.lifted B`
+on the two complete outputs. Both full-loop observation equalities are proved
+from local premises. Joint nontermination remains possible.
+
+### Checked prefetch clients
+
+`Examples/Probability/AsyncReconstruction/Prefetch.lean` implements two flat loops.
+The reference samples and commits one history-dependent token per iteration.
+The implementation alternates a random launch into a pending slot and a commit
+that consumes it. The latent control state records whether a token is ready,
+but the token itself lives in the ready-phase reconstruction distribution.
+
+The launch step is silent for the reference observer and visible for the concrete
+observer; commit is visible for both. The pending distribution depends on the
+committed history. Local launch/commit squares and rank `1 → 0` instantiate the
+ranked rule. `prefetch_quad` proves the full-loop contract;
+`run_eq_reference` preserves the full final state, including the empty slot.
+Its exact-law proof allows raw weights; normalized models yield mass one.
+
+`Retry.lean` lets a launch fail and remain empty before trying again. Its success
+probability `θ(history)` may depend on history; the assumptions are
+`0 < θ(history) ≤ 1`, without a uniform lower bound. The reciprocal potential
+`1/θ(history)` proves each launch phase has finite expected work and terminates
+almost surely. The probabilistic reconstruction rule then establishes the full
+retrying loop's exact law and almost-sure termination for every finite token budget.
+`no_strict_silent_rank` proves that a positive self-loop prevents the old
+supported-successor rank obligation. `run_zero_success` checks loss of terminating
+mass when launch can never succeed.
+
+Per-history finite phase cost does **not** imply a finite expected total runtime
+over random histories. That needs additional integrability or a uniform success
+bound. The client makes no wall-clock or speedup claim. It isolates a buffering
+operation relevant to the decoder and worker pool; those existing full case-study
+proofs are not automatically rederived through the new rule.
+
+### Why the side conditions matter
+
+`Boundary.lean` checks that a normalized silent self-loop preserves its observation
+locally but loses it globally. Rank descent or phase termination therefore cannot
+be omitted.
+
+It also verifies a fair stop-or-double process. The phase stops almost surely
+with expected duration at most two, and the unbounded capital observer is
+preserved at every step. Nevertheless its observed value is zero on every exit.
+Thus almost-sure completion and a harmonic observation alone do not justify exact
+observation preservation. Normalization supplies sufficient boundedness in the
+implemented rule; other boundedness or uniform-integrability criteria would need
+their own proofs.
 
 ## Validation
 

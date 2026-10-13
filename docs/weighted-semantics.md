@@ -3,7 +3,8 @@
 The baseline weighted development, including shared algebra and semiring generalization, is complete.
 The [repository organization](architecture.md) records the current module boundaries
 and eight-PR development plan. PR1 adds outcome-family iteration for ENNReal weights;
-PR2 adds compositional expected-cost contracts and finite-cost termination proofs.
+PR2 adds compositional expected-cost contracts and finite-cost termination proofs;
+PR3 adds ranked and almost-sure asynchronous distributional reconstruction.
 The existing Set logic remains the regression reference. The weighted development includes assertions, exact
 couplings, quantitative refutation, and a probabilistic while-language with synchronous
 loop soundness. The pRHL embedding adds core and one-sided rules, with explicit
@@ -430,9 +431,34 @@ premises. The corresponding Set theorem proves exact outcome-set images and bito
 coupling, extending the existing weak-atom partial-correctness rule.
 
 The rank requirement covers finite unilateral catch-up between joint steps. It does
-not cover arbitrary almost-surely terminating unilateral phases with self-loops; those
-need a further phase theorem. Random draws in the current clients are aligned jointly.
+not cover arbitrary almost-surely terminating unilateral phases with self-loops.
+The separate PR3 reconstruction rule below provides that extension for normalized
+distributional observers. Random draws in the original coupling clients align jointly.
 See [loop alignment](loop-alignment.md) for the theorem inventory and examples.
+
+## Asynchronous reconstruction
+
+`Prob/Logic/AsyncReconstruction.lean` relates two loops through distribution-valued
+observers of common control states. Each observer locally either reproduces a
+program step or preserves its law while that program waits. Hidden samples can
+therefore be introduced by a unilateral transition and retained conditionally
+until consumption. The proof chooses and verifies these local squares; it does
+not synthesize a scheduler or reconstruction distribution.
+
+Ranked observation correspondence works over raw ENNReal weights. Probabilistic
+observation correspondence requires normalized observers and almost-sure completion
+of each silent phase. PR2 potentials can prove the phase premise. Both versions
+establish the original full-loop laws and permit joint divergence. The combined
+judgment accepts arbitrary initial mixtures and relates final outcomes by a
+reconstruction kernel. These rules are ENNReal-specific; the scalar-generic
+state-coupling scheduler remains available separately.
+
+The [alignment guide](loop-alignment.md#asynchronous-distributional-reconstruction)
+gives the exact premises and flat prefetch/retry clients. Checked counterexamples
+show why progress and bounded observations matter. The retry proof permits
+history-dependent positive success without a uniform bound; it proves whole-run
+almost-sure termination for a finite token budget, not finite total expected work
+under every such model.
 
 ## Validation
 
