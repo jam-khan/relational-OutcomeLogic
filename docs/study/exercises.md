@@ -244,8 +244,11 @@ proof may be carried into the optional week.
 **E11 — Outcome-family loop rule.** Transcribe the exact Set `Converges`
 definition and `quad_while_fam` statement from `Set/Rules.lean`. Name the active and
 exit assertions at each index. For deterministic countdown, choose a fixed initial
-counter and describe suitable families on paper. Explain why the existing weighted
-coupling loop rule does not itself establish an arbitrary weighted `While-Fam` rule.
+counter and describe suitable families on paper. Compare with `Prob.SumConverges`
+and `Prob.quad_while_fam`: why must fresh exit weights be summed rather than
+unioned or individually maximized? Reconstruct the two-round overlapping-exit
+example in `Examples/Probability/OutcomeLoops/Boundary.lean`, then explain why
+lossless body steps alone do not establish unit exit mass.
 
 **E12 — Coherence and progress.** Read the construction behind
 `Weighted.IsCoupling.iSup` and the asynchronous projection theorem. List its
@@ -279,7 +282,7 @@ your own argument.
 | E8 | Couple fresh trials while neither side has stopped. After early success, the full scan continues against a fixed successful state. | [`Examples/Probability/Search/Alignment.lean`](../../RelationalOutcomeLogic/Examples/Probability/Search/Alignment.lean); [`Examples/Probability/Search/OutcomeContract.lean`](../../RelationalOutcomeLogic/Examples/Probability/Search/OutcomeContract.lean): `result_split`; [`Examples/Probability/Search/CachedRandomness.lean`](../../RelationalOutcomeLogic/Examples/Probability/Search/CachedRandomness.lean): `fair_two_bug`; [`Examples/Probability/Search/Case.lean`](../../RelationalOutcomeLogic/Examples/Probability/Search/Case.lean): `cached_outcome_spec_refuted`. |
 | E9 | The proposed postcondition requires two copies of the passive output. Check its total mass. | [`Generic/Rules.lean`](../../RelationalOutcomeLogic/Generic/Rules.lean): `quad_choice`; [`Algebra/Outcome/Basic.lean`](../../RelationalOutcomeLogic/Algebra/Outcome/Basic.lean). |
 | E10 | Move a left scale through bind and use the pure-bind law. In the countdown induction, use the power identity with the factor on the correct side. | [`Examples/Algebra/Routes.lean`](../../RelationalOutcomeLogic/Examples/Algebra/Routes.lean): `routes_sem`; [`Examples/Algebra/Countdown.lean`](../../RelationalOutcomeLogic/Examples/Algebra/Countdown.lean): `countdown_sem`. |
-| E11 | Separate active outcomes from exits already accumulated. The limit obligation is part of the rule. | [`Set/Rules.lean`](../../RelationalOutcomeLogic/Set/Rules.lean): `Converges`, `quad_while_fam`. |
+| E11 | Fresh exit weights add even when their output supports overlap. The convergence obligation supplies the final assertion. | [`Set/Rules.lean`](../../RelationalOutcomeLogic/Set/Rules.lean): `Converges`, `quad_while_fam`; [`Prob/Logic/OutcomeLoop.lean`](../../RelationalOutcomeLogic/Prob/Logic/OutcomeLoop.lean): `quad_while_fam`; [`Prob/Logic/Convergence.lean`](../../RelationalOutcomeLogic/Prob/Logic/Convergence.lean): `SumConverges`. |
 | E12 | Monotone marginals alone do not assert that your chosen joints are monotone. The implemented product kernel fixes the witnesses used along execution. | [`Generic/Loops/Synchronous.lean`](../../RelationalOutcomeLogic/Generic/Loops/Synchronous.lean); [`Generic/Loops/Asynchronous.lean`](../../RelationalOutcomeLogic/Generic/Loops/Asynchronous.lean). |
 | E13 | Concatenation records order. To refute equality coupling, compare the resulting weights directly. | [`Examples/Algebra/Traces.lean`](../../RelationalOutcomeLogic/Examples/Algebra/Traces.lean). |
 

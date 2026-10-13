@@ -1,8 +1,8 @@
 # Weighted semantics contract
 
-Status: steps 1–9, including shared algebra and semiring generalization, complete.
-Module paths and component boundaries were refreshed on 2026-09-22 for the
-[repository organization](architecture.md); current work is study and consolidation.
+The baseline weighted development, including shared algebra and semiring generalization, is complete.
+The [repository organization](architecture.md) records the current module boundaries
+and eight-PR development plan. PR1 adds outcome-family iteration for ENNReal weights.
 The existing Set logic remains the regression reference. The weighted development includes assertions, exact
 couplings, quantitative refutation, and a probabilistic while-language with synchronous
 loop soundness. The pRHL embedding adds core and one-sided rules, with explicit
@@ -261,6 +261,52 @@ It proves almost-sure termination and that every finite approximation has mass s
 less than one. Two loops with opposite Boolean encodings are related using the sampling
 and while rules. Additional examples prove a joint-divergence specification and reject
 comparing divergence with terminating skip.
+
+## Outcome-family loops
+
+`Prob.quadSem_while_fam` in `Prob/Logic/OutcomeLoop.lean` accepts arbitrary
+relational outcome assertions over ENNReal weights. Its command-language wrapper
+is `Prob.quad_while_fam`. The assertions distinguish outcomes still executing
+from newly exited outcomes:
+
+```text
+φ n implies both guards; ψ n implies both exit conditions
+quadSem (bind · k) (bind · l) (φ n) (φ (n+1) ⊕ ψ (n+1))
+SumConverges ψ Q
+--------------------------------------------------------
+quadSem (bind · while(g,k)) (bind · while(h,l)) (φ 0 ⊕ ψ 0) Q
+```
+
+`SumConverges ψ Q` requires every pair of layer sequences satisfying `ψ n` to
+have their **pointwise countable sums** satisfy `Q`. The layers can overlap in
+output support; their weights add. They are newly exited pieces, not cumulative
+finite approximants. `Prob/Semantics/LoopOutcomes.lean` proves that each finite
+loop approximant collects the corresponding finite sum, then takes its increasing
+limit. Taking the supremum of the individual exit pieces would be incorrect.
+
+`Prob/Logic/Convergence.lean` provides closure lemmas for exact outcomes, prescribed
+masses, nonnegative expectation equalities/bounds, fixed reconstruction kernels,
+and exact couplings. Consequence and conjunction let clients combine these
+guarantees. Coupling witnesses for **fresh layers** may be independently chosen
+and summed; this does not assert monotonicity of unrelated witnesses for cumulative
+approximants.
+
+The rule is synchronous at the level of active body steps. It does not require
+normalization, almost-sure termination, a finite iteration bound, or equal total
+mass on the two sides. Such properties must follow from the selected assertions
+and convergence proof. In particular, lossless bodies can still loop forever.
+Expectation closure concerns counters in terminating outcomes; a general expected
+runtime rule that accounts for unfinished execution belongs to PR2.
+
+`Examples/Probability/OutcomeLoops/Rejection.lean` derives the joint law of the
+rejection count and accepted value for two different state representations. Its
+program-specific premise is a local active/exit split, consumed by the family
+rule; full-loop equality is a conclusion. The exact law permits arbitrary raw
+weights. Normalized proposals with positive acceptance imply almost-sure
+termination; zero acceptance has no terminating outcomes.
+`OutcomeLoops/Boundary.lean` checks overlapping exit support and termination
+boundaries. The existing Set, scalar-generic coupling, and reconstruction rules
+remain available; this PR does not generalize the family rule to every scalar model.
 
 ## pRHL embedding and one-sided rules
 

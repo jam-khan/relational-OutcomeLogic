@@ -189,11 +189,21 @@ the client reverses the observed equality when presenting full scan on the left.
 | `prhl_while` | Guards agree on the invariant; bodies preserve it by coupling | Exact output coupling with invariant and both exit conditions |
 | `prhl_while_left` / `prhl_while_right` | Invariant preservation and whole-loop losslessness on the relevant starts | Loop versus skip |
 | `prhl_while_async` | Local joint/unilateral couplings; a natural rank strictly decreases on every supported unilateral step | Exact terminal marginals of the selected product loop |
+| `Prob.quadSem_while_fam` / `quad_while_fam` | Active and exit assertion families respect guards; each body splits active/exit weights; `SumConverges` proves the postcondition on their countable sums | A full-loop judgment for arbitrary ENNReal outcome assertions, including unequal masses |
 | `Generic.quad_boundedRec` / `quad_recursion_family` | Base contracts and local layer rules for arbitrary continuations satisfying the previous contracts | A finite recursive derivation, optionally retaining an indexed family of pre/postconditions |
 
 The mixed rule permits joint divergence and arbitrary rank resets on joint steps.
 It does not cover unbounded stochastic unilateral phases merely from almost-sure
 termination. See [loop alignment](loop-alignment.md) for boundary examples.
+
+The outcome-family rule is in `Prob.Logic.OutcomeLoop`. Its convergence helpers
+in `Prob.Logic.Convergence` cover exact weights, masses, terminal expectations,
+reconstruction, couplings, and conjunctions. See the
+[weighted semantics contract](weighted-semantics.md#outcome-family-loops) and
+`Examples.Probability.OutcomeLoops.Rejection` for a local-rule derivation of a
+rejection sampler's joint count/value law. `OutcomeLoops.Boundary` checks that
+overlapping exit weights are added and that body losslessness does not imply
+loop termination.
 
 ## Parallel scientific sampling
 

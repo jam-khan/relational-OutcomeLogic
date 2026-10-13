@@ -30,11 +30,11 @@ RelationalOutcomeLogic/
 │   ├── Metatheory.lean, Refutation.lean
 │   └── Loops/         Asynchronous
 ├── Prob/
-│   ├── Semantics/     Commands, Loop
+│   ├── Semantics/     Commands, Loop, LoopOutcomes
 │   ├── Coupling/      Basic, Assertions, Observation, Restriction, Support,
 │   │                  SynchronousLoop, AsynchronousLoop, Expectation
 │   ├── Logic/         Assertions, Judgment, Rules, OneSided, FiniteOutcomes,
-│   │                  DistributionalLoop
+│   │                  DistributionalLoop, Convergence, OutcomeLoop
 │   ├── Refutation/    EventMass, Certificate, Observation
 │   └── Transformations/ GuardedUnroll
 ├── Subsumption/
@@ -46,6 +46,7 @@ RelationalOutcomeLogic/
 │   ├── Set/           Noninterference/, AsynchronousCountdown
 │   ├── Probability/   Coins, MassDeficit, GeometricRetry, RetryCoupling,
 │   │                  GuardedUnrolling, AsynchronousLoops, AlgebraBoundaries
+│   │   ├── OutcomeLoops/  Rejection, Boundary
 │   │   ├── Search/    Programs, Alignment, OutcomeContract, Cost,
 │   │                  CachedRandomness, Case
 │   │   ├── ParallelSampling/  Model, Outcomes, Correctness, UncappedCorrectness,
@@ -66,6 +67,26 @@ Matching `.lean` files for `Algebra`, `Generic`, `Set`, `Prob`, `Subsumption`,
 `Bridges`, and `Examples` import their component modules. `Subsumption/OL.lean`
 and `Subsumption/PRHL.lean` are also entry points. The root module imports all
 layers and examples; narrow imports can avoid unrelated developments.
+
+## Planned development PRs
+
+Each row is a separate reviewable change. Only PR1 is implemented in the current
+branch; later PRs start after review and may refine their scope from that evidence.
+
+| PR | Scope | Acceptance target |
+| --- | --- | --- |
+| 1 | Weighted outcome-family loops | Sum fresh exit weights, expose convergence obligations, derive a rejection sampler's joint count/value law, check overlapping exits and divergence. |
+| 2 | Compositional quantitative contracts | Carry expected-cost budgets or potentials through recursion and loops; justify termination/runtime claims explicitly. |
+| 3 | Asynchronous distributional reconstruction | Compose hidden-state reconstruction with unilateral progress; stage ranked phases before almost-sure retry phases. |
+| 4 | Hidden random-state components | Operation contracts and client substitution for buffers, observations, discard, and versioned reuse under explicit conditional-law assumptions. |
+| 5 | Certificate-producing bug search | Search a finite rational fragment and emit Lean-checked coupling or deficit witnesses; inconclusive search returns unknown. |
+| 6 | Approximate outcome contracts | Compose distributional error budgets, recover exact reasoning at zero error, and check advertised budgets against counterexamples. |
+| 7 | Probabilistic proof mode | Apply structural rules and primitive contracts with user-supplied invariants; expose the remaining mathematical obligations. |
+| 8 | Executable semantics correspondence | Relate a small executable fragment and its counters to the mathematical output and cost semantics. |
+
+PR1 is ENNReal-specific and synchronous. Its convergence helpers include terminal
+expectation sums, but do not implement PR2's local expected-runtime/potential rules.
+See [the weighted rule and its obligations](weighted-semantics.md#outcome-family-loops).
 
 ## Dependency boundaries
 

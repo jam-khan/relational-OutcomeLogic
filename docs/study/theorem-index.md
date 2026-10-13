@@ -87,8 +87,19 @@ In unilateral modes, coupling with a pure state forces total weight one. Over
 probabilities this is losslessness of that step. Strict natural-rank decrease rules
 out an infinite unilateral phase; it is stronger than almost-sure termination of
 an unbounded retry phase. Joint steps may reset the rank, and the two programs may
-still diverge together. A general weighted outcome-family `While-Fam` rule is not
-implemented; the coupling loop rules above and the Set rule below are different APIs.
+still diverge together.
+
+The ENNReal outcome-family rule is a separate API for arbitrary outcome assertions:
+
+| Declaration | Reading target / assumptions | Source |
+| --- | --- | --- |
+| `RelOL.Prob.SumConverges` | Every sequence of fresh exit layers satisfying `ψ n` must have its countable sums satisfy the final postcondition. | [Prob/Logic/Convergence](../../RelationalOutcomeLogic/Prob/Logic/Convergence.lean) |
+| `RelOL.Prob.bind_loopSem_eq_tsum_exits` | Active and exit weights satisfy guards and split after each body; full semantics sums the exit pieces. No normalization or termination premise. | [Prob/Semantics/LoopOutcomes](../../RelationalOutcomeLogic/Prob/Semantics/LoopOutcomes.lean) |
+| `RelOL.Prob.quadSem_while_fam` | Local active/exit body contracts and additive convergence yield the full kernel judgment. | [Prob/Logic/OutcomeLoop](../../RelationalOutcomeLogic/Prob/Logic/OutcomeLoop.lean) |
+| `RelOL.Prob.quad_while_fam` | Command-language wrapper for the same outcome-family rule. | [Prob/Logic/OutcomeLoop](../../RelationalOutcomeLogic/Prob/Logic/OutcomeLoop.lean) |
+
+Unlike the Set rule, overlapping exit pieces are added rather than unioned.
+Expectation convergence only counts costs recorded in terminating outcomes.
 
 ## 4. Concrete probability commands and one-sided rules
 

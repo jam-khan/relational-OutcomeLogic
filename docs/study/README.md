@@ -144,9 +144,10 @@ The source-to-theorem details are in the handbook and public theorem guide.
 
 Keep the following boundaries visible in your notes:
 
-- The Set outcome-family `While-Fam` rule exists. A weighted/generic counterpart
-  for arbitrary outcome assertions is not implemented; the main weighted loop
-  rules use coupling invariants.
+- The Set and ENNReal outcome-family `While-Fam` rules exist. The probabilistic
+  rule uses `SumConverges` to justify countable sums of fresh exit pieces for
+  arbitrary outcome assertions; no limit closure or termination is implicit.
+  Its extension to arbitrary scalar models remains separate work.
 - Ranked mixed scheduling requires strict natural-rank descent on supported
   unilateral steps. An almost-surely terminating but unbounded unilateral phase
   is not automatically covered. A separate one-sided rule uses whole-loop losslessness.
