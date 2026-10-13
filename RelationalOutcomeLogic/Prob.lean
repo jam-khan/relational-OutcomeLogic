@@ -8,6 +8,7 @@ import RelationalOutcomeLogic.Prob.Coupling.Support
 import RelationalOutcomeLogic.Prob.Coupling.SynchronousLoop
 import RelationalOutcomeLogic.Prob.Logic.Assertions
 import RelationalOutcomeLogic.Prob.Logic.Convergence
+import RelationalOutcomeLogic.Prob.Logic.Cost
 import RelationalOutcomeLogic.Prob.Logic.DistributionalLoop
 import RelationalOutcomeLogic.Prob.Logic.FiniteOutcomes
 import RelationalOutcomeLogic.Prob.Logic.Judgment
@@ -18,6 +19,8 @@ import RelationalOutcomeLogic.Prob.Refutation.Certificate
 import RelationalOutcomeLogic.Prob.Refutation.EventMass
 import RelationalOutcomeLogic.Prob.Refutation.Observation
 import RelationalOutcomeLogic.Prob.Semantics.Commands
+import RelationalOutcomeLogic.Prob.Semantics.ExpectedCost
+import RelationalOutcomeLogic.Prob.Semantics.ExpectedTermination
 import RelationalOutcomeLogic.Prob.Semantics.Loop
 import RelationalOutcomeLogic.Prob.Semantics.LoopOutcomes
 import RelationalOutcomeLogic.Prob.Transformations.GuardedUnroll

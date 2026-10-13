@@ -11,6 +11,8 @@ import RelationalOutcomeLogic.Examples.Probability.GeometricRetry
 import RelationalOutcomeLogic.Examples.Probability.GuardedUnrolling
 import RelationalOutcomeLogic.Examples.Probability.MassDeficit
 import RelationalOutcomeLogic.Examples.Probability.OutcomeLoops.Boundary
+import RelationalOutcomeLogic.Examples.Probability.OutcomeLoops.CostBoundary
+import RelationalOutcomeLogic.Examples.Probability.OutcomeLoops.Quantitative
 import RelationalOutcomeLogic.Examples.Probability.OutcomeLoops.Rejection
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Case
 import RelationalOutcomeLogic.Examples.Probability.RetryCoupling

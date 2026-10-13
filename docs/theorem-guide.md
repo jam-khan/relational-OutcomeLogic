@@ -99,6 +99,7 @@ Names below are relative to `RelOL.Prob.Speculative`.
 | Joint counts and expected emission at a clipped output budget | `RoundLaw.roundWithBudget_stats`, `RoundLaw.expected_emitted_clipped` |
 | Geometric specialization under constant conditional overlap | `RoundLaw.expected_emitted_geometric`, `RoundLaw.expected_emitted_clipped_geometric_sum` |
 | Actual output and operation accounting | `decode_accounted`, `expected_targetCalls_le`, `expected_draftTokens_le` |
+| Target law and expected work retained through one recursion | `decoder_quantitative_quad_family`, `run_quantitative_contract`, `run_quantitative_bounds` |
 | Exact expected rounds for two tokens and an arbitrary draft | `expected_two_token_calls` |
 | Perfect width-K draft emits K+1 tokens in one round | `perfect_single_round`, `expected_perfect_single_round_calls` |
 | Wrong fallback violates the same split contract | `wrongFallback_outcome_contract_refuted` |
@@ -115,6 +116,10 @@ the shared sequencing and indexed-family recursion rules to arbitrary
 continuations satisfying smaller-budget contracts. Output equality is a consequence
 of this derivation. `OutcomeContracts.lean` exposes the resulting pRelOL judgments,
 including output agreement, completion, and accounting.
+`Quantitative.lean` strengthens the indexed recursion postcondition with expected
+round/draft budgets; arbitrary continuations must satisfy both the law and budget.
+Its proof uses local round expectations and the established buffer reconstruction,
+with no completed-decoder accounting theorem as a premise.
 
 The quantitative round contract is a finite additive decomposition. It records
 every first-rejection case and complete acceptance, including cases of zero mass.
@@ -191,6 +196,9 @@ the client reverses the observed equality when presenting full scan on the left.
 | `prhl_while_async` | Local joint/unilateral couplings; a natural rank strictly decreases on every supported unilateral step | Exact terminal marginals of the selected product loop |
 | `Prob.quadSem_while_fam` / `quad_while_fam` | Active and exit assertion families respect guards; each body splits active/exit weights; `SumConverges` proves the postcondition on their countable sums | A full-loop judgment for arbitrary ENNReal outcome assertions, including unequal masses |
 | `Generic.quad_boundedRec` / `quad_recursion_family` | Base contracts and local layer rules for arbitrary continuations satisfying the previous contracts | A finite recursive derivation, optionally retaining an indexed family of pre/postconditions |
+| `CostQuad.while_fam` | Outcome-family premises plus local cost/potential inequalities and exit budgets | Relational output assertion and separate expected cost budgets retained together |
+| `costSem_le_of_potential` | Continuing steps pay their charge while preserving the expected potential; exits pay the terminal potential | Expected stopped-prefix work plus terminal continuation bounded by the initial potential |
+| `loopSem_probability_of_potential` | Normalized body transitions, unit drift, and finite initial potential | Almost-sure termination |
 
 The mixed rule permits joint divergence and arbitrary rank resets on joint steps.
 It does not cover unbounded stochastic unilateral phases merely from almost-sure
@@ -204,6 +212,13 @@ reconstruction, couplings, and conjunctions. See the
 rejection sampler's joint count/value law. `OutcomeLoops.Boundary` checks that
 overlapping exit weights are added and that body losslessness does not imply
 loop termination.
+
+`Prob.Logic.Cost` also provides `CostQuad.seq`: an intermediate outcome assertion
+and potentials connect two contracts. `OutcomeLoops.Quantitative` applies the
+combined loop rule to rejection sampling and sequences a priced reporting step.
+`OutcomeLoops.CostBoundary` checks partially returning composition, loss of
+normalization, and zero-cost divergence. See the
+[expected-cost contract](weighted-semantics.md#compositional-expected-cost).
 
 ## Parallel scientific sampling
 
@@ -224,6 +239,8 @@ dependencies. Names below are relative to `RelOL.Prob.ParallelSampling`.
 | Complete uncapped outcome contract | `uncapped_outcome_contract`, `uncapped_outcome_quad` |
 | Exact mean stopping count | `uncappedCollector_expected_committed` |
 | Speculative work | `uncappedCollector_support_work`, `uncappedCollector_expected_started_le` |
+| Local potential proves proposal work and termination | `proposalPotential_step`, `proposalLoop_cost_le_of_potential`, `proposalLoop_probability_of_potential` |
+| Public collector budget from the local potential | `uncappedCollector_expected_started_le_of_potential` |
 | Worker/window capacity | `eventRun_initial_capacity` |
 | Completion-order certificates | `completionRace_population_contract_refuted`, `fairTwoRaceBug`, `fairEightRaceBug` |
 | Duplicate-result certificate | `duplicate_population_contract_refuted` |

@@ -2,7 +2,8 @@
 
 The baseline weighted development, including shared algebra and semiring generalization, is complete.
 The [repository organization](architecture.md) records the current module boundaries
-and eight-PR development plan. PR1 adds outcome-family iteration for ENNReal weights.
+and eight-PR development plan. PR1 adds outcome-family iteration for ENNReal weights;
+PR2 adds compositional expected-cost contracts and finite-cost termination proofs.
 The existing Set logic remains the regression reference. The weighted development includes assertions, exact
 couplings, quantitative refutation, and a probabilistic while-language with synchronous
 loop soundness. The pRHL embedding adds core and one-sided rules, with explicit
@@ -296,7 +297,7 @@ normalization, almost-sure termination, a finite iteration bound, or equal total
 mass on the two sides. Such properties must follow from the selected assertions
 and convergence proof. In particular, lossless bodies can still loop forever.
 Expectation closure concerns counters in terminating outcomes; a general expected
-runtime rule that accounts for unfinished execution belongs to PR2.
+runtime rule that accounts for unfinished execution is supplied separately below.
 
 `Examples/Probability/OutcomeLoops/Rejection.lean` derives the joint law of the
 rejection count and accepted value for two different state representations. Its
@@ -307,6 +308,67 @@ termination; zero acceptance has no terminating outcomes.
 `OutcomeLoops/Boundary.lean` checks overlapping exit support and termination
 boundaries. The existing Set, scalar-generic coupling, and reconstruction rules
 remain available; this PR does not generalize the family rule to every scalar model.
+
+## Compositional expected cost
+
+`Prob/Semantics/ExpectedCost.lean` separates work from terminating outcomes.
+For guard `g`, body kernel `k`, step charge `c`, and exit continuation `f`, its
+finite approximations are
+
+```text
+C₀(s) = 0
+Cₙ₊₁(s) = if g(s) then c(s) + E[k(s), Cₙ] else f(s)
+costSem(g,k,c,f,s) = supₙ Cₙ(s).
+```
+
+A continuing execution pays before the next transition, even when it never
+returns. `costSem_eq_running_add_terminal` proves the exact decomposition into
+accumulated work and `E[loopSem(g,k,s),f]`. The local obligations
+`c(s) + E[k(s),V] ≤ V(s)` on continuing states and `f(s) ≤ V(s)` on exits imply
+`costSem ≤ V`. These algebraic results permit arbitrary ENNReal weights and costs.
+
+`Prob/Semantics/ExpectedTermination.lean` proves that **normalized transitions**
+and **finite expected unit-step cost** imply termination mass one. Consequently a
+finite potential that pays one unit at every continuing step proves almost-sure
+termination. No whole-loop losslessness or geometric waiting-law premise is used.
+The theorem is sufficient, not complete: almost-sure termination may have infinite
+expected steps, and zero-cost steps provide no progress guarantee.
+
+`Prob/Logic/Cost.lean` packages an outcome kernel and its expected accumulated
+work as `CostedKernel`. Composition is
+
+```text
+(F ; G).cost(s) = F.cost(s) + E[F.run(s), G.cost]
+F.wp(f,s) = F.cost(s) + E[F.run(s), f].
+```
+
+`CostQuad` carries an arbitrary relational outcome assertion together with an
+expected potential budget on each side. `CostQuad.seq` threads both the assertion
+and remaining budgets through a continuation. `CostQuad.while_fam` combines the
+local outcome-family split, additive convergence, and local potential obligations
+in one loop rule. The budgets scale with input mass; a partially returning first
+computation charges its continuation only on returned weight. These are separate
+left/right expected bounds, not a general relational difference-of-cost rule.
+The cost field retains a mean, not the joint distribution of cost and output.
+
+Checked clients are:
+
+- `OutcomeLoops/Quantitative.lean`: joint rejection-count/value laws and expected
+  proposal budgets through `CostQuad.while_fam`, followed by a priced continuation
+  through `CostQuad.seq`; finite potential gives almost-sure termination.
+- `ParallelSampling/Quantitative.lean`: remaining quota divided by acceptance
+  probability proves the flat proposal loop's work and termination bounds. A
+  counter potential and the existing record correspondence transfer the budget
+  to the real worker pool. Its public contract uses this derivation.
+- `SpeculativeDecoding/Quantitative.lean`: indexed recursion retains the target
+  law and all nonnegative linear combinations of round/draft budgets through
+  arbitrary verified continuations. Acceptance-sensitive expected emission
+  identities remain separate round-level results.
+
+The zero-acceptance rejection loop has output mass zero and infinite unit cost.
+`OutcomeLoops/CostBoundary.lean` also checks finite cost with mass-dropping
+transitions, free divergence, and half-mass sequencing. Charges model abstract
+operations; correspondence to executable instrumentation remains PR8.
 
 ## pRHL embedding and one-sided rules
 

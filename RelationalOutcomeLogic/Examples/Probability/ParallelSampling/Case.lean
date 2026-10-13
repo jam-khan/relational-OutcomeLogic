@@ -6,6 +6,7 @@ import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Scheduler.Ca
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Window.Work
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Scheduler.Batch
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.UncappedRecord
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Quantitative
 
 /-!
 # Parallel scientific sampling: case-study entry point
@@ -43,7 +44,8 @@ theorem uncapped_outcome_contract (law : Weight (Job α)) (hlaw : Weight.IsProba
    ⟨countedPopulation_probability law hlaw ha quota,
     uncappedCollector_probability law hlaw ha workers window quota hworkers hwindow⟩,
    uncappedCollector_support_work law hlaw workers window quota hworkers hwindow,
-   uncappedCollector_expected_started_le law hlaw ha workers window quota hworkers hwindow⟩
+   uncappedCollector_expected_started_le_of_potential
+     law hlaw ha workers window quota hworkers hwindow⟩
 
 theorem uncapped_outcome_quad (law : Weight (Job α)) (hlaw : Weight.IsProbability law)
     (ha : 0 < acceptance law) (workers window quota : Nat)

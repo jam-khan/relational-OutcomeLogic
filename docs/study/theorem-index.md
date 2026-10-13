@@ -101,6 +101,16 @@ The ENNReal outcome-family rule is a separate API for arbitrary outcome assertio
 Unlike the Set rule, overlapping exit pieces are added rather than unioned.
 Expectation convergence only counts costs recorded in terminating outcomes.
 
+Expected accumulated work has a separate stopped-prefix semantics:
+
+| Declaration | Reading target / assumptions | Source |
+| --- | --- | --- |
+| `RelOL.Prob.costSem_le_of_potential` | A local expected potential decrease pays each step; the exit potential pays the continuation. Includes unfinished executions. | [Prob/Semantics/ExpectedCost](../../RelationalOutcomeLogic/Prob/Semantics/ExpectedCost.lean) |
+| `RelOL.Prob.loopSem_probability_of_potential` | Normalized transitions and a finite potential paying one unit per continuing step imply mass one. | [Prob/Semantics/ExpectedTermination](../../RelationalOutcomeLogic/Prob/Semantics/ExpectedTermination.lean) |
+| `RelOL.Prob.CostQuad.seq`, `CostQuad.while_fam` | Preserve relational outcomes alongside two expected budgets through sequencing and outcome-family loops. | [Prob/Logic/Cost](../../RelationalOutcomeLogic/Prob/Logic/Cost.lean) |
+| `RelOL.Prob.OutcomeLoops.Rejection.costed_reporting_contract` | Joint rejection law, local potential, and a priced continuation in one compositional proof. | [OutcomeLoops/Quantitative](../../RelationalOutcomeLogic/Examples/Probability/OutcomeLoops/Quantitative.lean) |
+| `RelOL.Prob.Speculative.decoder_quantitative_quad_family` | Indexed recursion retains the target law and linear round/draft budgets for arbitrary valid continuations. | [SpeculativeDecoding/Quantitative](../../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Quantitative.lean) |
+
 ## 4. Concrete probability commands and one-sided rules
 
 `Prob.Cmd` has skip, assignment, normalized sampling, sequencing, conditionals,
@@ -186,9 +196,9 @@ The Boolean scalar is reachability with OR/AND, not the XOR Boolean ring.
 | `RelOL.Prob.Search.cached_outcome_spec_refuted` | For `0 < miss < 1` and budget at least two, cached randomness refutes that same outcome contract through an observed event-mass deficit. | [Examples/Probability/Search/Case](../../RelationalOutcomeLogic/Examples/Probability/Search/Case.lean#L20) |
 
 The search results count consumed trials; they are not an operational adequacy or
-expected-runtime theorem. Certificate discovery, coupling synthesis, a general
-weighted `While-Fam`, and an external LeanCrypt integration are not provided by
-these results.
+expected-runtime theorem. The separate ENNReal loop and cost rules above support
+outcome-family iteration and expected abstract work. Certificate discovery,
+coupling synthesis, and external LeanCrypt integration remain future work.
 
 ## Checking a name while studying
 

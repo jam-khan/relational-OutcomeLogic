@@ -30,11 +30,11 @@ RelationalOutcomeLogic/
 │   ├── Metatheory.lean, Refutation.lean
 │   └── Loops/         Asynchronous
 ├── Prob/
-│   ├── Semantics/     Commands, Loop, LoopOutcomes
+│   ├── Semantics/     Commands, Loop, LoopOutcomes, ExpectedCost, ExpectedTermination
 │   ├── Coupling/      Basic, Assertions, Observation, Restriction, Support,
 │   │                  SynchronousLoop, AsynchronousLoop, Expectation
 │   ├── Logic/         Assertions, Judgment, Rules, OneSided, FiniteOutcomes,
-│   │                  DistributionalLoop, Convergence, OutcomeLoop
+│   │                  DistributionalLoop, Convergence, OutcomeLoop, Cost
 │   ├── Refutation/    EventMass, Certificate, Observation
 │   └── Transformations/ GuardedUnroll
 ├── Subsumption/
@@ -46,14 +46,14 @@ RelationalOutcomeLogic/
 │   ├── Set/           Noninterference/, AsynchronousCountdown
 │   ├── Probability/   Coins, MassDeficit, GeometricRetry, RetryCoupling,
 │   │                  GuardedUnrolling, AsynchronousLoops, AlgebraBoundaries
-│   │   ├── OutcomeLoops/  Rejection, Boundary
+│   │   ├── OutcomeLoops/  Rejection, Quantitative, Boundary, CostBoundary
 │   │   ├── Search/    Programs, Alignment, OutcomeContract, Cost,
 │   │                  CachedRandomness, Case
 │   │   ├── ParallelSampling/  Model, Outcomes, Correctness, UncappedCorrectness,
-│   │   │              UncappedRecord, Work, Adaptive, Versioning, Case;
+│   │   │              UncappedRecord, Work, Quantitative, Adaptive, Versioning, Case;
 │   │   │              Reference/, Scheduler/, Window/, Faults/
 │   │   └── SpeculativeDecoding/  Programs, Correction, StepContract, Refinement,
-│   │                  DecoderRules, Buffered, Fuel, Costs, OutcomeContracts, RoundLaw,
+│   │                  DecoderRules, Quantitative, Buffered, Fuel, Costs, OutcomeContracts, RoundLaw,
 │   │                  RoundExpectation, RoundClipping, Counterexamples,
 │   │                  Security, Implementation, Case
 │   ├── Algebra/       Routes, Countdown, AsynchronousCountdown, Traces
@@ -70,8 +70,8 @@ layers and examples; narrow imports can avoid unrelated developments.
 
 ## Planned development PRs
 
-Each row is a separate reviewable change. Only PR1 is implemented in the current
-branch; later PRs start after review and may refine their scope from that evidence.
+Each row is a separate locally committed reviewable change. PR1 and PR2 are
+implemented; later PRs start after review and may refine their scope from that evidence.
 
 | PR | Scope | Acceptance target |
 | --- | --- | --- |
@@ -84,9 +84,15 @@ branch; later PRs start after review and may refine their scope from that eviden
 | 7 | Probabilistic proof mode | Apply structural rules and primitive contracts with user-supplied invariants; expose the remaining mathematical obligations. |
 | 8 | Executable semantics correspondence | Relate a small executable fragment and its counters to the mathematical output and cost semantics. |
 
-PR1 is ENNReal-specific and synchronous. Its convergence helpers include terminal
-expectation sums, but do not implement PR2's local expected-runtime/potential rules.
-See [the weighted rule and its obligations](weighted-semantics.md#outcome-family-loops).
+PR1 is ENNReal-specific and synchronous. PR2 adds stopped-prefix cost semantics,
+local expected-potential bounds, almost-sure termination from finite expected
+unit cost and normalized transitions, and `CostQuad` sequencing/outcome-family
+loop rules. It retains conservative decoder budgets through indexed recursion
+and derives sampler budgets from local drift. These are abstract operation costs;
+no executable instrumentation or wall-clock claim is implicit. The two-sided
+cost contract carries separate budgets alongside an arbitrary relational outcome
+assertion, rather than a general bound on the difference between two runtimes.
+See [the rules and their obligations](weighted-semantics.md#compositional-expected-cost).
 
 ## Dependency boundaries
 
@@ -125,7 +131,8 @@ and additive choice. The decoder consumes its token-observation consequence.
 `Refinement.lean` uses a conditional reconstruction invariant and the shared
 sequencing, dispatch, and recursion rules to verify the eager random buffer.
 `DecoderRules.lean` derives the complete decoder contract from local sampler and
-continuation contracts. `Buffered.lean` exposes normalization, length, and output
+continuation contracts. `Quantitative.lean` strengthens that recursion to preserve
+the target law and expected round/draft budgets together. `Buffered.lean` exposes normalization, length, and output
 corollaries; `Fuel.lean` proves equality of complete run distributions for any two
 sufficient fuel bounds. The executable kernels remain in `Programs.lean`.
 

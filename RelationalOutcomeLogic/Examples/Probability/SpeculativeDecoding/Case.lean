@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.OutcomeContracts
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Quantitative
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Fuel
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.RoundClipping
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Security
@@ -9,7 +10,8 @@ import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Implement
 
 This is the case-study entry point. Read `Correction`, `Programs`, `StepContract`,
 `Refinement`, `DecoderRules`, and `Buffered` for the correctness derivation, then
-`Costs`, `OutcomeContracts`, and `Fuel` for accounting and sufficient-fuel independence.
+`Quantitative` for the joint output/work recursion contract, and `Costs`,
+`OutcomeContracts`, and `Fuel` for trace accounting and sufficient-fuel independence.
 `RoundLaw`, `RoundExpectation`, and `RoundClipping` give the conditional survival
 law, exact expectations, and remaining-budget boundaries. `Counterexamples` and
 `Implementation` give normalized, equal-support quantitative failures.
@@ -55,6 +57,23 @@ theorem adaptive_example (n : ℕ) (h : List Bool) :
         (run (fun _ => fairTarget) (fun _ => alwaysTrueDraft) adaptiveWidth n))
       (exactly (Weight.pure h) (Weight.pure h)) (resultSpec n h) :=
   decoder_outcome_quad _ _ _ n h
+
+/-- The same imperfect-draft policy consumes the strengthened recursion contract,
+retaining output agreement and expected work in one proof. -/
+theorem adaptive_quantitative_example (n : ℕ) (h : List Bool) :
+    pushforward Run.tokens
+        (run (fun _ => fairTarget) (fun _ => alwaysTrueDraft) adaptiveWidth n h) =
+      autoregressive (fun _ => fairTarget) n h ∧
+    Weight.expectation
+        (run (fun _ => fairTarget) (fun _ => alwaysTrueDraft) adaptiveWidth n h)
+        (fun result => (result.targetCalls : ℝ≥0∞)) ≤ n ∧
+    Weight.expectation
+        (run (fun _ => fairTarget) (fun _ => alwaysTrueDraft) adaptiveWidth n h)
+        (fun result => (result.draftTokens : ℝ≥0∞)) ≤ 3 * n := by
+  apply run_quantitative_bounds _ _ _ 3 _ n h
+  intro h n
+  dsimp only [adaptiveWidth]
+  split <;> omega
 
 /-- An imperfect constant draft has conditional acceptance probability one half
 at every accepted history, giving the geometric law for every block width. -/

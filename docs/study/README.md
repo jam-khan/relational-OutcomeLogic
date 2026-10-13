@@ -156,6 +156,12 @@ Keep the following boundaries visible in your notes:
   or infinite-word traces.
 - The search cost statements concern consumed trials and probabilities of strict
   savings. They are not an operational adequacy or expected-running-time theorem.
+- The expected-cost semantics separately charges unfinished prefixes. Its finite
+  unit-cost termination rule needs normalized transitions; `CostQuad` composes
+  outcome assertions with separate expected budgets. Read
+  [the cost contract](../weighted-semantics.md#compositional-expected-cost) and
+  `OutcomeLoops/Quantitative.lean` after studying the loop rule. These count
+  modeled operations, not physical time.
 - `Tactic/Symexec.lean` is basic simplification support. Guided coupling search,
   automatic certificate discovery, further case studies, and external LeanCrypt
   integration remain future work. Completeness is outside the current goal.

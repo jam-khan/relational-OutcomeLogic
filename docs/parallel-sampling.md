@@ -58,6 +58,16 @@ comparison theorem. Worker count alone does not imply the `W-1` bound.
 The actual pool returns immediately for quota zero. The batch policy deliberately
 drains its cap even when the requested population is empty.
 
+`Quantitative.lean` also derives these upper budgets from local potential rules.
+At remaining quota `r`, potential `r/a` pays one fresh proposal in expectation;
+the generic stopped-cost bound counts all unfinished prefixes. Normalized draws
+and finite potential then imply almost-sure termination of the flat proposal
+loop. Potential `committed + r/a` bounds its returned counter. The existing exact
+record correspondence and launch-window invariant transfer that bound to the
+collector as `uncappedCollector_expected_started_le_of_potential`; the public
+`uncapped_outcome_contract` uses this proof. The exact equality `E[T_n]=n/a`
+remains a separate geometric expectation result.
+
 ## Which proofs use the rules?
 
 1. `Reference/Capped` derives finite eager/lazy sampling correspondence using
@@ -84,6 +94,10 @@ drains its cap even when the requested population is empty.
 6. `Adaptive` sequences per-generation judgments for a job law, quota, and cap
    chosen from the entire committed history. `Versioning` supplies a local
    reconstruction rule for validating or discarding an outstanding candidate.
+7. `Quantitative` supplies local proposal/counter potential inequalities to
+   `costSem_le_of_potential` and `loopSem_probability_of_potential`, then transports
+   the resulting expected counter bound through the certified record equality.
+   It does not assume the existing whole-program expected-work bound.
 
 Primitive probability algebra, geometric expectations, deterministic potential
 and accounting invariants, and the forward/backward interpreter correspondence

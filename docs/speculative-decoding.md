@@ -21,6 +21,7 @@ All case-specific code is under
 | [StepContract.lean](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/StepContract.lean) | Derive the accepted/corrected quantitative contract using sequencing, additive choice, and consequence. |
 | [Refinement.lean](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Refinement.lean) | One-step buffer reconstruction square, then distributional invariant, sequencing, and bounded recursion. |
 | [DecoderRules.lean](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/DecoderRules.lean) | Verifier and full decoder derivations using indexed continuation contracts. |
+| [Quantitative.lean](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Quantitative.lean) | One indexed recursion contract retaining target law and expected round/draft budgets. |
 | [Buffered.lean](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Buffered.lean) | Public output equality, normalization, and exact output length. |
 | [Fuel.lean](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Fuel.lean) | Independence of sufficient fuel for the full token-and-trace distribution. |
 | [OutcomeContracts.lean](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/OutcomeContracts.lean) | Complete decoder judgment combining output agreement with trace accounting. |
@@ -201,13 +202,23 @@ The existing aggregate modules expose all additions.
 | Whole buffer and decoder correctness | Distributional invariant, sequencing/dispatch, and bounded continuation recursion; no complete-program equality premise. |
 | Prefix survival and expected values | Semantic recurrence and finite-sum mathematics, connected to the actual eager sampler. |
 | Transport of first-rejection contracts | Finite additive composition rule, including merged observations after clipping. |
-| Full accounting contract and privacy observations | Rule-derived output equality combined with separate semantic accounting/observation lemmas. |
+| Expected round/draft budgets with output equality | Strengthened indexed recursion over arbitrary continuations satisfying the combined contract. |
+| Pathwise accounting and privacy observations | Rule-derived output equality combined with separate semantic accounting/observation lemmas. |
 | Certified failures | Existing finite-event certificate soundness and contract-refutation rules. |
 
-The full decoder derivation consumes the local split contract after forgetting
-its flag and mass annotations. It does **not** carry all quantitative annotations
-through the outer recursion: accounting and round expectations are separate
-theorems. The final combined contract packages these established properties.
+The output-only decoder derivation consumes the local split contract after
+forgetting its flag and mass annotations. `decoder_quantitative_quad_family`
+strengthens its indexed postcondition: each arbitrary continuation supplies its
+target law and expected work budget together. A nonempty round consumes at least
+one token; its local verifier bound pays that round and uses the smaller
+continuation budget. Continuation normalization follows from the local law
+contract; the unnormalized charging lemma explicitly retains the mass factor.
+For width bounded by `K`, `run_quantitative_contract` concludes
+`E[c·targetCalls + d·draftTokens] ≤ (c+d·K)·N` for any nonnegative prices `c,d`.
+`run_quantitative_bounds` projects the two usual conservative bounds. No finished
+decoder accounting or expectation theorem is a premise of this derivation.
+Pathwise accounting and acceptance-sensitive round expectations remain separate
+results; the recursion does not retain the full first-rejection distribution.
 The reusable simulation and induction rules are derived proof infrastructure;
 their existence alone is not a novelty claim.
 
