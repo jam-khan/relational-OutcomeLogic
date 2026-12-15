@@ -16,12 +16,20 @@ This is the case-study entry point. Read `Correction`, `Programs`, `StepContract
 law, exact expectations, and remaining-budget boundaries. `Counterexamples` and
 `Implementation` give normalized, equal-support quantitative failures.
 `Security` distinguishes token privacy from streaming-packet privacy and proves
-the explicitly modeled buffered-release mitigation. The companion guide is
-`docs/speculative-decoding.md`.
+the explicitly modeled buffered-release mitigation.
 
 All statements concern exact discrete kernels and finite generation budgets.
 Target calls are abstract batched verification rounds. Neither external model
 code, floating-point sampling, cache management, nor physical timing is verified.
+Not modeled: KV caches, multi-request scheduling, continuous distributions, and
+unbounded or secret-dependent stopping times.
+
+Sources. The accept/correct identity is Leviathan, Kalman, and Matias (ICML 2023).
+The packet observer reduces the private-datastore proposal mechanism of "When
+Speculation Spills Secrets" (arXiv 2411.01076v4, §5) to two history-dependent draft
+kernels with a common public target. `Implementation` abstracts the bonus-source
+failure reported for DSD in "Batch Speculative Decoding Done Right" (arXiv
+2510.22876v3, App. A, Table 3); it does not extract or verify that code.
 -/
 
 namespace RelOL.Prob.Speculative

@@ -6,6 +6,7 @@ notes/main.pdf
 .claude/
 context.md
 notes/probes/
+notes/study/
 
 # Generated document and script artifacts; keep the requested PDFs.
 *.aux

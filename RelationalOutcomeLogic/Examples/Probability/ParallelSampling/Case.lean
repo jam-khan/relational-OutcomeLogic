@@ -16,8 +16,14 @@ executes a finite-capacity worker pool, and commits in launch order. The capped
 contract preserves exhausted populations; the uncapped contract includes almost
 sure termination, the whole iid accepted-population law, and bounded speculative
 work. Completion-order, duplicate-result, and stale-version faults refute the
-same population equality consequence. See `docs/parallel-sampling.md` for the
-proof derivation, source correspondence, and precise abstraction boundary.
+same population equality consequence.
+
+Not modeled: processes, IPC, worker-health checks, and OS timing; the pool is a
+discrete deterministic event scheduler. The batch policy follows the
+order-preserving collection of pyABC's multicore sampler (commit `914ce7c`) without
+being an extraction of it, and the window policy adds an explicit speculation
+bound. `Versioning` is a local look-ahead protocol, not a multi-generation cache.
+The faulty policies are modeled mutations, not reported bugs.
 -/
 
 namespace RelOL.Prob.ParallelSampling

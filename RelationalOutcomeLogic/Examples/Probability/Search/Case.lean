@@ -10,6 +10,9 @@ This import exposes the commands, asynchronous correctness, quantitative outcome
 contract, trial savings, and cached-randomness certificate. The final theorem below
 uses the observed certificate to refute the same full-state contract established
 by `search_outcome_quad`, with the cached command substituted for early exit.
+
+Not modeled: arrays, an external random-number generator, machine arithmetic, and
+operational cost adequacy. Trials are independent.
 -/
 
 namespace RelOL.Prob.Search
