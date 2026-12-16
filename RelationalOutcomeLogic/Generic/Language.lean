@@ -57,6 +57,22 @@ noncomputable def sem : Cmd M α → α → M α
 @[simp] theorem sem_ite_neg {g : α → Prop} {a : α} (h : ¬ g a) (c d : Cmd M α) :
     sem (.ite g c d) a = sem d a := if_neg h
 
+/-- Unfold a loop for at most `n` guard tests. Running out of fuel gives no outcome. -/
+def Cmd.truncate (g : α → Prop) (c : Cmd M α) : ℕ → Cmd M α
+  | 0 => .act fun _ => OutcomeModel.empty
+  | n + 1 => .ite g (.seq c (truncate g c n)) .skip
+
+/-- Syntactic truncation implements the semantic loop approximants. -/
+theorem sem_truncate (g : α → Prop) (c : Cmd M α) (n : ℕ) :
+    sem (Cmd.truncate g c n) = loopIter g (sem c) n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    funext a
+    by_cases ha : g a
+    · rw [Cmd.truncate, sem_ite_pos ha, sem_seq, ih, loopIter_succ_pos ha]
+    · rw [Cmd.truncate, sem_ite_neg ha, sem_skip, loopIter_succ_neg ha]
+
 /-- Commands without loops. -/
 @[simp] def LoopFree : Cmd M α → Prop
   | .skip => True
@@ -182,6 +198,14 @@ theorem quad_ite {g : α → Prop} {h : β → Prop} {c₁ c₂ : Cmd M α} {d�
   quad_split (quad_ite_pos hg₁ h₁) (quad_ite_neg hg₂ h₂)
 
 variable [IterationModel M]
+
+/-- Evidence of a postcondition on finite unfoldings survives extra loop outcomes. -/
+theorem quad_while_fuel {g : α → Prop} {h : β → Prop} {c : Cmd M α} {d : Cmd M β}
+    (n m : ℕ) (trial : quad P (loopIter g (sem c) n) (loopIter h (sem d) m) (oplus Q rtop)) :
+    quad P (sem (.while g c)) (sem (.while h d)) (oplus Q rtop) :=
+  fun x y hp => oplus_top_mono (trial x y hp)
+    (Suboutcome.bind_right x (loopIter_suboutcome g (sem c) n))
+    (Suboutcome.bind_right y (loopIter_suboutcome h (sem d) m))
 
 /-- Outcome-family while rule. `φ n` holds of the outcomes still looping after `n` rounds and `ψ n`
 of those leaving at round `n`; the exits sum to `Q`. -/

@@ -42,8 +42,7 @@ def atomW (r : α → β → Prop) : RAssn α β :=
 
 /-- Infinitary outcome conjunction. -/
 def oplusFam {ι : Type*} (φ : ι → RAssn α β) : RAssn α β :=
-  fun m m' => ∃ (f : ι → Set α) (g : ι → Set β),
-    m = ⋃ i, f i ∧ m' = ⋃ i, g i ∧ ∀ i, φ i (f i) (g i)
+  Generic.oplusFam (fun f => ⋃ i, f i) (fun g => ⋃ i, g i) φ
 
 @[inherit_doc] scoped infixr:60 " ⊕ₒ " => Generic.oplus
 scoped notation "⌈" r "⌉" => atom r

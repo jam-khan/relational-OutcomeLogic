@@ -200,8 +200,8 @@ theorem ProbabilisticObservation.sound {C : σ → Weight α} {P G : σ → Prop
   bind_loopSem_of_silent_probability C P G O.silent K g k hinv O.done
     O.stutter O.visible O.normalized O.progress s hs
 
-/-- Mixed asynchronous reconstruction with almost-sure silent phases. Each
-observer can select its own silent phase; these phases may be unbounded. -/
+/-- Semantic extension rule for reconstruction with almost-sure silent phases.
+Each observer can select its own potentially unbounded silent phase. -/
 theorem quad_reconstruct_while_probabilistic
     (P G : σ → Prop) (K : σ → Weight σ)
     (C : σ → Weight α) (D : σ → Weight β)

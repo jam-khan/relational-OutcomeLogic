@@ -1,12 +1,13 @@
 import RelationalOutcomeLogic.Generic.Refutation
 import RelationalOutcomeLogic.Generic.Asynchronous
+import RelationalOutcomeLogic.Generic.ProofSystem
 import RelationalOutcomeLogic.Set.Language
 
 /-!
 # Set rules
 
-The generic rules, exported, and the rules that need sets: infinitary split,
-assignment, one-sided choice, fuel, couplings and asynchronous loops.
+The generic rules specialized to sets, assignment, one-sided choice,
+couplings and asynchronous loops.
 -/
 
 universe u
@@ -16,8 +17,7 @@ universe u
 
 The structural and command rules are the generic ones, exported below; their guard
 premises use `SupportedIn`, which `set_supportedIn_iff` reads as `∀ s ∈ m, b s`.
-This part adds what needs sets: infinitary split, variable assignment, one-sided
-choice (outcome sets are idempotent), fuel, and the coupling tier.
+Indexed splitting uses union. One-sided choice uses idempotence of union.
 -/
 
 namespace RelOL
@@ -38,10 +38,15 @@ theorem quadSem_splitFam {ι : Type*} {F : Set α → Set γ} {G : Set β → Se
     {φ : ι → RAssn α β} {ψ : ι → RAssn γ δ}
     (hF : ∀ f : ι → Set α, F (⋃ i, f i) = ⋃ i, F (f i))
     (hG : ∀ g : ι → Set β, G (⋃ i, g i) = ⋃ i, G (g i))
-    (h : ∀ i, ⟪φ i⟫ F , G ⟪ψ i⟫) : ⟪oplusFam φ⟫ F , G ⟪oplusFam ψ⟫ := by
-  rintro m m' ⟨f, g, rfl, rfl, hfg⟩
-  rw [hF, hG]
-  exact ⟨fun i => F (f i), fun i => G (g i), rfl, rfl, fun i => h i _ _ (hfg i)⟩
+    (h : ∀ i, ⟪φ i⟫ F , G ⟪ψ i⟫) : ⟪oplusFam φ⟫ F , G ⟪oplusFam ψ⟫ :=
+  Generic.quadSem_splitFam hF hG h
+
+/-- Indexed splitting for Set commands follows from preservation of unions. -/
+theorem Generic.Derives.split_set {ι : Type u} {P Q : ι → RelOL.RAssn α β}
+    {c : Generic.Cmd Set α} {d : Generic.Cmd Set β}
+    (proofs : ∀ i, Generic.Derives (P i) c d (Q i)) :
+    Generic.Derives (RelOL.oplusFam P) c d (RelOL.oplusFam Q) :=
+  Generic.Derives.splitFam kleisli_iUnion kleisli_iUnion proofs
 
 section Commands
 
@@ -86,7 +91,7 @@ theorem quad_assign_left {r : State → State → Prop} (x : String) (e : State 
 
 /-! ### One-sided choice -/
 
-/-- Choice-L: the passive side self-splits `X = X ∪ X`. -/
+/-- Semantic extension rule for one-sided choice using idempotence `X = X ∪ X`. -/
 theorem quad_choice_left (h₁ : ⦃R⦄ c₁ ~ c' ⦃S₁⦄) (h₂ : ⦃R⦄ c₂ ~ c' ⦃S₂⦄) :
     ⦃R⦄ c₁ + c₂ ~ c' ⦃S₁ ⊕ₒ S₂⦄ := by
   refine quad_of fun m m' hm => ?_
@@ -109,14 +114,19 @@ theorem quad_underapprox (h : ⦃R⦄ c ~ c' ⦃S⦄) : ⦃R⦄ c + d ~ c' ⦃S 
 /-- Fuel: an `⊕ ⊤` certificate on truncated loops transfers to the full loops. -/
 theorem quad_while_fuel (n n' : ℕ)
     (h : ⟪R⟫ kleisli (loopIter b (sem c) n) , kleisli (loopIter b' (sem c') n') ⟪S ⊕ₒ ⊤ₒ⟫) :
-    ⦃R⦄ WHILE ↑b DO c END ~ WHILE ↑b' DO c' END ⦃S ⊕ₒ ⊤ₒ⦄ := fun m m' hm =>
-  oplus_top_mono (h m m' hm)
-    (set_suboutcome_iff.mpr (kleisli_mono_fun (fun s => loopIter_subset_loopSem b _ n s) m))
-    (set_suboutcome_iff.mpr (kleisli_mono_fun (fun s => loopIter_subset_loopSem b' _ n' s) m'))
+    ⦃R⦄ WHILE ↑b DO c END ~ WHILE ↑b' DO c' END ⦃S ⊕ₒ ⊤ₒ⦄ :=
+  Generic.Cmd.quad_while_fuel n n' h
 
 end Commands
 
 /-! ### Coupling tier -/
+
+/-- Statewise bitotal couplings suffice for a derivation between Set actions. -/
+theorem Generic.Derives.couple_set_act {R S : α → β → Prop}
+    {k : α → Set α} {l : β → Set β}
+    (step : ∀ a b, R a b → RelOL.couple S (k a) (l b)) :
+    Generic.Derives (RelOL.couple R) (.act k) (.act l) (RelOL.couple S) :=
+  .act (fun _ _ hp => couple_bind hp step)
 
 /-- C-Lift: over Kleisli lifts a coupling quadruple is exactly its singleton instances. -/
 theorem quadSem_couple_lift_iff {r : α → β → Prop} {r' : γ → δ → Prop}
@@ -364,7 +374,7 @@ theorem couples (S : SetAsyncSchedule R g h k l) {a : α} {b : β} (hab : R a b)
 
 end SetAsyncSchedule
 
-/-- Mixed bitotal coupling rule for the Set command language. -/
+/-- Semantic extension rule for asynchronous bitotal couplings of Set commands. -/
 theorem quad_while_async_couple {R : State → State → Prop} {g h : State → Prop} {c d : Cmd}
     (S : SetAsyncSchedule R g h (sem c) (sem d)) :
     ⦃couple R⦄ WHILE ↑g DO c END ~ WHILE ↑h DO d END

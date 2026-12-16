@@ -67,6 +67,14 @@ theorem Suboutcome.bind {x y : M α} (h : Suboutcome x y) (k : α → M β) :
   obtain ⟨z, rfl⟩ := h
   exact ⟨OutcomeModel.bind z k, add_bind _ _ _⟩
 
+/-- Sequencing preserves an additive remainder in each continuation. -/
+theorem Suboutcome.bind_right (x : M α) {k l : α → M β}
+    (h : ∀ a, Suboutcome (k a) (l a)) :
+    Suboutcome (OutcomeModel.bind x k) (OutcomeModel.bind x l) := by
+  unfold Suboutcome at h
+  obtain ⟨rest, hrest⟩ := Classical.axiomOfChoice h
+  exact ⟨OutcomeModel.bind x rest, by rw [← bind_add, ← funext hrest]⟩
+
 /-- Mapping observations is just sequencing with pure outcomes. -/
 def map (f : α → β) (x : M α) : M β := bind x (fun a => pure (f a))
 

@@ -41,6 +41,9 @@ def pure (a : α) : Weight K α := fun b => if b = a then 1 else 0
 /-- Kleisli extension: `bind μ k b = ∑ a, μ a * k a b`. -/
 def bind (μ : Weight K α) (k : α → Weight K β) : Weight K β :=
   fun b => sum (fun a => μ a * k a b)
+/-- Pointwise sum of an indexed family of weights. -/
+def sumWeights {ι : Type u} (f : ι → Weight K α) : Weight K α :=
+  fun a => sum (fun i => f i a)
 /-- Total weight. -/
 def mass (μ : Weight K α) : K := sum μ
 /-- Outcomes of nonzero weight. -/
@@ -98,6 +101,13 @@ theorem bind_assoc (μ : Weight K α) (k : α → Weight K β) (l : β → Weigh
     bind (bind μ k) l = bind μ (fun a => bind (k a) l) := by
   funext c
   simp only [bind, ← sum_mul, ← mul_sum, mul_assoc]
+  exact sum_comm _
+
+/-- Sequencing distributes over indexed sums of inputs. -/
+theorem sumWeights_bind {ι : Type u} (k : α → Weight K β) (f : ι → Weight K α) :
+    bind (sumWeights f) k = sumWeights (fun i => bind (f i) k) := by
+  funext b
+  simp only [bind, sumWeights, ← sum_mul]
   exact sum_comm _
 
 @[simp] theorem zero_bind (k : α → Weight K β) : bind 0 k = 0 := by

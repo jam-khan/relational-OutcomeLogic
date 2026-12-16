@@ -115,6 +115,18 @@ theorem fair_coupled_by_splitting : couple Eq fair fair := by
   exact oplus_intro (coupled_eq_iff.mpr rfl : couple Eq (half false) (half false))
     (coupled_eq_iff.mpr rfl : couple Eq (half true) (half true))
 
+/-- Two half-weight branches on the left produce a fair coin. The right
+command skips once, preserving its entire input weight. -/
+theorem fair_choice_left_derivation {β : Type} (ν : Weight β) :
+    Generic.Derives (exactly (Weight.pure false) ν)
+      (.choice (.act fun _ => half false) (.act fun _ => half true)) .skip
+      (exactly fair ν) := by
+  refine Generic.Derives.choice_left_exact (u := half false) (v := half true) ν ?_ ?_
+  all_goals
+    apply Generic.Derives.act
+    rintro _ _ ⟨rfl, rfl⟩
+    simp only [Weight.outcome_bind, Weight.pure_bind, exactly_self]
+
 /-- The additive assertion cannot silently copy a probability distribution. -/
 theorem fair_cannot_split_into_two_unit_masses :
     ¬ oplus (massEq 1 1) (massEq 1 1) fair fair := by
@@ -530,16 +542,19 @@ theorem skip_retry_prhl :
   · rfl
   · exact (hb.2 rfl).elim
 
-/-- Sampling and deterministic assignment compose through the pRHL rules. -/
+/-- Couple the coins oppositely, then negate on the right to obtain equality. -/
+theorem sample_then_negate_derivation :
+    Generic.Derives (couple (fun _ _ : Bool => True)) (.seq coin (.assign id))
+      (.seq coin (.assign fun b => !b)) (couple Eq) := by
+  refine .seq (Q := couple (fun a b : Bool => a = !b)) ?_ ?_
+  · exact .couple_act (fun _ _ _ => fair_opposite_coupling)
+  · exact .couple_act (fun _ _ h => Coupled.pure h)
+
+/-- The command derivation also establishes the statewise pRHL judgment. -/
 theorem sample_then_negate_prhl :
     prhl (fun _ _ : Bool => True) (sem (.seq coin (.assign id)))
-      (sem (.seq coin (.assign fun b => !b))) Eq := by
-  have hsample :
-      prhl (fun _ _ : Bool => True) (sem coin) (sem coin) (fun a b => a = !b) := by
-    apply prhl_sample
-    intro _ _ _
-    exact fair_opposite_coupling
-  exact prhl_seq hsample (prhl_assign id (fun b => !b) (fun _ _ h => h))
+      (sem (.seq coin (.assign fun b => !b))) Eq :=
+  prhl_iff_quad.mpr sample_then_negate_derivation.sound
 
 /-- A mass-one invariant-preserving body can nevertheless diverge when repeated. -/
 theorem skip_body_preserves_true :
@@ -579,6 +594,11 @@ def fair_biased_command_bug : BugCert (semLift coin) (semLift biasedCoin) Eq whe
 /-- The command-indexed certificate also refutes a specification with equal initial states. -/
 theorem fair_biased_command_prhl_refuted : ¬ prhl Eq (sem coin) (sem biasedCoin) Eq :=
   fair_biased_command_bug.refutes_prhl rfl
+
+/-- Soundness rules out an equality derivation for coins with different biases. -/
+theorem fair_biased_not_derivable :
+    ¬ Generic.Derives (couple Eq) coin biasedCoin (couple Eq) :=
+  fun proof => fair_biased_command_prhl_refuted (prhl_iff_quad.mpr proof.sound)
 
 end
 

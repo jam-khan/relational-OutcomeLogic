@@ -192,18 +192,26 @@ lemma exits_converge (q : ℝ≥0∞) (accepted : Weight α) :
   simpa only [Weight.osum_eq_tsum, sum_exitLeft, sum_exitRight] using
     SumConverges.exactly (exitLeft q accepted) (exitRight q accepted)
 
-/-- The unbounded contract follows exclusively from local body and convergence premises. -/
+/-- Derive the joint retry count and value law from a single trial and the exit sum. -/
+theorem loop_derivation (q : ℝ≥0∞) (accepted : Weight α) :
+    Generic.Derives (oplus (active q 0) (exited q accepted 0))
+      (.while leftGuard (.act (leftStep q accepted)))
+      (.while rightGuard (.act (rightStep q accepted)))
+      (exactly (jointLeft q accepted) (jointRight q accepted)) :=
+  Generic.Derives.while_fam (φ := active q) (ψ := exited q accepted)
+    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (active_guard q n μ ν h).1,
+      (supportedIn_iff _ _).mpr (active_guard q n μ ν h).2⟩)
+    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).1,
+      (supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).2⟩)
+    (fun n => .act (step_contract q accepted n)) (exits_converge q accepted)
+
+/-- Soundness transfers the derivation to the two unbounded loop semantics. -/
 theorem loop_contract (q : ℝ≥0∞) (accepted : Weight α) :
     quadSem (fun μ => Weight.bind μ (loopSem leftGuard (leftStep q accepted)))
       (fun ν => Weight.bind ν (loopSem rightGuard (rightStep q accepted)))
       (oplus (active q 0) (exited q accepted 0))
       (exactly (jointLeft q accepted) (jointRight q accepted)) :=
-  quad_while_fam leftGuard rightGuard (leftStep q accepted) (rightStep q accepted)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (active_guard q n μ ν h).1,
-      (supportedIn_iff _ _).mpr (active_guard q n μ ν h).2⟩)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).1,
-      (supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).2⟩)
-    (step_contract q accepted) (exits_converge q accepted)
+  (loop_derivation q accepted).sound
 
 /-- The actual loops produce the full geometric/accepted-value joint law. -/
 theorem runs_eq_joint (q : ℝ≥0∞) (accepted : Weight α) :
@@ -378,14 +386,9 @@ theorem costed_loop_contract (q : ℝ≥0∞) (accepted : Weight α)
       ((leftTrial q accepted).loop leftGuard) ((rightTrial q accepted).loop rightGuard)
       (exactly (jointLeft q accepted) (jointRight q accepted))
       (leftPotential accepted) (rightPotential accepted) (fun _ => 0) (fun _ => 0) :=
-  CostQuad.while_fam leftGuard rightGuard (leftTrial q accepted) (rightTrial q accepted)
+  CostQuad.while_of_quad leftGuard rightGuard (leftTrial q accepted) (rightTrial q accepted)
     (leftPotential accepted) (rightPotential accepted) (fun _ => 0) (fun _ => 0)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (active_guard q n μ ν h).1,
-      (supportedIn_iff _ _).mpr (active_guard q n μ ν h).2⟩)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).1,
-      (supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).2⟩)
-    (step_contract q accepted)
-    (exits_converge q accepted)
+    (loop_contract q accepted)
     (fun s hs => (left_trial_potential q accepted hnorm hpos s hs).le)
     (fun s hs => (right_trial_potential q accepted hnorm hpos s hs).le)
     (fun _ _ => zero_le) (fun _ _ => zero_le)
@@ -400,15 +403,10 @@ theorem costed_loop_with_fee (q : ℝ≥0∞) (accepted : Weight α)
       (exactly (jointLeft q accepted) (jointRight q accepted))
       (fun s => leftPotential accepted s + fee) (fun s => rightPotential accepted s + fee)
       (fun _ => fee) (fun _ => fee) := by
-  apply CostQuad.while_fam leftGuard rightGuard (leftTrial q accepted) (rightTrial q accepted)
+  apply CostQuad.while_of_quad leftGuard rightGuard (leftTrial q accepted) (rightTrial q accepted)
     (fun s => leftPotential accepted s + fee) (fun s => rightPotential accepted s + fee)
     (fun _ => fee) (fun _ => fee)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (active_guard q n μ ν h).1,
-      (supportedIn_iff _ _).mpr (active_guard q n μ ν h).2⟩)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).1,
-      (supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).2⟩)
-    (step_contract q accepted)
-    (exits_converge q accepted)
+    (loop_contract q accepted)
   · intro s hs
     change 1 + Weight.expectation (leftStep q accepted s)
       (fun t => leftPotential accepted t + fee) ≤ leftPotential accepted s + fee
@@ -432,13 +430,10 @@ def report {σ : Type} (fee : ℝ≥0∞) : CostedKernel σ σ :=
 theorem report_contract (Q : RAssn (LeftState α) (RightState α)) (fee : ℝ≥0∞) :
     CostQuad Q (report fee) (report fee) Q
       (fun _ => fee) (fun _ => fee) (fun _ => 0) (fun _ => 0) := by
-  apply CostQuad.of_pointwise
-  · intro μ ν h
-    simpa only [report, Weight.outcome_bind, Weight.bind_pure] using h
-  · intro s
-    simp only [CostedKernel.wp, report, Weight.expectation_pure, add_zero, le_refl]
-  · intro s
-    simp only [CostedKernel.wp, report, Weight.expectation_pure, add_zero, le_refl]
+  apply CostQuad.of_derivation (Generic.Derives.skip Q)
+  all_goals
+    intro s
+    simp only [sem_skip, Weight.expectation_pure, add_zero, le_refl]
 
 /-- A second derivation consumes the reserved reporting fee by the sequencing
 rule. The client keeps the exact count/value law and has initial budget `1/a+fee`.

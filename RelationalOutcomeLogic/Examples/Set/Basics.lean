@@ -3,8 +3,8 @@ import RelationalOutcomeLogic.Subsumption
 /-!
 # Small Set examples
 
-Splitting a choice, an asynchronous countdown, and the allocation example of
-Outcome Logic.
+Splitting a choice, witnessing an early exit, an asynchronous countdown,
+and the allocation example of Outcome Logic.
 -/
 
 /-! ## Choice creates an `⊕`, only Split can open it -/
@@ -28,6 +28,27 @@ example :
       (fun _ _ h => ⟨h.1, h.2.1, fun s hs s' hs' => by simpa using h.2.2 s hs s' hs'⟩)
       (quad_assign "y" "y" _ _) fun _ _ h => h
   exact quad_seq (quad_choice d₁ d₂) (quad_split e₁ e₂)
+
+/-- Two guard tests witness an exit even though the body may keep retrying.
+The split keeps the exiting branch and allows any outcome from the other branch. -/
+theorem retry_exit_derivation :
+    Generic.Derives (exactly ({true} : Set Bool) {true})
+      (.while (· = true) (.act fun _ => {false, true}))
+      (.while (· = true) (.act fun _ => {false, true}))
+      (oplus (exactly {false} {false}) rtop) := by
+  apply Generic.Derives.fuel 2 2
+  simp only [Generic.Cmd.truncate]
+  apply Generic.Derives.ite_pos
+  · rintro _ _ ⟨rfl, rfl⟩
+    simp [set_supportedIn_iff]
+  refine .seq (Q := oplus (exactly {false} {false}) (exactly {true} {true})) ?_ ?_
+  · apply Generic.Derives.act
+    rintro _ _ ⟨rfl, rfl⟩
+    simp only [set_bind_eq, kleisli_singleton]
+    exact oplus_intro (exactly_self _ _) (exactly_self _ _)
+  · refine .split (.ite_neg ?_ (.skip _)) (.top _ _ _)
+    rintro _ _ ⟨rfl, rfl⟩
+    simp [set_supportedIn_iff]
 
 end RelOL
 

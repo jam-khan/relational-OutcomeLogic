@@ -118,6 +118,21 @@ theorem quadSem_split {F : M α → M γ} {G : M β → M δ}
   rw [hF, hG]
   exact oplus_intro (h _ _ h₁) (h' _ _ h₂)
 
+omit [OutcomeModel M] in
+/-- Indexed splitting transports a family of proofs through transformers
+that preserve the chosen ways of combining pieces. -/
+theorem quadSem_splitFam {ι : Type*} {F : M α → M γ} {G : M β → M δ}
+    {a : (ι → M α) → M α} {b : (ι → M β) → M β}
+    {a' : (ι → M γ) → M γ} {b' : (ι → M δ) → M δ}
+    {P : ι → RAssn M α β} {Q : ι → RAssn M γ δ}
+    (hF : ∀ f, F (a f) = a' (fun i => F (f i)))
+    (hG : ∀ g, G (b g) = b' (fun i => G (g i)))
+    (h : ∀ i, quadSem F G (P i) (Q i)) :
+    quadSem F G (oplusFam a b P) (oplusFam a' b' Q) := by
+  rintro _ _ ⟨f, g, rfl, rfl, hfg⟩
+  rw [hF, hG]
+  exact ⟨_, _, rfl, rfl, fun i => h i _ _ (hfg i)⟩
+
 /-- Consequence rule. -/
 theorem quad_consequence {k : α → M γ} {l : β → M δ}
     {P P' : RAssn M α β} {Q Q' : RAssn M γ δ}

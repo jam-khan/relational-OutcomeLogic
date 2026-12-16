@@ -263,7 +263,8 @@ theorem prhl_while_async {R : α → β → Prop} {g : α → Prop} {h : β → 
     prhl R (loopSem g k) (loopSem h l) (fun a b => R a b ∧ ¬ g a ∧ ¬ h b) :=
   fun _ _ hab => Weighted.coupled_loop_async S hab
 
-/-- The generic outcome judgment inherits the scheduler's proved terminal marginals. -/
+/-- Semantic extension rule for asynchronous loops. A ranked schedule proves
+the terminal marginals directly, allowing different numbers of body steps. -/
 theorem quad_couple_while_async {R : α → β → Prop} {g : α → Prop} {h : β → Prop}
     {k : α → Weighted.Weight K α} {l : β → Weighted.Weight K β}
     (S : Weighted.AsyncSchedule R g h k l) :
@@ -335,7 +336,7 @@ theorem prhl_while {R : α → β → Prop}
     prhl R (loopSem g k) (loopSem h l) (fun a b => R a b ∧ ¬ g a ∧ ¬ h b) :=
   fun _ _ hab => Weighted.coupled_loop g h k l hsync (fun a b hr hg => hbody a b ⟨hr, hg⟩) hab
 
-/-- An outcome-level body derivation yields an outcome-level relational while rule. -/
+/-- Semantic extension rule for synchronized couplings, using the joint schedule. -/
 theorem quad_couple_while {R : α → β → Prop}
     (g : α → Prop) (h : β → Prop)
     (k : α → Weighted.Weight K α) (l : β → Weighted.Weight K β)

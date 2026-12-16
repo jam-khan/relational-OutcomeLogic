@@ -460,7 +460,7 @@ theorem loop_wp_eq_costSem (g : α → Prop) (body : CostedKernel α α)
 
 end CostedKernel
 
-/-- A relational outcome contract together with expected potential budgets on
+/-- Semantic extension of the outcome judgment with expected potential budgets on
 both sides. Inputs may have arbitrary mass, so budgets scale with input weight. -/
 structure CostQuad (P : RAssn α β) (F : CostedKernel α γ) (G : CostedKernel β δ)
     (Q : RAssn γ δ) (preL : α → ℝ≥0∞) (preR : β → ℝ≥0∞)
@@ -480,6 +480,15 @@ theorem of_pointwise {P : RAssn α β} {F : CostedKernel α γ} {G : CostedKerne
     CostQuad P F G Q preL preR postL postR :=
   ⟨hout, fun μ _ _ => Weight.expectation_mono_on_support μ (fun a _ => hL a),
     fun _ ν _ => Weight.expectation_mono_on_support ν (fun b _ => hR b)⟩
+
+/-- Extend a command derivation with expected costs justified by local potential bounds. -/
+theorem of_derivation {P Q : RAssn α β} {c : Cmd α} {d : Cmd β}
+    {costL preL postL : α → ℝ≥0∞} {costR preR postR : β → ℝ≥0∞}
+    (proof : Generic.Derives P c d Q)
+    (hL : ∀ a, costL a + Weight.expectation (sem c a) postL ≤ preL a)
+    (hR : ∀ b, costR b + Weight.expectation (sem d b) postR ≤ preR b) :
+    CostQuad P ⟨sem c, costL⟩ ⟨sem d, costR⟩ Q preL preR postL postR :=
+  of_pointwise proof.sound hL hR
 
 theorem skip (P : RAssn α β) (V : α → ℝ≥0∞) (W : β → ℝ≥0∞) :
     CostQuad P .skip .skip P V W V W := by
@@ -520,9 +529,28 @@ theorem seq {P : RAssn α β} {Q : RAssn γ δ} {R : RAssn ε ζ}
       _ = Weight.expectation ν (G.wp midR) := (G.expectation_wp ν midR).symm
       _ ≤ Weight.expectation ν preR := h₁.right μ ν h
 
+/-- Semantic extension rule for loops. Reuse an outcome proof with different
+potential budgets by checking the step and exit inequalities for each budget. -/
+theorem while_of_quad (g : α → Prop) (h : β → Prop)
+    (F : CostedKernel α α) (G : CostedKernel β β) {P Q : RAssn α β}
+    (V : α → ℝ≥0∞) (W : β → ℝ≥0∞)
+    (postL : α → ℝ≥0∞) (postR : β → ℝ≥0∞)
+    (hout : quad P (loopSem g F.run) (loopSem h G.run) Q)
+    (hstepL : ∀ a, g a → F.wp V a ≤ V a)
+    (hstepR : ∀ b, h b → G.wp W b ≤ W b)
+    (hexitL : ∀ a, ¬g a → postL a ≤ V a)
+    (hexitR : ∀ b, ¬h b → postR b ≤ W b) :
+    CostQuad P (F.loop g) (G.loop h) Q V W postL postR := by
+  apply of_pointwise hout
+  · intro a
+    rw [CostedKernel.loop_wp_eq_costSem]
+    exact costSem_le_of_potential g F.run F.cost postL V hstepL hexitL a
+  · intro b
+    rw [CostedKernel.loop_wp_eq_costSem]
+    exact costSem_le_of_potential h G.run G.cost postR W hstepR hexitR b
+
 /-- Outcome-family loop reasoning and expected potentials in a single rule.
-The premises concern one body step, exits, and additive convergence of the exit
-assertions; no completed-loop cost or outcome theorem is assumed. -/
+The premises concern one body step, exits and additive convergence of the exit assertions. -/
 theorem while_fam (g : α → Prop) (h : β → Prop)
     (F : CostedKernel α α) (G : CostedKernel β β)
     {φ ψ : ℕ → RAssn α β} {Q : RAssn α β}
@@ -537,14 +565,9 @@ theorem while_fam (g : α → Prop) (h : β → Prop)
     (hstepR : ∀ b, h b → G.wp W b ≤ W b)
     (hexitL : ∀ a, ¬g a → postL a ≤ V a)
     (hexitR : ∀ b, ¬h b → postR b ≤ W b) :
-    CostQuad (oplus (φ 0) (ψ 0)) (F.loop g) (G.loop h) Q V W postL postR := by
-  apply of_pointwise (quad_while_fam g h F.run G.run hφ hψ hbody hconv)
-  · intro a
-    rw [CostedKernel.loop_wp_eq_costSem]
-    exact costSem_le_of_potential g F.run F.cost postL V hstepL hexitL a
-  · intro b
-    rw [CostedKernel.loop_wp_eq_costSem]
-    exact costSem_le_of_potential h G.run G.cost postR W hstepR hexitR b
+    CostQuad (oplus (φ 0) (ψ 0)) (F.loop g) (G.loop h) Q V W postL postR :=
+  while_of_quad g h F G V W postL postR (quad_while_fam g h F.run G.run hφ hψ hbody hconv)
+    hstepL hstepR hexitL hexitR
 
 end CostQuad
 

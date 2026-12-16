@@ -264,7 +264,7 @@ variable {κ : Type v} [Semiring κ] [CompleteLattice κ]
 variable [SummationSemiring.{u} κ] [OmegaSummationSemiring.{u} κ]
 variable {σ α β : Type u}
 
-/-- The lifted invariant survives full loops whose body preserves it. -/
+/-- Semantic extension rule for a lifted invariant preserved by both loop bodies. -/
 theorem quad_lifted_while
     (B : α → Weight κ β) (g : α → Prop) (h : β → Prop)
     (k : α → Weight κ α) (l : β → Weight κ β)
@@ -324,7 +324,8 @@ theorem quad_reconstruction_of_observations
   obtain ⟨htP, htG⟩ := loopSem_support_invariant G K P hinv s (hω s hs) t ht
   exact hexit t htP htG
 
-/-- Asynchronous reconstruction from two ranked observers of one control loop. -/
+/-- Semantic extension rule for asynchronous reconstruction from two ranked
+observers of one control loop. -/
 theorem quad_reconstruct_while_ranked
     (P G : σ → Prop) (K : σ → Weight κ σ)
     (C : σ → Weight κ α) (D : σ → Weight κ β)

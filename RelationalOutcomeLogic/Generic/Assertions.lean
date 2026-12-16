@@ -31,6 +31,12 @@ def oplus (P Q : RAssn M α β) : RAssn M α β :=
   fun x y => ∃ x₁ x₂ y₁ y₂,
     x = add x₁ x₂ ∧ y = add y₁ y₂ ∧ P x₁ y₁ ∧ Q x₂ y₂
 
+/-- Indexed splitting with a chosen way to combine the pieces on each side.
+Sets use union and weighted outcomes use pointwise sums. -/
+def oplusFam {ι : Type*} (left : (ι → M α) → M α) (right : (ι → M β) → M β)
+    (P : ι → RAssn M α β) : RAssn M α β :=
+  fun x y => ∃ f g, x = left f ∧ y = right g ∧ ∀ i, P i (f i) (g i)
+
 /-- Exchange the two sides. -/
 def RAssn.swap (P : RAssn M α β) : RAssn M β α := fun y x => P x y
 

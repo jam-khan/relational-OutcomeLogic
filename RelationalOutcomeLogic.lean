@@ -11,6 +11,7 @@ import RelationalOutcomeLogic.Generic.Coupling
 import RelationalOutcomeLogic.Generic.Refutation
 import RelationalOutcomeLogic.Generic.Reconstruction
 import RelationalOutcomeLogic.Generic.Asynchronous
+import RelationalOutcomeLogic.Generic.ProofSystem
 import RelationalOutcomeLogic.Set.Model
 import RelationalOutcomeLogic.Set.Assertions
 import RelationalOutcomeLogic.Set.Language

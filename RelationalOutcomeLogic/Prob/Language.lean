@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Generic.Asynchronous
+import RelationalOutcomeLogic.Generic.ProofSystem
 import RelationalOutcomeLogic.Prob.Assertions
 
 /-!
@@ -248,7 +249,7 @@ theorem prhl_sample_right (k : β → Weight β) (hk : ∀ b, Weight.IsProbabili
   prhl_symm (prhl_sample_left (R := fun b a => R a b) (S := fun b a => S a b) k hk
     fun b a hab => h a b hab)
 
-/-- A left-only loop preserves the relation if it is lossless on related starts. -/
+/-- Semantic extension rule for a left-only loop that is lossless on related starts. -/
 theorem prhl_while_left (g : α → Prop) {c : Cmd α}
     (hbody : prhl (fun a b => R a b ∧ g a) (sem c) (sem .skip) R)
     (hloss : LosslessOn (fun a => ∃ b, R a b) (.while g c)) :
@@ -258,7 +259,7 @@ theorem prhl_while_left (g : α → Prop) {c : Cmd α}
       (fun x hxb hg y hy => (Coupled.pure_right_iff.mp (hbody x b ⟨hxb, hg⟩)).2 y hy)
       a hab t ht⟩
 
-/-- Right loop rule for a loop that terminates almost surely from the related states. -/
+/-- Semantic extension rule for a right-only loop that is lossless on related starts. -/
 theorem prhl_while_right (g : β → Prop) {d : Cmd β}
     (hbody : prhl (fun a b => R a b ∧ g b) (sem .skip) (sem d) R)
     (hloss : LosslessOn (fun b => ∃ a, R a b) (.while g d)) :

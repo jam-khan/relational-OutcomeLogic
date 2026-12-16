@@ -105,6 +105,19 @@ theorem loopSem_unfold (g : α → Prop) (k : α → M α) (s : α) :
     loopSem g k s = OutcomeModel.pure s := by
   rw [loopSem_unfold, if_neg hg]
 
+/-- A finite unfolding contributes an additive piece of the whole loop.
+The remainder comes from runs still active when fuel runs out. -/
+theorem loopIter_suboutcome (g : α → Prop) (k : α → M α) (n : ℕ) (s : α) :
+    OutcomeModel.Suboutcome (loopIter g k n s) (loopSem g k s) := by
+  induction n generalizing s with
+  | zero => exact ⟨loopSem g k s, (OutcomeModel.empty_add _).symm⟩
+  | succ n ih =>
+    by_cases h : g s
+    · rw [loopIter_succ_pos h, loopSem_pos h]
+      exact OutcomeModel.Suboutcome.bind_right (k s) ih
+    · rw [loopIter_succ_neg h, loopSem_neg h]
+      exact OutcomeModel.Suboutcome.refl _
+
 /-- The loop functional `W ↦ fun s => if g s then bind (k s) W else pure s`, as a monotone map. -/
 def loopHom (g : α → Prop) (k : α → M α) : (α → M α) →o (α → M α) where
   toFun f s := if g s then OutcomeModel.bind (k s) f else OutcomeModel.pure s
