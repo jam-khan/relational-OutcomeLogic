@@ -136,6 +136,59 @@ of eight proofs in the examples below, including their helper lemmas. It rejects
 dependencies on the completeness module, `Derives.sound`, `sem`, `loopSem` and
 `loopIter`. The examples use soundness afterwards to expose semantic contracts.
 
+## Refuting a judgment
+
+[`Generic.not_derives_iff`](RelationalOutcomeLogic/Generic/Completeness.lean)
+gives a counterexample for every underivable judgment. There is a pair of inputs
+satisfying the precondition from which the rules derive the negated postcondition.
+This is a theorem about derivability. A tactic timeout gives no such evidence.
+
+For a coupling, a `MassDeficitCert` exhibits finite events `A` and `B`. Every
+allowed match for a state in `A` lies in `B`, yet `μ(A) > ν(B)`. For example,
+when matching a fair coin to a coin biased toward true along equality, take
+`A = B = {false}`. The left mass is 1/2 and the right mass is 1/4.
+
+The [weighted Hall theorem](RelationalOutcomeLogic/Prob/FiniteCoupling.lean)
+proves that these certificates are complete under the following hypotheses.
+
+| Outcomes | Evidence that a coupling fails |
+| --- | --- |
+| Probability distributions on finite state spaces | One forward `MassDeficitCert` for the original relation. |
+| Finite-support probabilities on arbitrary state spaces | One forward certificate after removing edges incident to a zero weight. |
+| Arbitrary finite-support weights in `ℝ≥0∞` | A certificate in either direction on the restricted relation. |
+
+For commands with finite state spaces and probability outputs on related inputs,
+[`not_derives_couple_iff_bugCert`](RelationalOutcomeLogic/Expressivity.lean)
+adds a related input pair to the certificate. The proofs establish existence.
+They provide no executable search procedure. The
+[examples](RelationalOutcomeLogic/Examples/Expressivity.lean) show why
+divergence can require a reverse certificate and why infinitely many
+zero-weight neighbors can defeat an unrestricted finite cover.
+
+## Expressivity
+
+[The embedding theorems](RelationalOutcomeLogic/Expressivity.lean) relate
+validity in each fragment to derivability in the command calculus.
+
+| Fragment | How the judgment represents it |
+| --- | --- |
+| Unary Outcome Logic | Ignore the second outcome and run `skip` on that side. |
+| Hoare Logic and Incorrectness Logic | Require the reachable set to be contained in the post-set, or to contain it, respectively. |
+| Hyper Hoare Logic | Carry an immutable valuation of logical variables with each state, including through loops. |
+| Relational Hoare Logic | Require the postrelation for every reachable pair via `atomW`. |
+| Relational incorrectness | Each required output pair must come from related inputs. A shared logical variable keeps the runs paired. |
+| Refinement and generalized noninterference (∀∃) | Use `coupleL` to match each left result with some right result. |
+| Violations (∃∃) | Split off one reachable pair satisfying the bad relation. |
+| Exact pRHL | Use coupling assertions for both the precondition and postcondition. |
+| Expectations and costs | Bound terminal expectations. For cost, fix the input pair and charge expected work plus the terminal potential. |
+
+Three separation results specify which observations matter. Two independent
+unary postconditions cannot express equality of Boolean results. A predicate
+that sees only the two supports cannot test equality of distributions. Even on
+normalized outcomes, a single pRHL postrelation cannot require both coins to
+assign at least half their mass to false. The additive assertion
+`commonMassAt false (1 / 2)` expresses that requirement.
+
 ## Worked examples
 
 | Start here | What the proof shows |
@@ -156,8 +209,8 @@ the acceptance and emission laws in `RoundLaw`.
 ## Layout
 
 `Algebra` supports the generic rules. `Set` and `Prob` each instantiate those
-rules without importing one another. `Subsumption` connects the models to
-other logics. Only examples and the root module can import examples.
+rules without importing one another. `Subsumption` and `Expressivity` connect
+the models to other logics. Only examples and the root module can import examples.
 
 ```text
 Algebra/      Outcome      outcome and iteration models, countable sums
@@ -170,7 +223,7 @@ Generic/      Assertions   relational assertions, ⊕
               Loops        loop semantics, the outcome-family rule, bounded recursion
               Language     commands and their rules
               ProofSystem  inductive derivations, soundness and derived rules
-              Completeness exact runs and relative completeness
+              Completeness exact runs, relative completeness and derivable counterexamples
               Coupling     couplings as assertions, pRHL
               Refutation   falsification, denial, mass-deficit and bug certificates
               Reconstruction  lifted assertions, ranked observation
@@ -182,12 +235,14 @@ Set/          Model        powerset outcomes, sets as Boolean weights, exception
               Metatheory   failure modes, certificates, completeness of sequencing
 Prob/         Model        probability weights, expectation, restriction
               Assertions   mass and expectation, couplings, limit closure
+              FiniteCoupling  weighted Hall theorem and complete finite-support certificates
               Language     sampling, normalization, synchronized and ranked loop rules
               Cost         expected cost, potential bounds and equalities, termination, CostQuad
               Reconstruction  almost-sure silent phases
 Subsumption   OL, RHL and pRHL embeddings
+Expressivity  derivability characterizations, logical variables and separations
 Tactics       syntax-directed rules, entailment, support and outcome algebra
-Examples/     Semirings, Set/{Basics, Noninterference, Translation, Compiler},
+Examples/     Semirings, Expressivity, Set/{Basics, Noninterference, Translation, Compiler},
               Probability/{Basics, Loops, RejectionSampling, Prefetching, Boundaries, Search,
               SpeculativeDecoding/, ParallelSampling/}
 ```
@@ -206,5 +261,6 @@ Examples/     Semirings, Set/{Basics, Noninterference, Translation, Compiler},
 - `CostQuad` accounts for modeled operations. Loop costs include work on
   nonterminating executions. Physical runtime requires a separate model.
 - Finite-event refutation certificates need a strict gap in the scalar order.
+  Their completeness theorem for probability weights assumes finite supports.
 - The library omits partial addition, mixed probabilistic and demonic choice,
   continuous distributions and infinite traces.

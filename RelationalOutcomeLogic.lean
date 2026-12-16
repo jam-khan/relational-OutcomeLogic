@@ -20,12 +20,15 @@ import RelationalOutcomeLogic.Set.Rules
 import RelationalOutcomeLogic.Set.Metatheory
 import RelationalOutcomeLogic.Prob.Model
 import RelationalOutcomeLogic.Prob.Assertions
+import RelationalOutcomeLogic.Prob.FiniteCoupling
 import RelationalOutcomeLogic.Prob.Language
 import RelationalOutcomeLogic.Prob.Cost
 import RelationalOutcomeLogic.Prob.Reconstruction
 import RelationalOutcomeLogic.Subsumption
+import RelationalOutcomeLogic.Expressivity
 import RelationalOutcomeLogic.Tactics
 import RelationalOutcomeLogic.Examples.Semirings
+import RelationalOutcomeLogic.Examples.Expressivity
 import RelationalOutcomeLogic.Examples.Set.Basics
 import RelationalOutcomeLogic.Examples.Set.Noninterference
 import RelationalOutcomeLogic.Examples.Set.Translation

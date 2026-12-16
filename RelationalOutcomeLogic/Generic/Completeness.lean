@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Generic.ProofSystem
+import RelationalOutcomeLogic.Generic.Refutation
 
 /-!
 # Relative completeness for semantic assertions
@@ -112,5 +113,13 @@ end Derives
 theorem derives_iff_quad {P Q : RAssn M α β} {c : Cmd M α} {d : Cmd M β} :
     Derives P c d Q ↔ quad P (sem c) (sem d) Q :=
   ⟨Derives.sound, Derives.complete⟩
+
+/-- A judgment is underivable exactly when the two commands can derive the
+negated postcondition from an exact pair satisfying the precondition. -/
+theorem not_derives_iff {P Q : RAssn M α β} {c : Cmd M α} {d : Cmd M β} :
+    ¬ Derives P c d Q ↔
+      ∃ x y, P x y ∧ Derives (exactly x y) c d (fun x' y' => ¬ Q x' y') := by
+  simp only [derives_iff_quad, quad]
+  exact falsification
 
 end RelOL.Generic

@@ -92,7 +92,8 @@ The check looks up only the targets of those arrows.
     `RelOL.Generic.Derives.seq_couple_assign` and `RelOL.Generic.Derives.couple_choice`.
 - [Relative completeness](../RelationalOutcomeLogic/Generic/Completeness.lean)
   `RelOL.Generic.Derives.exact_run`, `RelOL.Generic.Derives.complete`,
-  `RelOL.Generic.Derives.seq_iff`, `RelOL.Generic.derives_iff_quad`
+  `RelOL.Generic.Derives.seq_iff`, `RelOL.Generic.derives_iff_quad`,
+  `RelOL.Generic.not_derives_iff`
 - [Coupling](../RelationalOutcomeLogic/Generic/Coupling.lean)
   `RelOL.Generic.couple`, `RelOL.Generic.prhl`, `RelOL.Generic.prhl_iff_quad`,
   `RelOL.Generic.prhl_seq`, `RelOL.Generic.prhl_ite`, `RelOL.Generic.prhl_case`,
@@ -171,6 +172,12 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Algebra.Weighted.Coupled.expectation_eq`, `RelOL.Generic.SumConverges.massEq`,
   `RelOL.Generic.SumConverges.couple`, `RelOL.Generic.SumConverges.expectation_le`,
   `RelOL.Generic.SumConverges.lifted`
+- [Finite coupling](../RelationalOutcomeLogic/Prob/FiniteCoupling.lean)
+  `RelOL.Prob.Hall`, `RelOL.Prob.not_hall_iff`, `RelOL.Prob.coupled_iff_hall`,
+  `RelOL.Prob.supportRel`, `RelOL.Prob.coupled_supportRel_iff`,
+  `RelOL.Prob.not_coupled_iff_deficit`, `RelOL.Prob.not_coupled_iff_forward`,
+  `RelOL.Prob.not_coupled_iff_probability_deficit`,
+  `RelOL.Prob.not_coupled_iff_massDeficitCert`
 - [Language](../RelationalOutcomeLogic/Prob/Language.lean)
   `RelOL.Prob.Cmd`, `RelOL.Prob.Cmd.sample`, `RelOL.Prob.Cmd.Normalized`,
   `RelOL.Generic.Derives.sample_mass`, `RelOL.Generic.Derives.sample_expectation`,
@@ -214,7 +221,42 @@ and [regression checks](../scripts/DerivationGate.lean).
 The [generic coupling rules](../RelationalOutcomeLogic/Generic/Coupling.lean)
 define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
 
+## Expressivity
+
+[Expressivity](../RelationalOutcomeLogic/Expressivity.lean) gives the
+[derivability characterizations](../README.md#expressivity) and their limits.
+
+- Unary and hyper-triples use `RelOL.Expressivity.ol_iff_derives`,
+  `RelOL.Expressivity.derives_exact_iff`, `RelOL.Expressivity.hoare_iff_derives`,
+  `RelOL.Expressivity.incorrectness_iff_derives`, `RelOL.Expressivity.withGhost`,
+  `RelOL.Expressivity.mem_withGhost`, `RelOL.Expressivity.mem_ghost_image`,
+  `RelOL.Expressivity.hyperTriple` and `RelOL.Expressivity.hyperTriple_iff_derives`.
+- Relational properties use `RelOL.Expressivity.rhl_iff_derives`,
+  `RelOL.Expressivity.relational_incorrectness_iff_derives`,
+  `RelOL.Expressivity.forall_exists_iff_derives`, `RelOL.Expressivity.refinement_iff_derives`,
+  `RelOL.Expressivity.gni_iff_derives` and `RelOL.Expressivity.violation_iff_derives`.
+- Quantitative properties use `RelOL.Expressivity.prhl_iff_derives`,
+  `RelOL.Expressivity.expectation_iff_derives` and `RelOL.Expressivity.cost_iff_derives`.
+  The refutation theorems are `RelOL.Expressivity.not_derives_couple_iff_deficit` and
+  `RelOL.Expressivity.not_derives_couple_iff_bugCert`.
+- The separations are `RelOL.Expressivity.equality_not_independent_ol`,
+  `RelOL.Expressivity.equality_not_support_only` and
+  `RelOL.Expressivity.split_not_single_coupling`. The latter uses
+  `RelOL.Expressivity.commonMassAt` and `RelOL.Expressivity.commonMassAt_iff`.
+
 ## Examples
+
+### Expressivity and refutation
+
+- [Examples](../RelationalOutcomeLogic/Examples/Expressivity.lean)
+  `RelOL.Expressivity.Examples.leak_counterexample`,
+  `RelOL.Expressivity.Examples.skip_cannot_mix_inputs`,
+  `RelOL.Prob.ExpressivityExamples.coin_bug_exists`,
+  `RelOL.Prob.ExpressivityExamples.no_support_test_for_probability_equality`,
+  `RelOL.Prob.ExpressivityExamples.half_split_not_prhl`,
+  `RelOL.Prob.ExpressivityExamples.spin_needs_reverse`,
+  `RelOL.Prob.ExpressivityExamples.infinite_mass_needs_reverse`,
+  `RelOL.Prob.ExpressivityExamples.infinite_neighbors`
 
 ### Semirings
 
