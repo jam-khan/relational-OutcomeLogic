@@ -1,10 +1,11 @@
-import RelationalOutcomeLogic.Algebra.Outcome.Basic
+import RelationalOutcomeLogic.Algebra.Outcome
+
+universe u v
 
 /-! # Relational assertions shared by additive outcome models -/
 
 namespace RelOL.Generic
 
-universe u v
 variable {M : Type u → Type v} [OutcomeModel M]
 variable {α β : Type u}
 open OutcomeModel
@@ -32,6 +33,11 @@ theorem entail_trans {P Q S : RAssn M α β} (h : entail P Q) (h' : entail Q S) 
     entail P S := fun x y hx => h' x y (h x y hx)
 
 omit [OutcomeModel M] in
+theorem entail_rtop (P : RAssn M α β) : entail P rtop := fun _ _ _ => trivial
+omit [OutcomeModel M] in
+theorem rbot_entail (P : RAssn M α β) : entail rbot P := fun _ _ h => h.elim
+
+omit [OutcomeModel M] in
 @[simp] theorem exactly_self (x : M α) (y : M β) : exactly x y x y := ⟨rfl, rfl⟩
 @[simp] theorem emp_empty : emp (empty : M α) (empty : M β) := ⟨rfl, rfl⟩
 
@@ -57,12 +63,12 @@ theorem oplus_assoc (P Q S : RAssn M α β) :
   constructor
   · rintro ⟨x₁₂, x₃, y₁₂, y₃, rfl, rfl,
       ⟨x₁, x₂, y₁, y₂, rfl, rfl, h₁, h₂⟩, h₃⟩
-    exact ⟨x₁, add x₂ x₃, y₁, add y₂ y₃, add_assoc _ _ _, add_assoc _ _ _, h₁,
-      oplus_intro h₂ h₃⟩
+    exact ⟨x₁, add x₂ x₃, y₁, add y₂ y₃, OutcomeModel.add_assoc _ _ _,
+      OutcomeModel.add_assoc _ _ _, h₁, oplus_intro h₂ h₃⟩
   · rintro ⟨x₁, x₂₃, y₁, y₂₃, rfl, rfl, h₁,
       ⟨x₂, x₃, y₂, y₃, rfl, rfl, h₂, h₃⟩⟩
-    exact ⟨add x₁ x₂, x₃, add y₁ y₂, y₃, (add_assoc _ _ _).symm,
-      (add_assoc _ _ _).symm, oplus_intro h₁ h₂, h₃⟩
+    exact ⟨add x₁ x₂, x₃, add y₁ y₂, y₃, (OutcomeModel.add_assoc _ _ _).symm,
+      (OutcomeModel.add_assoc _ _ _).symm, oplus_intro h₁ h₂, h₃⟩
 
 @[simp] theorem oplus_emp (P : RAssn M α β) : oplus P emp = P := by
   funext x y
@@ -85,6 +91,30 @@ theorem oplus_exactly (x₁ x₂ : M α) (y₁ y₂ : M β) :
     exact ⟨rfl, rfl⟩
   · rintro ⟨rfl, rfl⟩
     exact oplus_intro (exactly_self _ _) (exactly_self _ _)
+
+@[simp] theorem oplus_rbot (P : RAssn M α β) : oplus P rbot = rbot := by
+  funext x y
+  apply propext
+  simp [oplus, rbot]
+
+@[simp] theorem rbot_oplus (P : RAssn M α β) : oplus rbot P = rbot := by
+  rw [oplus_comm, oplus_rbot]
+
+theorem oplus_disj_left (P Q S : RAssn M α β) :
+    oplus (disj P Q) S = disj (oplus P S) (oplus Q S) := by
+  funext x y
+  apply propext
+  constructor
+  · rintro ⟨x₁, x₂, y₁, y₂, rfl, rfl, h₁ | h₁, h₂⟩
+    · exact Or.inl (oplus_intro h₁ h₂)
+    · exact Or.inr (oplus_intro h₁ h₂)
+  · rintro (⟨x₁, x₂, y₁, y₂, rfl, rfl, h₁, h₂⟩ | ⟨x₁, x₂, y₁, y₂, rfl, rfl, h₁, h₂⟩)
+    · exact oplus_intro (Or.inl h₁) h₂
+    · exact oplus_intro (Or.inr h₁) h₂
+
+theorem oplus_disj_right (P Q S : RAssn M α β) :
+    oplus P (disj Q S) = disj (oplus P Q) (oplus P S) := by
+  rw [oplus_comm P, oplus_disj_left, oplus_comm Q, oplus_comm S]
 
 theorem oplus_left_top {P : RAssn M α β} {x : M α} {y : M β} (hP : P x y) :
     oplus P rtop x y :=

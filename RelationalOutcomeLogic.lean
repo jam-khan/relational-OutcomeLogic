@@ -1,14 +1,56 @@
-import RelationalOutcomeLogic.Algebra
-import RelationalOutcomeLogic.Generic
-import RelationalOutcomeLogic.Set
-import RelationalOutcomeLogic.Prob
+import RelationalOutcomeLogic.Algebra.Outcome
+import RelationalOutcomeLogic.Algebra.Semiring
+import RelationalOutcomeLogic.Algebra.Weighted
+import RelationalOutcomeLogic.Algebra.Coupling
+import RelationalOutcomeLogic.Algebra.Instances
+import RelationalOutcomeLogic.Generic.Assertions
+import RelationalOutcomeLogic.Generic.Rules
+import RelationalOutcomeLogic.Generic.Loops
+import RelationalOutcomeLogic.Generic.Language
+import RelationalOutcomeLogic.Generic.Coupling
+import RelationalOutcomeLogic.Generic.Refutation
+import RelationalOutcomeLogic.Generic.Reconstruction
+import RelationalOutcomeLogic.Generic.Asynchronous
+import RelationalOutcomeLogic.Set.Model
+import RelationalOutcomeLogic.Set.Assertions
+import RelationalOutcomeLogic.Set.Language
+import RelationalOutcomeLogic.Set.Rules
+import RelationalOutcomeLogic.Set.Metatheory
+import RelationalOutcomeLogic.Prob.Model
+import RelationalOutcomeLogic.Prob.Assertions
+import RelationalOutcomeLogic.Prob.Language
+import RelationalOutcomeLogic.Prob.Cost
+import RelationalOutcomeLogic.Prob.Reconstruction
 import RelationalOutcomeLogic.Subsumption
-import RelationalOutcomeLogic.Bridges
-import RelationalOutcomeLogic.Tactic.Symexec
-import RelationalOutcomeLogic.Examples
+import RelationalOutcomeLogic.Examples.Semirings
+import RelationalOutcomeLogic.Examples.Set.Basics
+import RelationalOutcomeLogic.Examples.Set.Noninterference
+import RelationalOutcomeLogic.Examples.Set.Translation
+import RelationalOutcomeLogic.Examples.Set.Compiler
+import RelationalOutcomeLogic.Examples.Probability.Basics
+import RelationalOutcomeLogic.Examples.Probability.Loops
+import RelationalOutcomeLogic.Examples.Probability.RejectionSampling
+import RelationalOutcomeLogic.Examples.Probability.Prefetching
+import RelationalOutcomeLogic.Examples.Probability.Boundaries
+import RelationalOutcomeLogic.Examples.Probability.Search
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Sampler
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Decoder
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Work
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Rounds
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Faults
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Security
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Case
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Model
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Reference
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Scheduler
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Correctness
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Uncapped
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Work
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Faults
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Generations
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Case
 
-/-! # Probabilistic Relational Outcome Logic (pRelOL)
+/-! # Relational Outcome Logic
 
-Complete development, including examples. Import a component module such as
-`RelationalOutcomeLogic.Prob` or `RelationalOutcomeLogic.Generic` for library use.
+The complete development, examples included. See `README.md` for the layout.
 -/

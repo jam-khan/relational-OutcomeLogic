@@ -26,18 +26,43 @@ index exists.
 
 ## Layout
 
-| Directory | Contents |
-| --- | --- |
-| `Algebra/` | Outcome and iteration models, summation semirings, weights, couplings, instances |
-| `Generic/` | Assertions, judgment, rules, couplings (pRHL), refutation, loops |
-| `Set/` | Reachability instance: language, rules, couplings, metatheory |
-| `Prob/` | Probability instance: sampling, mass and expectation, termination, cost, observation |
-| `Subsumption/` | Embeddings of OL, RHL, and pRHL |
-| `Bridges/` | Agreement of `Set`/`Prob` with the generic layer (to be removed) |
-| `Tactic/` | `symexec` |
-| `Examples/` | Small examples and case studies: search, speculative decoding, parallel sampling |
+Each module is one topic and reads top to bottom. `Set` and `Prob` have the same
+shape: the outcome model, then assertions, the language, and what is specific to
+the model.
 
-Imports go Algebra → Generic → {Set, Prob} → Subsumption → Examples.
+```text
+Algebra/      Outcome      outcome and iteration models, countable sums
+              Semiring     summation semirings
+              Weighted     weights over a semiring: monad, mass, limits, events, pushforward
+              Coupling     couplings of weights
+              Instances    reachability, probability, counting, tropical, languages
+Generic/      Assertions   relational assertions, ⊕
+              Rules        the judgment, structural rules, finite cases
+              Loops        loop semantics, the outcome-family rule, bounded recursion
+              Language     commands and their rules
+              Coupling     couplings as assertions, pRHL
+              Refutation   falsification, denial, mass-deficit and bug certificates
+              Reconstruction  lifted assertions, ranked observation
+              Asynchronous    asynchronous and synchronous loop couplings
+Set/          Model        powerset outcomes, sets as Boolean weights, exceptions
+              Assertions   atoms and couplings
+              Language     commands, the judgment notation, `symexec`
+              Rules        Set-only rules, coupling rules, asynchronous loops
+              Metatheory   failure modes, certificates, completeness of sequencing
+Prob/         Model        probability weights, expectation, restriction
+              Assertions   mass and expectation, couplings, limit closure
+              Language     sampling, normalization, one-sided rules
+              Cost         expected cost, potentials, almost-sure termination, cost contracts
+              Reconstruction  almost-sure silent phases
+Subsumption   OL, RHL and pRHL embeddings
+Examples/     Semirings, Set/{Basics, Noninterference, Translation, Compiler},
+              Probability/{Basics, Loops, RejectionSampling, Prefetching, Boundaries, Search,
+              SpeculativeDecoding/, ParallelSampling/}
+```
+
+Imports go Algebra → Generic → {Set, Prob} → Subsumption → Examples. Set and Prob
+do not import each other. The two case-study folders end in `Case.lean`, which
+states the headline results and what is not modeled.
 
 The [theorem index](docs/theorem-index.md) lists the headline declarations by
 module.

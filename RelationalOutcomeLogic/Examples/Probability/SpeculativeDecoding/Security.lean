@@ -1,5 +1,5 @@
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Counterexamples
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Buffered
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Decoder
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Faults
 
 /-!
 # Preserved token distributions and leaking speculation observations
@@ -18,20 +18,21 @@ open scoped ENNReal
 
 noncomputable section
 
-variable {α : Type*}
+variable {α : Type}
 
 theorem step_flag_true (p q : Distribution α) :
     pushforward Prod.fst (step p q) true = acceptanceMass p q := by
-  simp only [pushforward_fst, margL, step_apply_true, acceptanceMass, Weight.mass]
+  simp only [pushforward_fst, margL, Algebra.ennreal_sum_eq_tsum, step_apply_true,
+    acceptanceMass, Weight.mass_eq_tsum]
 
 theorem step_flag_false (p q : Distribution α) :
     pushforward Prod.fst (step p q) false = rejectionMass p q := by
-  simp only [pushforward_fst, margL, step_apply_false, rejectionMass, Weight.mass]
+  simp only [pushforward_fst, margL, Algebra.ennreal_sum_eq_tsum, step_apply_false,
+    rejectionMass, Weight.mass_eq_tsum]
 
 /-- A one-proposal round emits two tokens on acceptance (including its bonus),
 and one corrected token on rejection, when at least two output slots remain. -/
 def oneDraftPacketSize (accepted : Bool) : ℕ := if accepted then 2 else 1
-
 
 /-- Token count of the first streamed verification round; zero only for an empty trace. -/
 def firstRoundSize (result : Run α) : ℕ :=
@@ -80,7 +81,7 @@ theorem two_token_firstRoundSize_mass (p q : Model α) (h : List α) :
       acceptanceMass (p h) (q h) := by
   classical
   rw [two_token_firstRoundSize, Weight.eventMass_singleton]
-  simp only [pushforward, Weight.bind, Weight.pure]
+  simp only [pushforward, Weight.bind_apply, Weight.pure]
   rw [ENNReal.tsum_prod']
   simp [oneDraftPacketSize, step_apply_true, acceptanceMass, Weight.mass]
 
@@ -201,7 +202,6 @@ theorem secretStep_flag_not_private :
     ¬ Coupled Eq (pushforward Prod.fst (secretStep false))
       (pushforward Prod.fst (secretStep true)) :=
   acceptanceLeak.refutes
-
 
 def oneDraftPacketObservation (secret : Bool) : Weight ℕ :=
   pushforward oneDraftPacketSize (pushforward Prod.fst (secretStep secret))

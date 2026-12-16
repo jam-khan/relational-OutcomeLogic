@@ -34,6 +34,8 @@ def check_structure() -> list[str]:
                 errors.append(f"{module}: algebra depends on higher layer {dependency}")
             if layer == "Generic" and target not in {"Algebra", "Generic"}:
                 errors.append(f"{module}: generic logic depends on concrete layer {dependency}")
+            if layer in {"Set", "Prob"} and target not in {"Algebra", "Generic", layer}:
+                errors.append(f"{module}: model layer depends on {dependency}")
 
     visited: set[str] = set()
     active: list[str] = []

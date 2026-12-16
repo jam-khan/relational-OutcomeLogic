@@ -1,22 +1,16 @@
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.OutcomeContracts
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Quantitative
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Fuel
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.RoundClipping
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Rounds
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Security
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Implementation
 
 /-!
 # Speculative decoding: correctness, work, privacy, and refutation
 
-This is the case-study entry point. Read `Correction`, `Programs`, `StepContract`,
-`Refinement`, `DecoderRules`, and `Buffered` for the correctness derivation, then
-`Quantitative` for the joint output/work recursion contract, and `Costs`,
-`OutcomeContracts`, and `Fuel` for trace accounting and sufficient-fuel independence.
-`RoundLaw`, `RoundExpectation`, and `RoundClipping` give the conditional survival
-law, exact expectations, and remaining-budget boundaries. `Counterexamples` and
-`Implementation` give normalized, equal-support quantitative failures.
-`Security` distinguishes token privacy from streaming-packet privacy and proves
-the explicitly modeled buffered-release mitigation.
+This is the case-study entry point. Read `Sampler` and `Decoder` for the
+correctness derivation and sufficient-fuel independence, then `Work` for the joint
+output/work recursion contract and trace accounting. `Rounds` gives the conditional
+survival law, exact expectations, and remaining-budget boundaries. `Faults` gives
+normalized, equal-support quantitative failures. `Security` distinguishes token
+privacy from streaming-packet privacy and proves the explicitly modeled
+buffered-release mitigation.
 
 All statements concern exact discrete kernels and finite generation budgets.
 Target calls are abstract batched verification rounds. Neither external model
@@ -27,7 +21,7 @@ unbounded or secret-dependent stopping times.
 Sources. The accept/correct identity is Leviathan, Kalman, and Matias (ICML 2023).
 The packet observer reduces the private-datastore proposal mechanism of "When
 Speculation Spills Secrets" (arXiv 2411.01076v4, §5) to two history-dependent draft
-kernels with a common public target. `Implementation` abstracts the bonus-source
+kernels with a common public target. `Faults` abstracts the bonus-source
 failure reported for DSD in "Batch Speculative Decoding Done Right" (arXiv
 2510.22876v3, App. A, Table 3); it does not extract or verify that code.
 -/
@@ -97,7 +91,7 @@ theorem imperfect_round_expected_emitted (K : ℕ) (h : List Bool) :
 
 /-- A perfect draft reaches the maximum possible round emission, including zero
 remaining budget and a final round with no room for its bonus token. -/
-theorem perfect_round_expected_emitted_clipped {α : Type*} (p : Model α)
+theorem perfect_round_expected_emitted_clipped {α : Type} (p : Model α)
     (K n : ℕ) (h : List α) :
     Weight.expectation (RoundLaw.roundWithBudget p p K n h)
       (fun out => (out.2.emitted : ℝ≥0∞)) = (min (K + 1) n : ℕ) := by
@@ -106,7 +100,7 @@ theorem perfect_round_expected_emitted_clipped {α : Type*} (p : Model α)
   exact acceptanceMass_self (p h')
 
 /-- An empty output budget performs no speculative work, irrespective of policy. -/
-theorem zero_budget {α : Type*} (p q : Model α) (width : List α → ℕ → ℕ)
+theorem zero_budget {α : Type} (p q : Model α) (width : List α → ℕ → ℕ)
     (h : List α) : run p q width 0 h = Weight.pure ⟨h, []⟩ := rfl
 
 end

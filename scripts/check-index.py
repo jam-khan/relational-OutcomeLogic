@@ -12,19 +12,28 @@ INDEX = ROOT / "docs" / "theorem-index.md"
 NAME = re.compile(r"`(RelOL(?:\.[A-Za-z_][A-Za-z0-9_']*)+)`")
 
 
+def rename_targets(text: str) -> list[str]:
+    """Names after each `→` in the Renames bullets (`old → new; old → new`)."""
+    items: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("- "):
+            items.append(line)
+        elif line.startswith("  ") and items:
+            items[-1] += " " + line.strip()
+    names: list[str] = []
+    for item in items:
+        for part in item.split(";"):
+            if "→" in part:
+                names += NAME.findall(part.split("→", 1)[1])
+    return names
+
+
 def index_names() -> list[str]:
     names: list[str] = []
-    in_renames = False
-    for line in INDEX.read_text().splitlines():
-        if line.startswith("## "):
-            in_renames = line.strip() == "## Renames"
-            continue
-        if in_renames:
-            # `old` → `new`: only the new name must exist.
-            if "→" not in line:
-                continue
-            line = line.split("→", 1)[1]
-        names += NAME.findall(line)
+    text = INDEX.read_text()
+    head, _, renames = text.partition("\n## Renames\n")
+    names += NAME.findall(head)
+    names += rename_targets(renames)
     return list(dict.fromkeys(names))
 
 

@@ -1,44 +1,39 @@
-import RelationalOutcomeLogic.Set.Judgment
-import RelationalOutcomeLogic.Set.Coupling
+import RelationalOutcomeLogic.Generic.Refutation
+import RelationalOutcomeLogic.Generic.Asynchronous
+import RelationalOutcomeLogic.Set.Language
 
 /-!
-# Proof rules (all sound by construction)
+# Set rules
 
-Structural rules are proved at the `quadSem` level, for arbitrary lifts. The coupling
-tier takes quadruple premises and rests on `quadSem_couple_lift_iff`, stated for any
-Kleisli lifts so the heterogeneous instances reuse it.
+The generic rules, exported, and the rules that need sets: infinitary split,
+assignment, one-sided choice, fuel, couplings and asynchronous loops.
+-/
+
+universe u
+
+/-!
+## Proof rules for the Set instance
+
+The structural and command rules are the generic ones, exported below; their guard
+premises use `SupportedIn`, which `set_supportedIn_iff` reads as `∀ s ∈ m, b s`.
+This part adds what needs sets: infinitary split, variable assignment, one-sided
+choice (outcome sets are idempotent), fuel, and the coupling tier.
 -/
 
 namespace RelOL
 
-variable {α β γ δ ε ζ : Type*}
+export Generic (quadSem_consequence quadSem_swap quadSem_seq quadSem_split quadSem_rtop
+  quadSem_rbot quadSem_conj quadSem_disj quadSem_exists quad_consequence quad_swap quad_split
+  quad_rtop quad_empty quad_empty_left quad_abort quad_disj refute_quad falsification denial
+  SumConverges)
 
-/-! ## Structural rules, semantic level -/
+export Generic.Cmd (quad_skip quad_seq quad_choice quad_ite_pos quad_ite_neg quad_ite
+  quad_ite_left_pos quad_ite_left_neg quad_while_unroll_left quad_while_unroll_right
+  quad_diverge_left quad_while_left quad_while_fam quad_while_inv)
 
-theorem quadSem_conseq {F : Set α → Set γ} {G : Set β → Set δ}
-    {R R' : RAssn α β} {S S' : RAssn γ δ} (hR : R' ⟹ₒ R)
-    (h : ⟪R⟫ F , G ⟪S⟫) (hS : S ⟹ₒ S') : ⟪R'⟫ F , G ⟪S'⟫ :=
-  fun m m' hm => hS _ _ (h m m' (hR m m' hm))
+variable {α β γ δ : Type u}
 
-theorem quadSem_sym {F : Set α → Set γ} {G : Set β → Set δ}
-    {R : RAssn α β} {S : RAssn γ δ} (h : ⟪R⟫ F , G ⟪S⟫) : ⟪Rᵀ⟫ G , F ⟪Sᵀ⟫ :=
-  fun m' m hm => h m m' hm
-
-theorem quadSem_comp {F : Set α → Set γ} {G : Set β → Set δ}
-    {F' : Set γ → Set ε} {G' : Set δ → Set ζ}
-    {R : RAssn α β} {S : RAssn γ δ} {T : RAssn ε ζ}
-    (h₁ : ⟪R⟫ F , G ⟪S⟫) (h₂ : ⟪S⟫ F' , G' ⟪T⟫) : ⟪R⟫ F' ∘ F , G' ∘ G ⟪T⟫ :=
-  fun m m' hm => h₂ _ _ (h₁ m m' hm)
-
-/-- Split: the only `⊕`-eliminator. Needs lifts that preserve unions. -/
-theorem quadSem_split {F : Set α → Set γ} {G : Set β → Set δ}
-    {R₁ R₂ : RAssn α β} {S₁ S₂ : RAssn γ δ}
-    (hF : ∀ m₁ m₂, F (m₁ ∪ m₂) = F m₁ ∪ F m₂) (hG : ∀ m₁ m₂, G (m₁ ∪ m₂) = G m₁ ∪ G m₂)
-    (h₁ : ⟪R₁⟫ F , G ⟪S₁⟫) (h₂ : ⟪R₂⟫ F , G ⟪S₂⟫) : ⟪R₁ ⊕ₒ R₂⟫ F , G ⟪S₁ ⊕ₒ S₂⟫ := by
-  rintro m m' ⟨m₁, m₂, m₁', m₂', rfl, rfl, hm₁, hm₂⟩
-  rw [hF, hG]
-  exact oplus_intro (h₁ _ _ hm₁) (h₂ _ _ hm₂)
-
+/-- Split∞: infinitary `⊕` over lifts that preserve unions. -/
 theorem quadSem_splitFam {ι : Type*} {F : Set α → Set γ} {G : Set β → Set δ}
     {φ : ι → RAssn α β} {ψ : ι → RAssn γ δ}
     (hF : ∀ f : ι → Set α, F (⋃ i, f i) = ⋃ i, F (f i))
@@ -48,96 +43,30 @@ theorem quadSem_splitFam {ι : Type*} {F : Set α → Set γ} {G : Set β → Se
   rw [hF, hG]
   exact ⟨fun i => F (f i), fun i => G (g i), rfl, rfl, fun i => h i _ _ (hfg i)⟩
 
-theorem quadSem_rtop (F : Set α → Set γ) (G : Set β → Set δ) (R : RAssn α β) :
-    ⟪R⟫ F , G ⟪⊤ₒ⟫ :=
-  fun _ _ _ => trivial
-
-theorem quadSem_false {F : Set α → Set γ} {G : Set β → Set δ} (S : RAssn γ δ) :
-    ⟪fun _ _ => False⟫ F , G ⟪S⟫ :=
-  fun _ _ h => h.elim
-
-theorem quadSem_conj {F : Set α → Set γ} {G : Set β → Set δ}
-    {R₁ R₂ : RAssn α β} {S₁ S₂ : RAssn γ δ} (h₁ : ⟪R₁⟫ F , G ⟪S₁⟫) (h₂ : ⟪R₂⟫ F , G ⟪S₂⟫) :
-    ⟪fun m m' => R₁ m m' ∧ R₂ m m'⟫ F , G ⟪fun n n' => S₁ n n' ∧ S₂ n n'⟫ :=
-  fun m m' hm => ⟨h₁ m m' hm.1, h₂ m m' hm.2⟩
-
-theorem quadSem_disj {F : Set α → Set γ} {G : Set β → Set δ}
-    {R₁ R₂ : RAssn α β} {S₁ S₂ : RAssn γ δ} (h₁ : ⟪R₁⟫ F , G ⟪S₁⟫) (h₂ : ⟪R₂⟫ F , G ⟪S₂⟫) :
-    ⟪fun m m' => R₁ m m' ∨ R₂ m m'⟫ F , G ⟪fun n n' => S₁ n n' ∨ S₂ n n'⟫ :=
-  fun m m' hm => hm.imp (h₁ m m') (h₂ m m')
-
-theorem quadSem_exists {ι : Sort*} {F : Set α → Set γ} {G : Set β → Set δ}
-    {R : ι → RAssn α β} {S : ι → RAssn γ δ} (h : ∀ i, ⟪R i⟫ F , G ⟪S i⟫) :
-    ⟪fun m m' => ∃ i, R i m m'⟫ F , G ⟪fun n n' => ∃ i, S i n n'⟫ :=
-  fun m m' ⟨i, hi⟩ => ⟨i, h i m m' hi⟩
-
-/-! ## Structural rules, command level -/
-
 section Commands
 
 variable {R R' S S' T R₁ R₂ S₁ S₂ : RAssn State State} {c c' d c₁ c₂ c₁' c₂' : Cmd}
   {b b' : State → Prop}
 
-theorem quad_conseq (hR : R' ⟹ₒ R) (h : ⦃R⦄ c ~ c' ⦃S⦄) (hS : S ⟹ₒ S') : ⦃R'⦄ c ~ c' ⦃S'⦄ :=
-  quadSem_conseq hR h hS
-
-theorem quad_sym (h : ⦃R⦄ c ~ c' ⦃S⦄) : ⦃Rᵀ⦄ c' ~ c ⦃Sᵀ⦄ :=
-  quadSem_sym h
-
-theorem quad_seq (h₁ : ⦃R⦄ c₁ ~ c₁' ⦃S⦄) (h₂ : ⦃S⦄ c₂ ~ c₂' ⦃T⦄) :
-    ⦃R⦄ c₁ ;; c₂ ~ c₁' ;; c₂' ⦃T⦄ := by
-  intro m m' hm
-  rw [semLift_seq, semLift_seq]
-  exact h₂ _ _ (h₁ m m' hm)
-
-theorem quad_split (h₁ : ⦃R₁⦄ c ~ c' ⦃S₁⦄) (h₂ : ⦃R₂⦄ c ~ c' ⦃S₂⦄) :
-    ⦃R₁ ⊕ₒ R₂⦄ c ~ c' ⦃S₁ ⊕ₒ S₂⦄ :=
-  quadSem_split (semLift_union c) (semLift_union c') h₁ h₂
-
 theorem quad_splitFam {ι : Type*} {φ ψ : ι → RAssn State State}
     (h : ∀ i, ⦃φ i⦄ c ~ c' ⦃ψ i⦄) : ⦃oplusFam φ⦄ c ~ c' ⦃oplusFam ψ⦄ :=
   quadSem_splitFam (fun f => kleisli_iUnion _ f) (fun g => kleisli_iUnion _ g) h
 
-theorem quad_rtop (R : RAssn State State) (c c' : Cmd) : ⦃R⦄ c ~ c' ⦃⊤ₒ⦄ :=
-  quadSem_rtop _ _ _
-
-/-- Joint divergence is preserved by every pair of programs. -/
-theorem quad_rempty (c c' : Cmd) : ⦃rempty⦄ c ~ c' ⦃rempty⦄ := by
-  rintro m m' ⟨rfl, rfl⟩
-  exact ⟨semLift_empty c, semLift_empty c'⟩
-
-theorem quad_empty_left (c c' : Cmd) : ⦃fun m _ => m = ∅⦄ c ~ c' ⦃fun n _ => n = ∅⦄ := by
-  rintro m m' rfl
-  exact semLift_empty c
-
-theorem quad_diverge_left (R : RAssn State State) (c c' : Cmd) :
-    ⦃R⦄ WHILE True DO c END ~ c' ⦃fun n _ => n = ∅⦄ := by
-  intro m m' _
-  refine Set.eq_empty_of_forall_notMem fun t ht => ?_
-  obtain ⟨s, -, ht⟩ := mem_semLift.mp ht
-  rw [sem_while_true] at ht
-  exact ht
-
-/-! ## Atomic commands -/
-
-theorem quad_skip (R : RAssn State State) : ⦃R⦄ SKIP ~ SKIP ⦃R⦄ := by
-  intro m m' h
-  rwa [semLift_skip, semLift_skip]
+/-! ### Assignment -/
 
 /-- Assignment, backward form, for an arbitrary postcondition. -/
 theorem quad_assign_any (S : RAssn State State) (x x' : String) (e e' : State → Int) :
     ⦃fun m m' => S ((fun s => Function.update s x (e s)) '' m)
         ((fun s => Function.update s x' (e' s)) '' m')⦄
       ↑x ::= ↑e ~ ↑x' ::= ↑e'
-    ⦃S⦄ := by
-  intro m m' h
-  rwa [semLift_assign, semLift_assign]
+    ⦃S⦄ :=
+  quad_of fun m m' h => by rwa [semLift_assign, semLift_assign]
 
 theorem quad_assign {r : State → State → Prop} (x x' : String) (e e' : State → Int) :
     ⦃⌈fun s s' => r (Function.update s x (e s)) (Function.update s' x' (e' s'))⌉⦄
       ↑x ::= ↑e ~ ↑x' ::= ↑e'
     ⦃⌈r⌉⦄ := by
-  refine quad_conseq ?_ (quad_assign_any _ x x' e e') fun _ _ h => h
+  refine quad_consequence ?_ (quad_assign_any _ x x' e e') fun _ _ h => h
   rintro m m' ⟨hne, hne', hall⟩
   refine ⟨hne.image _, hne'.image _, ?_⟩
   rintro _ ⟨s, hs, rfl⟩ _ ⟨s', hs', rfl⟩
@@ -145,210 +74,45 @@ theorem quad_assign {r : State → State → Prop} (x x' : String) (e e' : State
 
 theorem quad_assign_left {r : State → State → Prop} (x : String) (e : State → Int) :
     ⦃⌈fun s s' => r (Function.update s x (e s)) s'⌉⦄ ↑x ::= ↑e ~ SKIP ⦃⌈r⌉⦄ := by
+  refine quad_of ?_
   rintro m m' ⟨hne, hne', hall⟩
   rw [semLift_assign, semLift_skip]
   refine ⟨hne.image _, hne', ?_⟩
   rintro _ ⟨s, hs, rfl⟩ t' ht'
   exact hall s hs t' ht'
 
-/-! ## Choice -/
+/-! ### One-sided choice -/
 
-/-- Choice: both sides branch together; this is where `⊕` is born. -/
-theorem quad_choice_sync (h₁ : ⦃R⦄ c₁ ~ c₁' ⦃S₁⦄) (h₂ : ⦃R⦄ c₂ ~ c₂' ⦃S₂⦄) :
-    ⦃R⦄ c₁ + c₂ ~ c₁' + c₂' ⦃S₁ ⊕ₒ S₂⦄ := by
-  intro m m' hm
-  simp only [Cmd.add_def, semLift_choice]
-  exact oplus_intro (h₁ _ _ hm) (h₂ _ _ hm)
-
-/-- Choice-L: the passive side self-splits `X = X ∪ X` (needs overlap-friendly `⊕`). -/
+/-- Choice-L: the passive side self-splits `X = X ∪ X`. -/
 theorem quad_choice_left (h₁ : ⦃R⦄ c₁ ~ c' ⦃S₁⦄) (h₂ : ⦃R⦄ c₂ ~ c' ⦃S₂⦄) :
     ⦃R⦄ c₁ + c₂ ~ c' ⦃S₁ ⊕ₒ S₂⦄ := by
-  intro m m' hm
-  simp only [Cmd.add_def, semLift_choice]
-  rw [← Set.union_self (semLift c' m')]
-  exact oplus_intro (h₁ _ _ hm) (h₂ _ _ hm)
+  refine quad_of fun m m' hm => ?_
+  rw [Cmd.add_def, semLift_choice, ← Set.union_self (semLift c' m')]
+  exact oplus_intro (quad_apply h₁ hm) (quad_apply h₂ hm)
 
 theorem quad_choice_right (h₁ : ⦃R⦄ c ~ c₁' ⦃S₁⦄) (h₂ : ⦃R⦄ c ~ c₂' ⦃S₂⦄) :
     ⦃R⦄ c ~ c₁' + c₂' ⦃S₁ ⊕ₒ S₂⦄ := by
-  have h := quad_sym (quad_choice_left (quad_sym h₁) (quad_sym h₂))
-  rwa [RAssn.swap_swap, RAssn.swap_oplus, RAssn.swap_swap, RAssn.swap_swap] at h
+  have h := quad_swap (quad_choice_left (quad_swap h₁) (quad_swap h₂))
+  rwa [Generic.RAssn.swap_swap, Generic.RAssn.swap_oplus, Generic.RAssn.swap_swap,
+    Generic.RAssn.swap_swap] at h
 
 /-- A quadruple survives adding branches once `⊕ ⊤` drops the new outcomes. -/
 theorem quad_underapprox (h : ⦃R⦄ c ~ c' ⦃S⦄) : ⦃R⦄ c + d ~ c' ⦃S ⊕ₒ ⊤ₒ⦄ :=
-  quad_choice_left h (quad_rtop R d c')
+  quad_choice_left h (quad_rtop R _ _)
 
-/-! ## Conditionals (uniform guards; mixed pre-models go through Split) -/
-
-theorem quad_ite_pos (hb : ∀ m m', R m m' → (∀ s ∈ m, b s) ∧ (∀ s' ∈ m', b' s'))
-    (h : ⦃R⦄ c₁ ~ c₁' ⦃S⦄) :
-    ⦃R⦄ IF ↑b THEN c₁ ELSE c₂ END ~ IF ↑b' THEN c₁' ELSE c₂' END ⦃S⦄ := by
-  intro m m' hm
-  rw [semLift_ite_pos (hb m m' hm).1, semLift_ite_pos (hb m m' hm).2]
-  exact h m m' hm
-
-theorem quad_ite_neg (hb : ∀ m m', R m m' → (∀ s ∈ m, ¬ b s) ∧ (∀ s' ∈ m', ¬ b' s'))
-    (h : ⦃R⦄ c₂ ~ c₂' ⦃S⦄) :
-    ⦃R⦄ IF ↑b THEN c₁ ELSE c₂ END ~ IF ↑b' THEN c₁' ELSE c₂' END ⦃S⦄ := by
-  intro m m' hm
-  rw [semLift_ite_neg (hb m m' hm).1, semLift_ite_neg (hb m m' hm).2]
-  exact h m m' hm
-
-/-- If: the precondition is split by guard value (derived from Split). -/
-theorem quad_ite (hb₁ : ∀ m m', R₁ m m' → (∀ s ∈ m, b s) ∧ (∀ s' ∈ m', b' s'))
-    (hb₂ : ∀ m m', R₂ m m' → (∀ s ∈ m, ¬ b s) ∧ (∀ s' ∈ m', ¬ b' s'))
-    (h₁ : ⦃R₁⦄ c₁ ~ c₁' ⦃S₁⦄) (h₂ : ⦃R₂⦄ c₂ ~ c₂' ⦃S₂⦄) :
-    ⦃R₁ ⊕ₒ R₂⦄ IF ↑b THEN c₁ ELSE c₂ END ~ IF ↑b' THEN c₁' ELSE c₂' END ⦃S₁ ⊕ₒ S₂⦄ :=
-  quad_split (quad_ite_pos hb₁ h₁) (quad_ite_neg hb₂ h₂)
-
-theorem quad_ite_left_pos (hb : ∀ m m', R m m' → ∀ s ∈ m, b s) (h : ⦃R⦄ c₁ ~ c' ⦃S⦄) :
-    ⦃R⦄ IF ↑b THEN c₁ ELSE c₂ END ~ c' ⦃S⦄ := by
-  intro m m' hm
-  rw [semLift_ite_pos (hb m m' hm)]
-  exact h m m' hm
-
-theorem quad_ite_left_neg (hb : ∀ m m', R m m' → ∀ s ∈ m, ¬ b s) (h : ⦃R⦄ c₂ ~ c' ⦃S⦄) :
-    ⦃R⦄ IF ↑b THEN c₁ ELSE c₂ END ~ c' ⦃S⦄ := by
-  intro m m' hm
-  rw [semLift_ite_neg (hb m m' hm)]
-  exact h m m' hm
-
-/-! ## Loops -/
-
-theorem quad_while_unroll_left
-    (h : ⦃R⦄ IF ↑b THEN c ;; WHILE ↑b DO c END ELSE SKIP END ~ c' ⦃S⦄) :
-    ⦃R⦄ WHILE ↑b DO c END ~ c' ⦃S⦄ := by
-  intro m m' hm
-  rw [semLift_while_eq_unroll b c]
-  exact h m m' hm
-
-theorem quad_while_unroll_right
-    (h : ⦃R⦄ c ~ IF ↑b' THEN c' ;; WHILE ↑b' DO c' END ELSE SKIP END ⦃S⦄) :
-    ⦃R⦄ c ~ WHILE ↑b' DO c' END ⦃S⦄ := by
-  intro m m' hm
-  rw [semLift_while_eq_unroll b' c']
-  exact h m m' hm
+/-! ### Fuel -/
 
 /-- Fuel: an `⊕ ⊤` certificate on truncated loops transfers to the full loops. -/
 theorem quad_while_fuel (n n' : ℕ)
     (h : ⟪R⟫ kleisli (loopIter b (sem c) n) , kleisli (loopIter b' (sem c') n') ⟪S ⊕ₒ ⊤ₒ⟫) :
     ⦃R⦄ WHILE ↑b DO c END ~ WHILE ↑b' DO c' END ⦃S ⊕ₒ ⊤ₒ⦄ := fun m m' hm =>
-  oplus_top_mono (h m m' hm) (kleisli_mono_fun (fun s => loopIter_subset_sem b c n s) m)
-    (kleisli_mono_fun (fun s => loopIter_subset_sem b' c' n' s) m')
-
-/-- While-Inv: `I k` holds with `k` synchronised iterations remaining. -/
-theorem quad_while_inv {I : ℕ → RAssn State State}
-    (hpos : ∀ k m m', I (k + 1) m m' → (∀ s ∈ m, b s) ∧ (∀ s' ∈ m', b' s'))
-    (hzero : ∀ m m', I 0 m m' → (∀ s ∈ m, ¬ b s) ∧ (∀ s' ∈ m', ¬ b' s'))
-    (hbody : ∀ k, ⦃I (k + 1)⦄ c ~ c' ⦃I k⦄) (k : ℕ) :
-    ⦃I k⦄ WHILE ↑b DO c END ~ WHILE ↑b' DO c' END ⦃I 0⦄ := by
-  induction k with
-  | zero =>
-    intro m m' hm
-    rwa [semLift_while_neg (hzero m m' hm).1, semLift_while_neg (hzero m m' hm).2]
-  | succ k ih =>
-    intro m m' hm
-    rw [semLift_while_pos (hpos k m m' hm).1, semLift_while_pos (hpos k m m' hm).2]
-    exact ih _ _ (hbody k m m' hm)
-
-theorem quad_while_left {I : ℕ → RAssn State State}
-    (hpos : ∀ k m m', I (k + 1) m m' → ∀ s ∈ m, b s)
-    (hzero : ∀ m m', I 0 m m' → ∀ s ∈ m, ¬ b s)
-    (hbody : ∀ k, ⦃I (k + 1)⦄ c ~ SKIP ⦃I k⦄) (k : ℕ) :
-    ⦃I k⦄ WHILE ↑b DO c END ~ SKIP ⦃I 0⦄ := by
-  induction k with
-  | zero =>
-    intro m m' hm
-    rwa [semLift_while_neg (hzero m m' hm), semLift_skip]
-  | succ k ih =>
-    intro m m' hm
-    rw [semLift_while_pos (hpos k m m' hm)]
-    have hb := hbody k m m' hm
-    rw [semLift_skip] at hb
-    exact ih _ _ hb
-
-/-- Any family of models of the `ψ n` unions to a model of `ψinf`. -/
-def Converges (ψ : ℕ → RAssn α β) (ψinf : RAssn α β) : Prop :=
-  ∀ (e : ℕ → Set α) (e' : ℕ → Set β), (∀ n, ψ n (e n) (e' n)) → ψinf (⋃ n, e n) (⋃ n, e' n)
-
-private theorem loop_side_eq {b : State → Prop} {c : Cmd} (m e : ℕ → Set State)
-    (hm : ∀ n, ∀ s ∈ m n, b s) (he : ∀ n, ∀ s ∈ e n, ¬ b s)
-    (hstep : ∀ n, semLift c (m n) = m (n + 1) ∪ e (n + 1)) :
-    semLift (.while b c) (m 0 ∪ e 0) = ⋃ n, e n := by
-  have unroll : ∀ k, semLift (.while b c) (m k)
-      = semLift (.while b c) (m (k + 1)) ∪ e (k + 1) := fun k => by
-    rw [semLift_while_pos (hm k), hstep k, semLift_union, semLift_while_neg (he (k + 1))]
-  have sub : ∀ k, semLift (.while b c) (m k) ⊆ semLift (.while b c) (m 0) := by
-    intro k
-    induction k with
-    | zero => exact subset_rfl
-    | succ k ih => exact fun t ht => ih (unroll k ▸ Set.mem_union_left _ ht)
-  have key : ∀ j k, kleisli (loopIter b (sem c) j) (m k) ⊆ ⋃ n, e n := by
-    intro j
-    induction j with
-    | zero => intro k t ht; simp at ht
-    | succ j ih =>
-      intro k t ht
-      obtain ⟨s, hs, ht⟩ := mem_kleisli.mp ht
-      rw [loopIter_succ_pos (hm k s hs)] at ht
-      have ht' : t ∈ kleisli (loopIter b (sem c) j) (semLift c (m k)) :=
-        kleisli_mono (fun u hu => mem_semLift.mpr ⟨s, hs, hu⟩) ht
-      rw [hstep k, kleisli_union] at ht'
-      rcases ht' with ht' | ht'
-      · exact ih (k + 1) ht'
-      · obtain ⟨u, hu, ht'⟩ := mem_kleisli.mp ht'
-        cases j with
-        | zero => simp at ht'
-        | succ j =>
-          rw [loopIter_succ_neg (he (k + 1) u hu), Set.mem_singleton_iff] at ht'
-          exact Set.mem_iUnion.mpr ⟨k + 1, ht' ▸ hu⟩
-  rw [semLift_union, semLift_while_neg (he 0)]
-  apply Set.eq_of_subset_of_subset
-  · rintro t (ht | ht)
-    · obtain ⟨s, hs, ht⟩ := mem_semLift.mp ht
-      obtain ⟨j, ht⟩ := Set.mem_iUnion.mp ht
-      exact key j 0 (mem_kleisli.mpr ⟨s, hs, ht⟩)
-    · exact Set.mem_iUnion.mpr ⟨0, ht⟩
-  · refine Set.iUnion_subset fun n => ?_
-    cases n with
-    | zero => exact Set.subset_union_right
-    | succ k => exact fun t ht => Or.inl (sub k (unroll k ▸ Set.mem_union_right _ ht))
-
-/-- While-Fam: `φ n` still iterates after `n` steps, `ψ n` exits at step `n`.
-Exhaustive and divergence-tolerant: no fuel, no `⊕ ⊤`, no termination premise. -/
-theorem quad_while_fam {φ ψ : ℕ → RAssn State State} {ψinf : RAssn State State}
-    (hφ : ∀ n m m', φ n m m' → (∀ s ∈ m, b s) ∧ (∀ s' ∈ m', b' s'))
-    (hψ : ∀ n m m', ψ n m m' → (∀ s ∈ m, ¬ b s) ∧ (∀ s' ∈ m', ¬ b' s'))
-    (hbody : ∀ n, ⦃φ n⦄ c ~ c' ⦃φ (n + 1) ⊕ₒ ψ (n + 1)⦄) (hconv : Converges ψ ψinf) :
-    ⦃φ 0 ⊕ₒ ψ 0⦄ WHILE ↑b DO c END ~ WHILE ↑b' DO c' END ⦃ψinf⦄ := by
-  rintro m m' ⟨m₀, e₀, m₀', e₀', rfl, rfl, h0, he0⟩
-  have hstep : ∀ n (p : {p : Set State × Set State // φ n p.1 p.2}),
-      ∃ q : {q : Set State × Set State // φ (n + 1) q.1 q.2} × (Set State × Set State),
-        ψ (n + 1) q.2.1 q.2.2 ∧ semLift c p.1.1 = q.1.1.1 ∪ q.2.1 ∧
-          semLift c' p.1.2 = q.1.1.2 ∪ q.2.2 := by
-    intro n ⟨⟨mn, mn'⟩, hp⟩
-    obtain ⟨m₁, e, m₁', e', hm, hm', hφ', hψ'⟩ := hbody n mn mn' hp
-    exact ⟨(⟨(m₁, m₁'), hφ'⟩, (e, e')), hψ', hm, hm'⟩
-  choose nxt hnxt using hstep
-  let chain : (n : ℕ) → {p : Set State × Set State // φ n p.1 p.2} :=
-    fun n => Nat.rec ⟨(m₀, m₀'), h0⟩ (fun k acc => (nxt k acc).1) n
-  let e : ℕ → Set State := fun n => Nat.casesOn n e₀ fun k => (nxt k (chain k)).2.1
-  let e' : ℕ → Set State := fun n => Nat.casesOn n e₀' fun k => (nxt k (chain k)).2.2
-  have hψe : ∀ n, ψ n (e n) (e' n) := fun n => by
-    cases n with
-    | zero => exact he0
-    | succ k => exact (hnxt k (chain k)).1
-  have hL : semLift (.while b c) (m₀ ∪ e₀) = ⋃ n, e n :=
-    loop_side_eq (fun n => (chain n).1.1) e (fun n => (hφ n _ _ (chain n).2).1)
-      (fun n => (hψ n _ _ (hψe n)).1) fun n => (hnxt n (chain n)).2.1
-  have hR : semLift (.while b' c') (m₀' ∪ e₀') = ⋃ n, e' n :=
-    loop_side_eq (fun n => (chain n).1.2) e' (fun n => (hφ n _ _ (chain n).2).2)
-      (fun n => (hψ n _ _ (hψe n)).2) fun n => (hnxt n (chain n)).2.2
-  rw [hL, hR]
-  exact hconv e e' hψe
+  oplus_top_mono (h m m' hm)
+    (set_suboutcome_iff.mpr (kleisli_mono_fun (fun s => loopIter_subset_loopSem b _ n s) m))
+    (set_suboutcome_iff.mpr (kleisli_mono_fun (fun s => loopIter_subset_loopSem b' _ n' s) m'))
 
 end Commands
 
-/-! ## Coupling tier -/
+/-! ### Coupling tier -/
 
 /-- C-Lift: over Kleisli lifts a coupling quadruple is exactly its singleton instances. -/
 theorem quadSem_couple_lift_iff {r : α → β → Prop} {r' : γ → δ → Prop}
@@ -422,11 +186,11 @@ private theorem oplus_couple_self (r : α → β → Prop) : couple r ⊕ₒ cou
 /-- C-Choice: Choice followed by the `⊕`-collapse; the post needs no `⊕`. -/
 theorem quad_choice_couple (h₁ : ⦃couple r⦄ c₁ ~ c₁' ⦃couple r'⦄)
     (h₂ : ⦃couple r⦄ c₂ ~ c₂' ⦃couple r'⦄) : ⦃couple r⦄ c₁ + c₂ ~ c₁' + c₂' ⦃couple r'⦄ :=
-  quad_conseq (fun _ _ h => h) (quad_choice_sync h₁ h₂) (oplus_couple_self r')
+  quad_consequence (fun _ _ h => h) (quad_choice h₁ h₂) (oplus_couple_self r')
 
 theorem quad_choice_left_couple (h₁ : ⦃couple r⦄ c₁ ~ c' ⦃couple r'⦄)
     (h₂ : ⦃couple r⦄ c₂ ~ c' ⦃couple r'⦄) : ⦃couple r⦄ c₁ + c₂ ~ c' ⦃couple r'⦄ :=
-  quad_conseq (fun _ _ h => h) (quad_choice_left h₁ h₂) (oplus_couple_self r')
+  quad_consequence (fun _ _ h => h) (quad_choice_left h₁ h₂) (oplus_couple_self r')
 
 /-- C-If, four-way: no guard synchronisation. -/
 theorem quad_ite_couple_async
@@ -467,7 +231,7 @@ theorem quad_while_coupleL (hguard : ∀ s s', r s s' → (b s ↔ b' s'))
   quad_coupleL_lift_iff.mpr fun s s' hr => loopSem_coupleL hguard
     (fun x y h hb hb' => quad_coupleL_lift_iff.mp hbody x y ⟨h, hb, hb'⟩) s s' hr
 
-/-! ### One-sided loops -/
+/-! #### One-sided loops -/
 
 private theorem loopIter_left_inv {s' : State}
     (hpres : ∀ s, r s s' → b s → ∀ t ∈ sem c s, r t s') :
@@ -490,7 +254,7 @@ theorem quad_while_left_coupleL
     ⦃coupleL r⦄ WHILE ↑b DO c END ~ SKIP ⦃coupleL fun t t' => r t t' ∧ ¬ b t⦄ := by
   rw [quad_coupleL_lift_iff] at hbody ⊢
   intro s s' hr t ht
-  obtain ⟨n, ht⟩ := Set.mem_iUnion.mp ht
+  obtain ⟨n, ht⟩ := mem_loopSem.mp ht
   refine ⟨s', rfl, loopIter_left_inv (fun s hr hb u hu => ?_) n s hr t ht⟩
   obtain ⟨v, hv, hru⟩ := hbody s s' ⟨hr, hb⟩ u hu
   exact (Set.mem_singleton_iff.mp hv) ▸ hru
@@ -505,7 +269,7 @@ theorem quad_while_left_couple (V : State → ℕ)
   rw [sem_skip]
   constructor
   · intro t ht
-    obtain ⟨n, ht⟩ := Set.mem_iUnion.mp ht
+    obtain ⟨n, ht⟩ := mem_loopSem.mp ht
     exact ⟨s', rfl, loopIter_left_inv (fun s hr hb => hpres s s' hr hb) n s hr t ht⟩
   · rintro y rfl
     have aux : ∀ k s, V s = k → r s y → ∃ t ∈ sem (.while b c) s, r t y ∧ ¬ b t := by
@@ -531,22 +295,68 @@ theorem quad_while_left_couple_needs_termination :
 
 end Coupling
 
-/-! ## Worked example: Choice creates an `⊕`, only Split can open it -/
+end RelOL
 
-example :
-    ⦃⌈True⌉⦄
-      (x ::= 1) + (x ::= 2) ;; y ::= x ~ (x ::= 1) + (x ::= 2) ;; y ::= x
-    ⦃⌈y = 1 ∧ y' = 1⌉ ⊕ₒ ⌈y = 2 ∧ y' = 2⌉⦄ := by
-  have d₁ : ⦃⌈True⌉⦄ x ::= 1 ~ x ::= 1 ⦃⌈x = 1 ∧ x' = 1⌉⦄ :=
-    quad_conseq (fun _ _ h => ⟨h.1, h.2.1, by simp⟩) (quad_assign "x" "x" _ _) fun _ _ h => h
-  have d₂ : ⦃⌈True⌉⦄ x ::= 2 ~ x ::= 2 ⦃⌈x = 2 ∧ x' = 2⌉⦄ :=
-    quad_conseq (fun _ _ h => ⟨h.1, h.2.1, by simp⟩) (quad_assign "x" "x" _ _) fun _ _ h => h
-  have e₁ : ⦃⌈x = 1 ∧ x' = 1⌉⦄ y ::= x ~ y ::= x ⦃⌈y = 1 ∧ y' = 1⌉⦄ :=
-    quad_conseq (fun _ _ h => ⟨h.1, h.2.1, fun s hs s' hs' => by simpa using h.2.2 s hs s' hs'⟩)
-      (quad_assign "y" "y" _ _) fun _ _ h => h
-  have e₂ : ⦃⌈x = 2 ∧ x' = 2⌉⦄ y ::= x ~ y ::= x ⦃⌈y = 2 ∧ y' = 2⌉⦄ :=
-    quad_conseq (fun _ _ h => ⟨h.1, h.2.1, fun s hs s' hs' => by simpa using h.2.2 s hs s' hs'⟩)
-      (quad_assign "y" "y" _ _) fun _ _ h => h
-  exact quad_seq (quad_choice_sync d₁ d₂) (quad_split e₁ e₂)
+/-!
+## Asynchronous loop coupling for Set outcomes
+
+A Set schedule is the weighted `AsyncSchedule` with each local coupling read
+through `coupled_iff`. The loop rule is the weighted `coupled_loop_async`.
+-/
+
+namespace RelOL
+
+variable {α β : Type u}
+
+/-- Local Set couplings for each scheduler mode; one-sided steps decrease `rank`. -/
+structure SetAsyncSchedule (R : α → β → Prop) (g : α → Prop) (h : β → Prop)
+    (k : α → Set α) (l : β → Set β) where
+  mode : α × β → AsyncMode
+  rank : α × β → ℕ
+  guards : ∀ a b, R a b → match mode (a, b) with
+    | .left => g a
+    | .right => h b
+    | .both => g a ∧ h b
+    | .done => ¬ g a ∧ ¬ h b
+  left : ∀ a b, R a b → mode (a, b) = .left →
+    couple (fun x y => R x y ∧ rank (x, y) < rank (a, b)) (k a) {b}
+  right : ∀ a b, R a b → mode (a, b) = .right →
+    couple (fun x y => R x y ∧ rank (x, y) < rank (a, b)) {a} (l b)
+  both : ∀ a b, R a b → mode (a, b) = .both → couple R (k a) (l b)
+
+namespace SetAsyncSchedule
+
+open Algebra BooleanBridge
+
+variable {R : α → β → Prop} {g : α → Prop} {h : β → Prop} {k : α → Set α} {l : β → Set β}
+
+/-- The same schedule over Boolean weights. -/
+def toWeighted (S : SetAsyncSchedule R g h k l) :
+    Weighted.AsyncSchedule R g h (fun a => encode (k a)) (fun b => encode (l b)) where
+  mode := S.mode
+  rank := S.rank
+  guards := S.guards
+  left a b hab hm := by
+    rw [← encode_singleton]
+    exact (coupled_iff _ _ _).mpr (S.left a b hab hm)
+  right a b hab hm := by
+    rw [← encode_singleton]
+    exact (coupled_iff _ _ _).mpr (S.right a b hab hm)
+  both a b hab hm := (coupled_iff _ _ _).mpr (S.both a b hab hm)
+
+/-- The separate loops are coupled on their exit states. -/
+theorem couples (S : SetAsyncSchedule R g h k l) {a : α} {b : β} (hab : R a b) :
+    couple (fun x y => R x y ∧ ¬ g x ∧ ¬ h y) (loopSem g k a) (loopSem h l b) := by
+  rw [← coupled_iff, encode_loopSem, encode_loopSem]
+  exact Weighted.coupled_loop_async S.toWeighted hab
+
+end SetAsyncSchedule
+
+/-- Mixed bitotal coupling rule for the Set command language. -/
+theorem quad_while_async_couple {R : State → State → Prop} {g h : State → Prop} {c d : Cmd}
+    (S : SetAsyncSchedule R g h (sem c) (sem d)) :
+    ⦃couple R⦄ WHILE ↑g DO c END ~ WHILE ↑h DO d END
+      ⦃couple fun a b => R a b ∧ ¬ g a ∧ ¬ h b⦄ :=
+  quad_couple_lift_iff.mpr fun _ _ hab => S.couples hab
 
 end RelOL

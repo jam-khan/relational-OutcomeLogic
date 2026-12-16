@@ -1,9 +1,18 @@
-import Mathlib.Logic.Function.Basic
-import RelationalOutcomeLogic.Set.State
-import RelationalOutcomeLogic.Set.Semantics
+import RelationalOutcomeLogic.Generic.Language
+import RelationalOutcomeLogic.Set.Assertions
 
 /-!
-# A nondeterministic while-language with powerset semantics
+# The Set while-language
+
+Commands over program states, their semantics, the judgment notation
+`⦃R⦄ c ~ c' ⦃S⦄`, and the `symexec` tactic for concrete stores.
+-/
+
+/-!
+## A nondeterministic while-language with powerset semantics
+
+Commands are the generic ones over `Set State`; `assign` updates one variable.
+The lemmas below restate the generic semantics in Set normal form.
 
 Notation (scoped): `SKIP`, `x ::= e`, `c₁ ;; c₂`, `c₁ + c₂`, `IF b THEN c₁ ELSE c₂ END`,
 `WHILE b DO c END`. Expressions and guards are program expressions: identifiers are
@@ -13,21 +22,36 @@ Precedence: `::=` (70) > `+` (65) > `;;` (50); parenthesise choice branches.
 
 namespace RelOL
 
-attribute [local instance] Classical.propDecidable
+/-- Nondeterministic commands over integer stores. -/
+abbrev Cmd := Generic.Cmd Set State
 
-inductive Cmd where
-  | skip
-  | assign (x : String) (e : State → Int)
-  | seq (c₁ c₂ : Cmd)
-  | ite (b : State → Prop) (c₁ c₂ : Cmd)
-  | choice (c₁ c₂ : Cmd)
-  | while (b : State → Prop) (c : Cmd)
+namespace Cmd
 
-scoped notation "SKIP" => Cmd.skip
-scoped infixr:50 " ;; " => Cmd.seq
-scoped instance : Add Cmd := ⟨Cmd.choice⟩
+export Generic.Cmd (skip act seq ite choice «while»)
 
-@[simp] theorem Cmd.add_def (c₁ c₂ : Cmd) : c₁ + c₂ = Cmd.choice c₁ c₂ := rfl
+/-- `x := e`. -/
+def assign (x : String) (e : State → Int) : Cmd :=
+  Generic.Cmd.assign fun s => Function.update s x (e s)
+
+/-- Loop-free, and every primitive action has an outcome. -/
+@[simp] def Total : Cmd → Prop
+  | .skip => True
+  | .act k => ∀ s, (k s).Nonempty
+  | .seq c d => Total c ∧ Total d
+  | .ite _ c d => Total c ∧ Total d
+  | .choice c d => Total c ∧ Total d
+  | .while _ _ => False
+
+@[simp] theorem total_assign (x : String) (e : State → Int) : Total (assign x e) :=
+  fun _ => Set.singleton_nonempty _
+
+end Cmd
+
+scoped notation "SKIP" => (Generic.Cmd.skip : Cmd)
+scoped infixr:50 " ;; " => Generic.Cmd.seq
+scoped instance : Add Cmd := ⟨Generic.Cmd.choice⟩
+
+@[simp] theorem Cmd.add_def (c₁ c₂ : Cmd) : c₁ + c₂ = Generic.Cmd.choice c₁ c₂ := rfl
 
 /-- Program expressions (`Int`-valued). -/
 declare_syntax_cat rexp
@@ -112,8 +136,8 @@ scoped syntax "IF " rbexp " THEN " term " ELSE " term " END" : term
 scoped syntax "WHILE " rbexp " DO " term " END" : term
 
 macro_rules
-  | `(IF $b:rbexp THEN $c₁ ELSE $c₂ END) => `(Cmd.ite ⟦$b:rbexp⟧ $c₁ $c₂)
-  | `(WHILE $b:rbexp DO $c END)          => `(Cmd.while ⟦$b:rbexp⟧ $c)
+  | `(IF $b:rbexp THEN $c₁ ELSE $c₂ END) => `((Generic.Cmd.ite ⟦$b:rbexp⟧ $c₁ $c₂ : Cmd))
+  | `(WHILE $b:rbexp DO $c END)          => `((Generic.Cmd.while ⟦$b:rbexp⟧ $c : Cmd))
 
 -- fully-escaped forms elaborate straight to the constructors (tried first)
 macro_rules
@@ -122,93 +146,44 @@ macro_rules
   | `(↑$x ::= ↑$t)      => `(Cmd.assign $x ($t : State → Int))
 
 macro_rules
-  | `(IF ↑$t THEN $c₁ ELSE $c₂ END) => `(Cmd.ite ($t : State → Prop) $c₁ $c₂)
-  | `(WHILE ↑$t DO $c END)          => `(Cmd.while ($t : State → Prop) $c)
+  | `(IF ↑$t THEN $c₁ ELSE $c₂ END) => `((Generic.Cmd.ite ($t : State → Prop) $c₁ $c₂ : Cmd))
+  | `(WHILE ↑$t DO $c END)          => `((Generic.Cmd.while ($t : State → Prop) $c : Cmd))
 
-/-- Denotational semantics: the set of possible final states (`∅` is divergence). -/
-noncomputable def sem : Cmd → State → Set State
-  | .skip, s => {s}
-  | .assign x e, s => {Function.update s x (e s)}
-  | .seq c₁ c₂, s => kleisli (sem c₂) (sem c₁ s)
-  | .ite b c₁ c₂, s => if b s then sem c₁ s else sem c₂ s
-  | .choice c₁ c₂, s => sem c₁ s ∪ sem c₂ s
-  | .while b c, s => loopSem b (sem c) s
+export Generic (sem sem_act sem_ite_pos sem_ite_neg sem_while sem_while_eq_unroll
+  sem_guarded_unroll)
+
+@[simp] theorem sem_skip (s : State) : sem (.skip : Cmd) s = {s} := rfl
+
+@[simp] theorem sem_assign (x : String) (e : State → Int) (s : State) :
+    sem (Cmd.assign x e) s = {Function.update s x (e s)} := rfl
+
+@[simp] theorem sem_seq (c₁ c₂ : Cmd) (s : State) :
+    sem (.seq c₁ c₂ : Cmd) s = kleisli (sem c₂) (sem c₁ s) := rfl
+
+@[simp] theorem sem_choice (c₁ c₂ : Cmd) (s : State) :
+    sem (.choice c₁ c₂ : Cmd) s = sem c₁ s ∪ sem c₂ s := rfl
 
 /-- The lifted semantics the logic speaks about. -/
 noncomputable def semLift (c : Cmd) : Set State → Set State :=
   kleisli (sem c)
 
-@[simp] theorem sem_skip (s : State) : sem .skip s = {s} := rfl
-
-@[simp] theorem sem_assign (x : String) (e : State → Int) (s : State) :
-    sem (.assign x e) s = {Function.update s x (e s)} := rfl
-
-@[simp] theorem sem_seq (c₁ c₂ : Cmd) (s : State) :
-    sem (.seq c₁ c₂) s = kleisli (sem c₂) (sem c₁ s) := rfl
-
-@[simp] theorem sem_choice (c₁ c₂ : Cmd) (s : State) :
-    sem (.choice c₁ c₂) s = sem c₁ s ∪ sem c₂ s := rfl
-
-@[simp] theorem sem_ite_pos {b : State → Prop} {s : State} (h : b s) (c₁ c₂ : Cmd) :
-    sem (.ite b c₁ c₂) s = sem c₁ s := by
-  simp only [sem, if_pos h]
-
-@[simp] theorem sem_ite_neg {b : State → Prop} {s : State} (h : ¬ b s) (c₁ c₂ : Cmd) :
-    sem (.ite b c₁ c₂) s = sem c₂ s := by
-  simp only [sem, if_neg h]
-
-@[simp] theorem sem_while (b : State → Prop) (c : Cmd) (s : State) :
-    sem (.while b c) s = loopSem b (sem c) s := rfl
-
-theorem sem_while_unfold (b : State → Prop) (c : Cmd) (s : State) :
-    sem (.while b c) s = if b s then semLift (.while b c) (sem c s) else {s} :=
-  loopSem_unfold b (sem c) s
-
 theorem sem_while_pos {b : State → Prop} {s : State} (h : b s) (c : Cmd) :
-    sem (.while b c) s = semLift (.while b c) (sem c s) := by
-  rw [sem_while_unfold, if_pos h]
+    sem (.while b c : Cmd) s = semLift (.while b c) (sem c s) :=
+  Generic.sem_while_pos h c
 
 theorem sem_while_neg {b : State → Prop} {s : State} (h : ¬ b s) (c : Cmd) :
-    sem (.while b c) s = {s} := by
-  rw [sem_while_unfold, if_neg h]
-
-theorem loopIter_subset_sem (b : State → Prop) (c : Cmd) (n : ℕ) (s : State) :
-    loopIter b (sem c) n s ⊆ sem (.while b c) s :=
-  loopIter_subset_loopSem b (sem c) n s
-
-theorem sem_while_eq_lfp (b : State → Prop) (c : Cmd) :
-    sem (.while b c) = OrderHom.lfp (loopHom b (sem c)) := by
-  funext s
-  rw [sem_while, loopSem_eq_lfp]
+    sem (.while b c : Cmd) s = {s} :=
+  Generic.sem_while_neg h c
 
 /-- Divergence is the empty outcome set. -/
-theorem sem_while_true (c : Cmd) (s : State) : sem (.while (fun _ => True) c) s = ∅ := by
-  rw [sem_while]
-  refine Set.eq_empty_of_subset_empty (Set.iUnion_subset fun n => ?_)
-  induction n generalizing s with
-  | zero => simp
-  | succ n ih =>
-    rw [loopIter_succ_pos trivial]
-    intro t ht
-    obtain ⟨u, -, hu⟩ := mem_kleisli.mp ht
-    exact ih u hu
+theorem sem_while_true (c : Cmd) (s : State) : sem (.while (fun _ => True) c : Cmd) s = ∅ :=
+  congrFun (Generic.sem_while_true c) s
 
-theorem sem_while_true_skip (s : State) : sem (.while (fun _ => True) .skip) s = ∅ :=
-  sem_while_true .skip s
-
-@[simp] def LoopFree : Cmd → Prop
-  | .skip => True
-  | .assign _ _ => True
-  | .seq c₁ c₂ => LoopFree c₁ ∧ LoopFree c₂
-  | .ite _ c₁ c₂ => LoopFree c₁ ∧ LoopFree c₂
-  | .choice c₁ c₂ => LoopFree c₁ ∧ LoopFree c₂
-  | .while _ _ => False
-
-/-- Loop-free commands never diverge. -/
-theorem sem_nonempty {c : Cmd} (hc : LoopFree c) (s : State) : (sem c s).Nonempty := by
+/-- Total commands never diverge. -/
+theorem sem_nonempty {c : Cmd} (hc : Cmd.Total c) (s : State) : (sem c s).Nonempty := by
   induction c generalizing s with
   | skip => exact ⟨s, rfl⟩
-  | assign x e => exact ⟨_, rfl⟩
+  | act k => exact hc s
   | seq c₁ c₂ ih₁ ih₂ => exact kleisli_nonempty (ih₁ hc.1 s) fun t _ => ih₂ hc.2 t
   | ite b c₁ c₂ ih₁ ih₂ =>
     by_cases h : b s
@@ -217,7 +192,7 @@ theorem sem_nonempty {c : Cmd} (hc : LoopFree c) (s : State) : (sem c s).Nonempt
   | choice c₁ c₂ ih₁ ih₂ => exact (ih₁ hc.1 s).inl
   | «while» b c ih => exact hc.elim
 
-/-! ## Lifted semantics -/
+/-! ### Lifted semantics -/
 
 @[simp] theorem mem_semLift {c : Cmd} {m : Set State} {t : State} :
     t ∈ semLift c m ↔ ∃ s ∈ m, t ∈ sem c s := mem_kleisli
@@ -242,12 +217,12 @@ theorem sem_nonempty {c : Cmd} (hc : LoopFree c) (s : State) : (sem c s).Nonempt
     semLift (.choice c₁ c₂) m = semLift c₁ m ∪ semLift c₂ m :=
   kleisli_pointwise_union (sem c₁) (sem c₂) m
 
-theorem semLift_nonempty {c : Cmd} (hc : LoopFree c) {m : Set State} (hm : m.Nonempty) :
+theorem semLift_nonempty {c : Cmd} (hc : Cmd.Total c) {m : Set State} (hm : m.Nonempty) :
     (semLift c m).Nonempty :=
   kleisli_nonempty hm fun s _ => sem_nonempty hc s
 
 @[simp] theorem semLift_assign (x : String) (e : State → Int) (m : Set State) :
-    semLift (.assign x e) m = (fun s => Function.update s x (e s)) '' m := by
+    semLift (Cmd.assign x e) m = (fun s => Function.update s x (e s)) '' m := by
   ext t
   simp [Set.mem_image, eq_comm]
 
@@ -269,17 +244,138 @@ theorem semLift_while_pos {b : State → Prop} {m : Set State} (h : ∀ s ∈ m,
     semLift (.while b c) m = semLift (.while b c) (semLift c m) := by
   rw [semLift, kleisli_congr fun s hs => sem_while_pos (h s hs) c, semLift, semLift, kleisli_comp]
 
-/-- A loop is its one-step unrolling. -/
-theorem sem_while_eq_unroll (b : State → Prop) (c : Cmd) :
-    sem (.while b c) = sem (.ite b (.seq c (.while b c)) .skip) := by
-  funext s
-  by_cases h : b s
-  · rw [sem_while_pos h, sem_ite_pos h, sem_seq, semLift]
-  · rw [sem_while_neg h, sem_ite_neg h, sem_skip]
+end RelOL
 
-theorem semLift_while_eq_unroll (b : State → Prop) (c : Cmd) :
-    semLift (.while b c) = semLift (.ite b (.seq c (.while b c)) .skip) := by
-  unfold semLift
-  rw [← sem_while_eq_unroll]
+/-!
+## The quadruple `⦃R⦄ c ~ c' ⦃S⦄`
+
+The judgment is the generic `quad` on the two command semantics. `⟪R⟫ F , G ⟪S⟫` is
+the semantic judgment over arbitrary outcome transformers. `⌈…⌉` and `⌈…⌉ʷ` also
+accept two-state program assertions: unprimed variables read the left state, primed
+ones the right, e.g. `⌈y = 1 ∧ y' = 1⌉`.
+-/
+
+namespace RelOL
+
+export Generic (quadSem quad)
+
+scoped notation:50 "⦃" R "⦄ " c:50 " ~ " c':50 " ⦃" S "⦄" =>
+  Generic.quad R (Generic.sem c) (Generic.sem c') S
+scoped notation:50 "⟪" R "⟫ " F:51 " , " G:51 " ⟪" S "⟫" => Generic.quadSem F G R S
+
+/-- Prove a quadruple on lifted outcome sets. -/
+theorem quad_of {R S : RAssn State State} {c c' : Cmd}
+    (h : ∀ m m', R m m' → S (semLift c m) (semLift c' m')) : ⦃R⦄ c ~ c' ⦃S⦄ := h
+
+/-- Use a quadruple on lifted outcome sets. -/
+theorem quad_apply {R S : RAssn State State} {c c' : Cmd} (h : ⦃R⦄ c ~ c' ⦃S⦄)
+    {m m' : Set State} (hm : R m m') : S (semLift c m) (semLift c' m') := h m m' hm
+
+/-- Two-state program expressions: `x` reads the left state, `x'` the right. -/
+declare_syntax_cat rrexp
+
+/-- Two-state assertions on program expressions (the `⌈…⌉` sugar). -/
+declare_syntax_cat rassn
+
+syntax num : rrexp
+syntax "-" num : rrexp
+syntax ident : rrexp
+syntax str : rrexp
+syntax:65 rrexp:65 " + " rrexp:66 : rrexp
+syntax:65 rrexp:65 " - " rrexp:66 : rrexp
+syntax:70 rrexp:70 " * " rrexp:71 : rrexp
+syntax "(" rrexp ")" : rrexp
+syntax "↑" term:max : rrexp
+
+syntax:50 rrexp:51 " = " rrexp:51 : rassn
+syntax:50 rrexp:51 " ≠ " rrexp:51 : rassn
+syntax:50 rrexp:51 " < " rrexp:51 : rassn
+syntax:50 rrexp:51 " ≤ " rrexp:51 : rassn
+syntax:50 rrexp:51 " > " rrexp:51 : rassn
+syntax:50 rrexp:51 " ≥ " rrexp:51 : rassn
+syntax:35 rassn:36 " ∧ " rassn:35 : rassn
+syntax:30 rassn:31 " ∨ " rassn:30 : rassn
+syntax:40 "¬" rassn:40 : rassn
+syntax "(" rassn ")" : rassn
+syntax ident : rassn
+syntax "↑" term:max : rassn
+
+/-- (internal) value of a two-state expression in states `s`, `s'`. -/
+syntax "rrexp% " ident ident rrexp : term
+/-- (internal) truth of a two-state assertion in states `s`, `s'`. -/
+syntax "rassn% " ident ident rassn : term
+
+macro_rules
+  | `(rrexp% $_ $_ $n:num)  => `(($n : Int))
+  | `(rrexp% $_ $_ -$n:num) => `((-$n : Int))
+  | `(rrexp% $s $s' $x:ident) => do
+      let n := x.getId.toString
+      if n.endsWith "'" then `($s' $(Lean.quote (String.ofList n.toList.dropLast)))
+      else `($s $(Lean.quote n))
+  | `(rrexp% $s $_ $x:str)  => `($s $x)
+  | `(rrexp% $s $s' $a:rrexp + $b:rrexp) => `((rrexp% $s $s' $a) + (rrexp% $s $s' $b))
+  | `(rrexp% $s $s' $a:rrexp - $b:rrexp) => `((rrexp% $s $s' $a) - (rrexp% $s $s' $b))
+  | `(rrexp% $s $s' $a:rrexp * $b:rrexp) => `((rrexp% $s $s' $a) * (rrexp% $s $s' $b))
+  | `(rrexp% $s $s' ($a:rrexp)) => `(rrexp% $s $s' $a)
+  | `(rrexp% $s $s' ↑$t)    => `(($t : State → State → Int) $s $s')
+
+macro_rules
+  | `(rassn% $s $s' $a:rrexp = $b:rrexp) => `((rrexp% $s $s' $a) = (rrexp% $s $s' $b))
+  | `(rassn% $s $s' $a:rrexp ≠ $b:rrexp) => `((rrexp% $s $s' $a) ≠ (rrexp% $s $s' $b))
+  | `(rassn% $s $s' $a:rrexp < $b:rrexp) => `((rrexp% $s $s' $a) < (rrexp% $s $s' $b))
+  | `(rassn% $s $s' $a:rrexp ≤ $b:rrexp) => `((rrexp% $s $s' $a) ≤ (rrexp% $s $s' $b))
+  | `(rassn% $s $s' $a:rrexp > $b:rrexp) => `((rrexp% $s $s' $a) > (rrexp% $s $s' $b))
+  | `(rassn% $s $s' $a:rrexp ≥ $b:rrexp) => `((rrexp% $s $s' $a) ≥ (rrexp% $s $s' $b))
+  | `(rassn% $s $s' $a:rassn ∧ $b:rassn) => `((rassn% $s $s' $a) ∧ (rassn% $s $s' $b))
+  | `(rassn% $s $s' $a:rassn ∨ $b:rassn) => `((rassn% $s $s' $a) ∨ (rassn% $s $s' $b))
+  | `(rassn% $s $s' ¬$a:rassn) => `(¬ (rassn% $s $s' $a))
+  | `(rassn% $s $s' ($a:rassn)) => `(rassn% $s $s' $a)
+  | `(rassn% $_ $_ $x:ident) => do
+      -- only the constants; anything else falls back to the term form `⌈r⌉`
+      if x.getId.eraseMacroScopes == `True then `(True)
+      else if x.getId.eraseMacroScopes == `False then `(False)
+      else Lean.Macro.throwUnsupported
+  | `(rassn% $s $s' ↑$t)    => `(($t : State → State → Prop) $s $s')
+
+scoped syntax "⌈" rassn "⌉" : term
+scoped syntax "⌈" rassn "⌉ʷ" : term
+
+macro_rules
+  | `(⌈$a:rassn⌉)  => `(atom (fun s s' => rassn% s s' $a))
+  | `(⌈$a:rassn⌉ʷ) => `(atomW (fun s s' => rassn% s s' $a))
+
+end RelOL
+
+/-!
+## `symexec`: forward execution on concrete stores
+
+A closed `simp only` bundle (never `sem_while_unfold`, which loops): it evaluates
+`semLift c {s}` to an explicit outcome set, deciding guards on the concrete store, and
+reduces singleton atoms/couplings to their relation. `symexec [defs]` adds program
+definitions, store lemmas, or the lemmas of another language to the bundle.
+-/
+
+namespace RelOL
+
+open Lean.Parser.Tactic in
+syntax "symexec" (" [" (simpStar <|> simpErase <|> simpLemma),* "]")? (location)? : tactic
+
+macro_rules
+  -- the splice below needs a nonempty list; `and_true` is already in the bundle
+  | `(tactic| symexec $[$loc:location]?) => `(tactic| symexec [and_true] $[$loc]?)
+  | `(tactic| symexec [$ts,*] $[$loc:location]?) =>
+    `(tactic| simp only [$ts,*, set_bind_eq, set_pure_eq, set_add_eq, set_empty_eq,
+        semLift_singleton, sem_seq, sem_assign, sem_skip, sem_choice,
+        Cmd.add_def, kleisli_singleton, kleisli_union, kleisli_insert, kleisli_empty,
+        sem_ite_pos, sem_ite_neg, sem_while_pos, sem_while_neg,
+        Function.update_self, Function.update_of_ne, ne_eq, String.reduceEq,
+        Int.reduceLT, Int.reduceLE, Int.reduceGT, Int.reduceGE, Int.reduceAdd, Int.reduceSub,
+        Int.reduceMul, Int.reduceEq, Int.reduceNeg, Int.reduceMod,
+        gt_iff_lt, ge_iff_le, not_lt, not_le, Set.union_singleton, Set.singleton_union,
+        Set.union_insert, Set.insert_union, Set.union_empty, Set.empty_union,
+        Set.mem_singleton_iff, Set.mem_insert_iff, atom_singleton_iff, atomW_singleton_iff,
+        couple_singleton_iff, coupleL_singleton_iff, coupleNE_singleton_iff,
+        true_and, and_true, and_self, not_true_eq_false, not_false_eq_true,
+        if_true, if_false, ite_true, ite_false, forall_eq, reduceCtorEq] $[$loc]?)
 
 end RelOL

@@ -1,12 +1,5 @@
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.UncappedCorrectness
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Work
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Adaptive
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Faults.Duplication
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Scheduler.Capacity
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Window.Work
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Scheduler.Batch
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.UncappedRecord
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Quantitative
+import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Generations
 
 /-!
 # Parallel scientific sampling: case-study entry point
@@ -22,14 +15,13 @@ Not modeled: processes, IPC, worker-health checks, and OS timing; the pool is a
 discrete deterministic event scheduler. The batch policy follows the
 order-preserving collection of pyABC's multicore sampler (commit `914ce7c`) without
 being an extraction of it, and the window policy adds an explicit speculation
-bound. `Versioning` is a local look-ahead protocol, not a multi-generation cache.
+bound. Version validation is a local look-ahead protocol, not a multi-generation cache.
 The faulty policies are modeled mutations, not reported bugs.
 -/
 
 namespace RelOL.Prob.ParallelSampling
 open scoped ENNReal
-universe u
-variable {α : Type u}
+variable {α : Type}
 noncomputable section
 
 /-- The uncapped application combines distribution, termination, and work. -/

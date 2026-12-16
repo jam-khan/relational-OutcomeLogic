@@ -1,8 +1,63 @@
-import RelationalOutcomeLogic.Algebra.Weighted.Events
 import RelationalOutcomeLogic.Generic.Coupling
 
 /-!
-# Quantitative refutation over ordered summation semirings
+# Refutation
+
+How to disprove a judgment: falsification and denial in every outcome model, and
+checked certificates for weights. A mass deficit refutes a coupling; a bug
+certificate refutes a judgment.
+-/
+
+universe u v
+
+/-! ## Refuting a judgment
+
+These principles hold in every outcome model. An invalid judgment is refuted from
+one exact pre-pair, a valid incompatible judgment denies a specification, and one
+concrete violating input refutes a universal judgment.
+-/
+
+namespace RelOL.Generic
+
+variable {M : Type u → Type v} [OutcomeModel M]
+variable {α β γ δ : Type u}
+open OutcomeModel
+
+omit [OutcomeModel M] in
+/-- Falsification: an invalid judgment is refuted by a valid one from an exact pre-pair. -/
+theorem falsification {F : M α → M γ} {G : M β → M δ}
+    {P : RAssn M α β} {Q : RAssn M γ δ} :
+    ¬ quadSem F G P Q ↔
+      ∃ x y, P x y ∧ quadSem F G (exactly x y) (fun x' y' => ¬ Q x' y') := by
+  constructor
+  · intro h
+    refine Classical.byContradiction fun hc => h fun x y hP =>
+      Classical.byContradiction fun hQ => hc ⟨x, y, hP, ?_⟩
+    rintro _ _ ⟨rfl, rfl⟩
+    exact hQ
+  · rintro ⟨x, y, hP, h⟩ h'
+    exact h x y ⟨rfl, rfl⟩ (h' x y hP)
+
+omit [OutcomeModel M] in
+/-- Denial: a valid judgment with a satisfiable pre and an incompatible post refutes
+the specification. -/
+theorem denial {F : M α → M γ} {G : M β → M δ}
+    {P : RAssn M α β} {Q T : RAssn M γ δ} (h : quadSem F G P T)
+    (hTQ : ∀ x y, T x y → ¬ Q x y) (hsat : ∃ x y, P x y) : ¬ quadSem F G P Q := by
+  intro hq
+  obtain ⟨x, y, hxy⟩ := hsat
+  exact hTQ _ _ (h x y hxy) (hq x y hxy)
+
+/-- A concrete violating input refutes a universal judgment in every instance. -/
+theorem refute_quad {k : α → M γ} {l : β → M δ}
+    {P : RAssn M α β} {Q : RAssn M γ δ} {x : M α} {y : M β}
+    (hP : P x y) (hQ : ¬ Q (bind x k) (bind y l)) : ¬ quad P k l Q :=
+  fun h => hQ (h x y hP)
+
+end RelOL.Generic
+
+/-!
+## Quantitative refutation over ordered summation semirings
 
 The weights of finite events provide necessary bounds for an exact coupling.
 A strict deficit refutes the coupling, and a concrete input lifts the certificate
@@ -11,15 +66,13 @@ semiring order, so for tropical costs its inequalities reverse numerical cost.
 No normalization, subtraction, division, or commutative multiplication is needed.
 -/
 
-universe u v
-
 namespace RelOL.Generic
 
 open Algebra Algebra.Weighted
 
 variable {K : Type v} [Semiring K] [CompleteLattice K]
 variable [SummationSemiring.{u} K] [OmegaSummationSemiring.{u} K]
-variable {α β γ δ : Type u}
+variable {α β γ δ σ τ : Type u}
 
 /-- An imbalance of finite event weights ruling out every exact joint witness. -/
 structure MassDeficitCert (R : α → β → Prop) (μ : Weighted.Weight K α)
@@ -99,5 +152,40 @@ theorem BugCert.refutes_of_entails {F : Weighted.Weight K α → Weighted.Weight
     ¬ quadSem F G P Q := by
   intro h
   exact C.deficit.refutes_post hQ (h _ _ hP)
+
+/-- A deficit at a permitted input pair refutes the pRHL judgment. -/
+theorem MassDeficitCert.refutes_prhl {R : α → β → Prop} {S : γ → δ → Prop}
+    {k : α → Weighted.Weight K γ} {l : β → Weighted.Weight K δ} {a : α} {b : β}
+    (C : MassDeficitCert S (k a) (l b)) (hR : R a b) : ¬ prhl R k l S :=
+  fun h => C.refutes (h a b hR)
+
+theorem BugCert.refutes_prhl {R : α → β → Prop} {S : γ → δ → Prop}
+    {k : α → Weighted.Weight K γ} {l : β → Weighted.Weight K δ}
+    (C : BugCert (fun μ => Weighted.bind μ k) (fun ν => Weighted.bind ν l) S)
+    (hR : R C.s₀ C.s₀') : ¬ prhl R k l S :=
+  fun h => C.refutes (P := couple R) (Weighted.Coupled.pure hR) (prhl_iff_quad.mp h)
+
+omit [CompleteLattice K] [OmegaSummationSemiring K] in
+/-- Transport a contract to its observed consequence. -/
+theorem quadSem.observe {F : Weighted.Weight K α → Weighted.Weight K γ}
+    {G : Weighted.Weight K β → Weighted.Weight K δ}
+    {P : RAssn (Weighted.Weight K) α β} {Q : RAssn (Weighted.Weight K) γ δ}
+    {S : RAssn (Weighted.Weight K) σ τ}
+    (h : quadSem F G P Q) (f : γ → σ) (g : δ → τ)
+    (hQ : ∀ μ ν, Q μ ν → S (pushforward f μ) (pushforward g ν)) :
+    quadSem (fun μ => pushforward f (F μ)) (fun ν => pushforward g (G ν)) P S :=
+  fun μ ν hP => hQ _ _ (h μ ν hP)
+
+/-- An observed deficit refutes any contract that implies the observed coupling. -/
+theorem BugCert.refutes_of_observation
+    {F : Weighted.Weight K α → Weighted.Weight K γ}
+    {G : Weighted.Weight K β → Weighted.Weight K δ}
+    {f : γ → σ} {g : δ → τ} {R : σ → τ → Prop}
+    (C : BugCert (fun μ => pushforward f (F μ)) (fun ν => pushforward g (G ν)) R)
+    {P : RAssn (Weighted.Weight K) α β} {Q : RAssn (Weighted.Weight K) γ δ}
+    (hP : P (Weighted.pure C.s₀) (Weighted.pure C.s₀'))
+    (hQ : ∀ μ ν, Q μ ν → Weighted.Coupled R (pushforward f μ) (pushforward g ν)) :
+    ¬ quadSem F G P Q :=
+  fun h => C.refutes hP (h.observe f g hQ)
 
 end RelOL.Generic

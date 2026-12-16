@@ -1,7 +1,35 @@
-import RelationalOutcomeLogic.Generic.Judgment
+import RelationalOutcomeLogic.Generic.Assertions
 
 /-!
-# Structural rules over any additive outcome model
+# Judgments and structural rules
+
+`quadSem F G P Q` relates two outcome transformers, and `quad P k l Q` is its
+instance for the Kleisli extensions of two kernels. The structural rules hold in
+every outcome model; `finiteCases` splits a judgment into finitely many pieces.
+-/
+
+universe u v
+
+/-! ## Shared relational judgments over outcome transformers and state kernels -/
+
+namespace RelOL.Generic
+
+variable {M : Type u → Type v} [OutcomeModel M]
+variable {α β γ δ : Type u}
+open OutcomeModel
+
+def quadSem (F : M α → M γ) (G : M β → M δ)
+    (P : RAssn M α β) (Q : RAssn M γ δ) : Prop :=
+  ∀ x y, P x y → Q (F x) (G y)
+
+/-- A judgment over state kernels, lifted by the model's sequencing operation. -/
+def quad (P : RAssn M α β) (k : α → M γ) (l : β → M δ)
+    (Q : RAssn M γ δ) : Prop := quadSem (fun x => bind x k) (fun y => bind y l) P Q
+
+end RelOL.Generic
+
+/-!
+## Structural rules over any additive outcome model
 
 These proofs are shared by the set, probability, and semiring instances. The
 splitting rule depends only on additive sequencing; it does not assume that a
@@ -10,7 +38,6 @@ state-level relation is closed under merging or that outcomes are idempotent.
 
 namespace RelOL.Generic
 
-universe u v
 variable {M : Type u → Type v} [OutcomeModel M]
 variable {α β γ δ ε ζ : Type u}
 open OutcomeModel
@@ -42,6 +69,32 @@ omit [OutcomeModel M] in
 theorem quadSem_swap {F : M α → M γ} {G : M β → M δ}
     {P : RAssn M α β} {Q : RAssn M γ δ} (h : quadSem F G P Q) :
     quadSem G F P.swap Q.swap := fun y x hxy => h x y hxy
+
+omit [OutcomeModel M] in
+theorem quadSem_rtop (F : M α → M γ) (G : M β → M δ) (P : RAssn M α β) :
+    quadSem F G P rtop := fun _ _ _ => trivial
+
+omit [OutcomeModel M] in
+theorem quadSem_rbot (F : M α → M γ) (G : M β → M δ) (Q : RAssn M γ δ) :
+    quadSem F G rbot Q := fun _ _ h => h.elim
+
+omit [OutcomeModel M] in
+theorem quadSem_conj {F : M α → M γ} {G : M β → M δ}
+    {P P' : RAssn M α β} {Q Q' : RAssn M γ δ} (h : quadSem F G P Q) (h' : quadSem F G P' Q') :
+    quadSem F G (fun x y => P x y ∧ P' x y) (fun x y => Q x y ∧ Q' x y) :=
+  fun x y hxy => ⟨h x y hxy.1, h' x y hxy.2⟩
+
+omit [OutcomeModel M] in
+theorem quadSem_disj {F : M α → M γ} {G : M β → M δ}
+    {P P' : RAssn M α β} {Q Q' : RAssn M γ δ} (h : quadSem F G P Q) (h' : quadSem F G P' Q') :
+    quadSem F G (disj P P') (disj Q Q') :=
+  fun x y hxy => hxy.imp (h x y) (h' x y)
+
+omit [OutcomeModel M] in
+theorem quadSem_exists {ι : Sort*} {F : M α → M γ} {G : M β → M δ}
+    {P : ι → RAssn M α β} {Q : ι → RAssn M γ δ} (h : ∀ i, quadSem F G (P i) (Q i)) :
+    quadSem F G (fun x y => ∃ i, P i x y) (fun x y => ∃ i, Q i x y) :=
+  fun x y ⟨i, hi⟩ => ⟨i, h i x y hi⟩
 
 theorem quadSem_split {F : M α → M γ} {G : M β → M δ}
     (hF : ∀ x y, F (add x y) = add (F x) (F y))
@@ -80,6 +133,15 @@ theorem quad_split {k : α → M γ} {l : β → M δ}
     quad (oplus P P') k l (oplus Q Q') :=
   quadSem_split (fun x y => add_bind x y k) (fun x y => add_bind x y l) h h'
 
+theorem quad_rtop (P : RAssn M α β) (k : α → M γ) (l : β → M δ) : quad P k l rtop :=
+  fun _ _ _ => trivial
+
+/-- Left divergence is preserved by every pair of kernels. -/
+theorem quad_empty_left (k : α → M γ) (l : β → M δ) :
+    quad (fun x _ => x = empty) k l (fun x _ => x = empty) := by
+  rintro _ _ rfl
+  exact empty_bind k
+
 theorem quad_empty (k : α → M γ) (l : β → M δ) : quad emp k l emp := by
   rintro _ _ ⟨rfl, rfl⟩
   simp [emp]
@@ -107,10 +169,59 @@ theorem quad_disj {k : α → M γ} {l : β → M δ}
   · exact h x y hx
   · exact h' x y hx
 
-/-- A concrete violating input refutes a universal judgment in every instance. -/
-theorem refute_quad {k : α → M γ} {l : β → M δ}
-    {P : RAssn M α β} {Q : RAssn M γ δ} {x : M α} {y : M β}
-    (hP : P x y) (hQ : ¬ Q (bind x k) (bind y l)) : ¬ quad P k l Q :=
-  fun h => hQ (h x y hP)
+end RelOL.Generic
+
+/-!
+## Finite additive outcome cases
+
+`finiteCases P n` keeps each of the first `n` outcome pieces, including empty
+ones. It is an iterated `oplus`, not a disjunction. Additive transformers carry
+every case through at once.
+-/
+
+namespace RelOL.Generic
+
+variable {M : Type u → Type v} [OutcomeModel M]
+variable {α β γ δ : Type u}
+open OutcomeModel
+
+/-- A finite additive decomposition with individually specified pieces. -/
+def finiteCases (P : ℕ → RAssn M α β) : ℕ → RAssn M α β
+  | 0 => emp
+  | n + 1 => oplus (finiteCases P n) (P n)
+
+theorem finiteCases_intro (P : ℕ → RAssn M α β) (n : ℕ) (x : ℕ → M α) (y : ℕ → M β)
+    (h : ∀ i < n, P i (x i) (y i)) : finiteCases P n (psum x n) (psum y n) := by
+  induction n with
+  | zero => exact ⟨rfl, rfl⟩
+  | succ n ih => exact oplus_intro (ih fun i hi => h i (by omega)) (h n (by omega))
+
+theorem finiteCases_mono {P Q : ℕ → RAssn M α β} (n : ℕ)
+    (h : ∀ i < n, entail (P i) (Q i)) : entail (finiteCases P n) (finiteCases Q n) := by
+  induction n with
+  | zero => exact entail_refl _
+  | succ n ih => exact oplus_mono (ih fun i hi => h i (by omega)) (h n (by omega))
+
+/-- Additive transformers carry every case. Cases may overlap. -/
+theorem quadSem_finiteCases (F : M α → M γ) (G : M β → M δ)
+    (hF0 : F empty = empty) (hG0 : G empty = empty)
+    (hF : ∀ x y, F (add x y) = add (F x) (F y)) (hG : ∀ x y, G (add x y) = add (G x) (G y))
+    (P : ℕ → RAssn M α β) (Q : ℕ → RAssn M γ δ) (n : ℕ)
+    (h : ∀ i < n, quadSem F G (P i) (Q i)) :
+    quadSem F G (finiteCases P n) (finiteCases Q n) := by
+  induction n with
+  | zero =>
+    rintro _ _ ⟨rfl, rfl⟩
+    exact ⟨hF0, hG0⟩
+  | succ n ih =>
+    rintro _ _ ⟨x₁, x₂, y₁, y₂, rfl, rfl, h₁, h₂⟩
+    rw [hF, hG]
+    exact oplus_intro (ih (fun i hi => h i (by omega)) _ _ h₁) (h n (by omega) _ _ h₂)
+
+theorem quad_finiteCases (k : α → M γ) (l : β → M δ)
+    (P : ℕ → RAssn M α β) (Q : ℕ → RAssn M γ δ) (n : ℕ)
+    (h : ∀ i < n, quad (P i) k l (Q i)) : quad (finiteCases P n) k l (finiteCases Q n) :=
+  quadSem_finiteCases _ _ (empty_bind k) (empty_bind l) (fun x y => add_bind x y k)
+    (fun x y => add_bind x y l) P Q n h
 
 end RelOL.Generic
