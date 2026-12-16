@@ -61,6 +61,8 @@ example (k : Bool → Weight Bool) :
 end RelOL.Prob
 ```
 
+
+
 `rol_step` works backward through the two final assignments. It infers that
 the sampled values must have equal negations. `rol_sample` supplies the joint
 that draws the same value on both sides. The last line uses soundness to
