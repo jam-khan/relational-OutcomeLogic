@@ -54,6 +54,7 @@ scoped postfix:max "ᵀ" => Generic.RAssn.swap
 
 /-! ### Atoms -/
 
+/-- On singletons the atom is the relation. -/
 @[simp] theorem atom_singleton_iff {r : α → β → Prop} {a : α} {b : β} :
     atom r {a} {b} ↔ r a b := by
   simp [atom]
@@ -72,6 +73,7 @@ theorem atom_iff_atomW {r : α → β → Prop} {m : Set α} {m' : Set β} :
 theorem atomW_of_atom {r : α → β → Prop} : atom r ⟹ₒ atomW r :=
   fun _ _ h => h.2.2
 
+/-- On singletons the weak atom is the relation. -/
 @[simp] theorem atomW_singleton_iff {r : α → β → Prop} {a : α} {b : β} :
     atomW r {a} {b} ↔ r a b := by
   simp [atomW]
@@ -118,13 +120,17 @@ namespace RelOL
 
 variable {α β γ δ : Type u}
 
+/-- Every left outcome has a related right outcome. -/
 def coupleL (r : α → β → Prop) : RAssn α β := fun m m' => ∀ x ∈ m, ∃ y ∈ m', r x y
 
+/-- Every right outcome has a related left outcome. -/
 def coupleR (r : α → β → Prop) : RAssn α β := fun m m' => ∀ y ∈ m', ∃ x ∈ m, r x y
 
+/-- Both `coupleL` and `coupleR`. -/
 def couple (r : α → β → Prop) : RAssn α β := fun m m' =>
   (∀ x ∈ m, ∃ y ∈ m', r x y) ∧ (∀ y ∈ m', ∃ x ∈ m, r x y)
 
+/-- A coupling with a nonempty left side. -/
 def coupleNE (r : α → β → Prop) : RAssn α β := fun m m' => m.Nonempty ∧ couple r m m'
 
 theorem couple_iff_LR {r : α → β → Prop} {m : Set α} {m' : Set β} :
@@ -155,14 +161,17 @@ theorem couple_iff_witness {r : α → β → Prop} {m : Set α} {m' : Set β} :
 
 /-! ### Basic kit -/
 
+/-- On singletons the coupling is the relation. -/
 @[simp] theorem couple_singleton_iff {r : α → β → Prop} {a : α} {b : β} :
     couple r {a} {b} ↔ r a b := by
   simp only [couple, Set.mem_singleton_iff, forall_eq, exists_eq_left, and_self]
 
+/-- On singletons the left coupling is the relation. -/
 @[simp] theorem coupleL_singleton_iff {r : α → β → Prop} {a : α} {b : β} :
     coupleL r {a} {b} ↔ r a b := by
   simp only [coupleL, Set.mem_singleton_iff, forall_eq, exists_eq_left]
 
+/-- On singletons the nonempty coupling is the relation. -/
 @[simp] theorem coupleNE_singleton_iff {r : α → β → Prop} {a : α} {b : β} :
     coupleNE r {a} {b} ↔ r a b := by
   simp [coupleNE]
@@ -231,6 +240,7 @@ theorem couple_comp {r : α → β → Prop} {s : β → γ → Prop}
 
 /-! ### Relation to the product atoms -/
 
+/-- An atom implies the coupling. -/
 theorem couple_of_atom {r : α → β → Prop} : atom r ⟹ₒ couple r := by
   rintro m m' ⟨⟨x₀, hx₀⟩, ⟨y₀, hy₀⟩, hall⟩
   exact ⟨fun x hx => ⟨y₀, hy₀, hall x hx y₀ hy₀⟩, fun y hy => ⟨x₀, hx₀, hall x₀ hx₀ y hy⟩⟩
@@ -305,6 +315,7 @@ private theorem cover_of_coupleL {r₁ r₂ : α → β → Prop} {m : Set α} {
     · exact Or.inr ⟨hx, y, hy, h⟩
   · rintro (⟨hx, -⟩ | ⟨hx, -⟩) <;> exact hx
 
+/-- `⊕` of couplings is the coupling along the union of the relations. -/
 theorem oplus_couple_eq (r₁ r₂ : α → β → Prop) :
     (couple r₁ ⊕ₒ couple r₂) = couple fun x y => r₁ x y ∨ r₂ x y := by
   funext m m'
@@ -315,6 +326,7 @@ theorem oplus_couple_eq (r₁ r₂ : α → β → Prop) :
   exact couple_union (couple_mono (fun _ _ h => Or.inl h) _ _ h₁)
     (couple_mono (fun _ _ h => Or.inr h) _ _ h₂)
 
+/-- `⊕` of left couplings is the left coupling along the union of the relations. -/
 theorem oplus_coupleL_eq (r₁ r₂ : α → β → Prop) :
     (coupleL r₁ ⊕ₒ coupleL r₂) = coupleL fun x y => r₁ x y ∨ r₂ x y := by
   funext m m'
@@ -446,7 +458,7 @@ Exact Boolean couplings are exactly bitotal Set couplings, so the weighted loop
 rules apply to Set loops.
 -/
 
-namespace RelOL.BooleanBridge
+namespace RelOL.SetEncoding
 
 open Algebra
 
@@ -497,4 +509,4 @@ theorem coupled_iff (R : α → β → Prop) (m : Set α) (n : Set β) :
     · intro a b hab
       exact hR (a, b) ((encode_ne_zero_iff J (a, b)).mp hab)
 
-end RelOL.BooleanBridge
+end RelOL.SetEncoding

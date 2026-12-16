@@ -105,6 +105,7 @@ theorem loopSem_unfold (g : α → Prop) (k : α → M α) (s : α) :
     loopSem g k s = OutcomeModel.pure s := by
   rw [loopSem_unfold, if_neg hg]
 
+/-- The loop functional `W ↦ fun s => if g s then bind (k s) W else pure s`, as a monotone map. -/
 def loopHom (g : α → Prop) (k : α → M α) : (α → M α) →o (α → M α) where
   toFun f s := if g s then OutcomeModel.bind (k s) f else OutcomeModel.pure s
   monotone' f f' h s := by

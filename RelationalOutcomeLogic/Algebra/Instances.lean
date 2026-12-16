@@ -142,6 +142,7 @@ instance : OmegaSummationSemiring Reachability where
     change holds ((⨆ n, f n) * a) ↔ holds (⨆ n, f n * a)
     simp only [holds_mul, holds_iSup, exists_and_right]
 
+/-- Two Booleans are equal iff they hold together. -/
 theorem holds_eq_iff (p q : Reachability) : p = q ↔ (holds p ↔ holds q) :=
   ⟨fun h => h ▸ Iff.rfl, propext⟩
 
@@ -178,9 +179,8 @@ end RelOL.Algebra
 ## Extended nonnegative weights
 
 The total ambient semiring is `ℝ≥0∞`, with `tsum` as the chosen summation.
-Probability and subprobability are mass bounds on weights
-(`Instances/Probability/Weight`), not claims that unrestricted addition
-preserves probability.
+`Prob/Model` defines probability and subprobability by the mass of a weight.
+Unrestricted addition can take the mass above one.
 -/
 
 namespace RelOL.Algebra
@@ -320,9 +320,12 @@ private def orderIso : Cost ≃o ℝ≥0∞ᵒᵈ where
 @[simp] theorem value_one : value (1 : Cost) = 0 := rfl
 @[simp] theorem value_add (a b : Cost) : value (a + b) = min (value a) (value b) := rfl
 @[simp] theorem value_mul (a b : Cost) : value (a * b) = value a + value b := rfl
+/-- The cost order is the reverse numerical order. -/
 @[simp] theorem le_iff (a b : Cost) : a ≤ b ↔ value b ≤ value a := Iff.rfl
+/-- The strict cost order is the reverse numerical order. -/
 @[simp] theorem lt_iff (a b : Cost) : a < b ↔ value b < value a := Iff.rfl
 
+/-- A cost is nonzero iff its value is finite. -/
 theorem ne_zero_iff (c : Cost) : c ≠ 0 ↔ value c ≠ ⊤ :=
   ⟨fun h hz => h (ext hz), fun h hz => h (congrArg value hz)⟩
 

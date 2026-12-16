@@ -77,6 +77,7 @@ theorem support_bind (μ : Weight α) (k : α → Weight β) :
   ext b
   simp only [mem_support_bind_iff, Set.mem_iUnion, exists_prop]
 
+/-- The support of a scaled weight. -/
 @[simp] theorem mem_support_smul_iff (r : ℝ≥0∞) (μ : Weight α) (a : α) :
     a ∈ support (r • μ) ↔ r ≠ 0 ∧ a ∈ support μ := by
   simp [support, not_or]
@@ -171,11 +172,16 @@ theorem eventMass_smul (r : ℝ≥0∞) (μ : Weight α) (A : Finset α) :
     eventMass (r • μ) A = r * eventMass μ A := by
   simp only [Algebra.Weighted.eventMass, Pi.smul_apply, smul_eq_mul, Finset.mul_sum]
 
+/-- A sampled value that is never used scales the rest by its mass. -/
+theorem bind_const (μ : Weight α) (ν : Weight β) : bind μ (fun _ => ν) = mass μ • ν := by
+  funext b
+  rw [bind_apply, ENNReal.tsum_mul_right, ← mass_eq_tsum]
+  rfl
+
 /-- A sampled value that is never used can be discarded when its weight has mass one. -/
 theorem bind_const_of_isProbability (μ : Weight α) (hμ : IsProbability μ)
     (ν : Weight β) : bind μ (fun _ => ν) = ν := by
-  funext b
-  rw [bind_apply, ENNReal.tsum_mul_right, ← mass_eq_tsum, hμ, one_mul]
+  rw [bind_const, show mass μ = 1 from hμ, one_smul]
 
 end Weight
 end RelOL
@@ -195,6 +201,7 @@ open scoped ENNReal
 
 variable {α β : Type u}
 
+/-- Expectation `∑' a, μ a * f a`. -/
 noncomputable def expectation (μ : Weight α) (f : α → ℝ≥0∞) : ℝ≥0∞ :=
   ∑' a, μ a * f a
 
@@ -234,6 +241,10 @@ theorem expectation_bind (μ : Weight α) (k : α → Weight β) (f : β → ℝ
   simp only [expectation, bind_apply, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_right,
     mul_assoc]
   exact ENNReal.tsum_comm
+
+theorem expectation_pushforward (π : α → β) (μ : Weight α) (f : β → ℝ≥0∞) :
+    expectation (Algebra.Weighted.pushforward π μ) f = expectation μ (fun a => f (π a)) := by
+  simp only [Algebra.Weighted.pushforward, expectation_bind, expectation_pure]
 
 theorem expectation_mono_on_support (μ : Weight α) {f g : α → ℝ≥0∞}
     (h : ∀ a ∈ support μ, f a ≤ g a) : expectation μ f ≤ expectation μ g := by

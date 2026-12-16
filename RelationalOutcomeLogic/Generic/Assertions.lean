@@ -10,13 +10,20 @@ variable {M : Type u → Type v} [OutcomeModel M]
 variable {α β : Type u}
 open OutcomeModel
 
+/-- Relational assertions: predicates on a pair of outcomes. -/
 abbrev RAssn (M : Type u → Type v) (α β : Type u) := M α → M β → Prop
 
+/-- Pointwise entailment. -/
 def entail (P Q : RAssn M α β) : Prop := ∀ x y, P x y → Q x y
+/-- The true assertion. -/
 def rtop : RAssn M α β := fun _ _ => True
+/-- The false assertion. -/
 def rbot : RAssn M α β := fun _ _ => False
+/-- Both outcomes are empty. -/
 def emp : RAssn M α β := fun x y => x = empty ∧ y = empty
+/-- The outcomes are exactly `x₀` and `y₀`. -/
 def exactly (x₀ : M α) (y₀ : M β) : RAssn M α β := fun x y => x = x₀ ∧ y = y₀
+/-- Disjunction. -/
 def disj (P Q : RAssn M α β) : RAssn M α β := fun x y => P x y ∨ Q x y
 
 /-- Additive splitting; the pieces need not be disjoint or idempotent. -/
@@ -24,6 +31,7 @@ def oplus (P Q : RAssn M α β) : RAssn M α β :=
   fun x y => ∃ x₁ x₂ y₁ y₂,
     x = add x₁ x₂ ∧ y = add y₁ y₂ ∧ P x₁ y₁ ∧ Q x₂ y₂
 
+/-- Exchange the two sides. -/
 def RAssn.swap (P : RAssn M α β) : RAssn M β α := fun y x => P x y
 
 omit [OutcomeModel M] in

@@ -120,9 +120,11 @@ namespace Cmd
 
 variable {P P₁ P₂ : RAssn M α β} {Q Q₁ Q₂ S : RAssn M α β}
 
+/-- Skip rule. -/
 theorem quad_skip (P : RAssn M α β) : quad P (sem .skip) (sem .skip) P :=
   Generic.quad_skip P
 
+/-- Sequencing rule. -/
 theorem quad_seq {c₁ c₂ : Cmd M α} {d₁ d₂ : Cmd M β}
     (h₁ : quad P (sem c₁) (sem d₁) Q) (h₂ : quad Q (sem c₂) (sem d₂) S) :
     quad P (sem (.seq c₁ c₂)) (sem (.seq d₁ d₂)) S := Generic.quad_seq h₁ h₂
@@ -133,6 +135,7 @@ theorem quad_choice {c₁ c₂ : Cmd M α} {d₁ d₂ : Cmd M β}
     quad P (sem (.choice c₁ c₂)) (sem (.choice d₁ d₂)) (oplus Q₁ Q₂) :=
   Generic.quad_choice h₁ h₂
 
+/-- Conditional rule when both guards hold on the supports. -/
 theorem quad_ite_pos {g : α → Prop} {h : β → Prop} {c₁ c₂ : Cmd M α} {d₁ d₂ : Cmd M β}
     (hg : ∀ x y, P x y → SupportedIn g x ∧ SupportedIn h y)
     (hc : quad P (sem c₁) (sem d₁) Q) :
@@ -142,6 +145,7 @@ theorem quad_ite_pos {g : α → Prop} {h : β → Prop} {c₁ c₂ : Cmd M α} 
   rw [bind_sem_ite_pos (hg x y hxy).1, bind_sem_ite_pos (hg x y hxy).2]
   exact hc x y hxy
 
+/-- Conditional rule when both guards fail on the supports. -/
 theorem quad_ite_neg {g : α → Prop} {h : β → Prop} {c₁ c₂ : Cmd M α} {d₁ d₂ : Cmd M β}
     (hg : ∀ x y, P x y → SupportedIn (fun a => ¬ g a) x ∧ SupportedIn (fun b => ¬ h b) y)
     (hc : quad P (sem c₂) (sem d₂) Q) :
@@ -160,6 +164,7 @@ theorem quad_ite_left_pos {g : α → Prop} {c₁ c₂ : Cmd M α} {d : Cmd M β
   rw [bind_sem_ite_pos (hg x y hxy)]
   exact hc x y hxy
 
+/-- One-sided conditional rule when the left guard fails on the support. -/
 theorem quad_ite_left_neg {g : α → Prop} {c₁ c₂ : Cmd M α} {d : Cmd M β}
     (hg : ∀ x y, P x y → SupportedIn (fun a => ¬ g a) x) (hc : quad P (sem c₂) (sem d) Q) :
     quad P (sem (.ite g c₁ c₂)) (sem d) Q := by
@@ -178,6 +183,8 @@ theorem quad_ite {g : α → Prop} {h : β → Prop} {c₁ c₂ : Cmd M α} {d�
 
 variable [IterationModel M]
 
+/-- Outcome-family while rule. `φ n` holds of the outcomes still looping after `n` rounds and `ψ n`
+of those leaving at round `n`; the exits sum to `Q`. -/
 theorem quad_while_fam {g : α → Prop} {h : β → Prop} {c : Cmd M α} {d : Cmd M β}
     {φ ψ : ℕ → RAssn M α β}
     (hφ : ∀ n x y, φ n x y → SupportedIn g x ∧ SupportedIn h y)
@@ -188,11 +195,13 @@ theorem quad_while_fam {g : α → Prop} {h : β → Prop} {c : Cmd M α} {d : C
     quad (oplus (φ 0) (ψ 0)) (sem (.while g c)) (sem (.while h d)) Q :=
   Generic.quad_while_fam g h (sem c) (sem d) hφ hψ hbody hconv
 
+/-- Unroll the left loop once. -/
 theorem quad_while_unroll_left {g : α → Prop} {c : Cmd M α} {d : Cmd M β}
     (h : quad P (sem (.ite g (.seq c (.while g c)) .skip)) (sem d) Q) :
     quad P (sem (.while g c)) (sem d) Q := by
   rwa [sem_while_eq_unroll]
 
+/-- Unroll the right loop once. -/
 theorem quad_while_unroll_right {c : Cmd M α} {h : β → Prop} {d : Cmd M β}
     (hq : quad P (sem c) (sem (.ite h (.seq d (.while h d)) .skip)) Q) :
     quad P (sem c) (sem (.while h d)) Q := by

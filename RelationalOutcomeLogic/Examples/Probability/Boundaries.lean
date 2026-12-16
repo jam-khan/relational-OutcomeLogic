@@ -433,7 +433,7 @@ theorem doublingPhase_cost_le_two (n : Nat) :
     (fun t ht => (doublingPotential_step t ht).le) (fun _ _ => zero_le) n
   exact h.trans (by unfold doublingPotential; split <;> simp)
 
-/-- The PR2 potential rule independently proves almost-sure phase termination. -/
+/-- The potential rule proves almost-sure termination of the doubling phase. -/
 theorem doublingPhase_probability (n : Nat) :
     Weight.IsProbability (loopSem doublingGuard doublingStep n) := by
   apply loopSem_probability_of_potential doublingGuard doublingStep doublingStep_probability

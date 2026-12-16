@@ -370,7 +370,7 @@ def leftTrial (q : ℝ≥0∞) (accepted : Weight α) : CostedKernel (LeftState 
 def rightTrial (q : ℝ≥0∞) (accepted : Weight α) : CostedKernel (RightState α) (RightState α) :=
   ⟨rightStep q accepted, fun _ => 1⟩
 
-/-- The new quantitative loop rule carries the joint output law and expected-work
+/-- The quantitative loop rule carries the joint output law and expected-work
 budgets through the same derivation from local trial obligations. -/
 theorem costed_loop_contract (q : ℝ≥0∞) (accepted : Weight α)
     (hnorm : q + Weight.mass accepted = 1) (hpos : 0 < Weight.mass accepted) :

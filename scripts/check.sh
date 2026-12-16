@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Gate: source structure, full build, no sorry/admit, standard axioms only, theorem index.
+# Gate: source structure, full build, no sorry/admit, standard axioms only, docstrings,
+# theorem index.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,5 +12,6 @@ if grep -rn --include='*.lean' -E '\bsorry\b|\badmit\b' RelationalOutcomeLogic/ 
   exit 1
 fi
 lake env lean scripts/AxiomGate.lean
+lake env lean scripts/DocGate.lean
 python3 scripts/check-index.py
-echo "OK: source structure checked, build green, no sorries, standard axioms only, theorem index resolves"
+echo "OK: source structure checked, build green, no sorries, standard axioms only, library documented, theorem index resolves"

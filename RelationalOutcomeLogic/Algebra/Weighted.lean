@@ -25,6 +25,7 @@ the left, and a scalar following it remains on the right.
 
 namespace RelOL.Algebra.Weighted
 
+/-- Weights of outcomes `α` in the scalars `K`. -/
 abbrev Weight (K : Type v) (α : Type u) := α → K
 
 variable {K : Type v} [Semiring K] [SummationSemiring.{u} K]
@@ -35,12 +36,18 @@ open SummationSemiring
 noncomputable section
 
 open Classical in
+/-- The point mass at `a`. -/
 def pure (a : α) : Weight K α := fun b => if b = a then 1 else 0
+/-- Kleisli extension: `bind μ k b = ∑ a, μ a * k a b`. -/
 def bind (μ : Weight K α) (k : α → Weight K β) : Weight K β :=
   fun b => sum (fun a => μ a * k a b)
+/-- Total weight. -/
 def mass (μ : Weight K α) : K := sum μ
+/-- Outcomes of nonzero weight. -/
 def support (μ : Weight K α) : Set α := {a | μ a ≠ 0}
+/-- Scaling on the left. -/
 def scale (r : K) (μ : Weight K α) : Weight K α := fun a => r * μ a
+/-- Scaling on the right. -/
 def rscale (μ : Weight K α) (r : K) : Weight K α := fun a => μ a * r
 
 omit [SummationSemiring.{u} K] in
@@ -53,6 +60,7 @@ omit [SummationSemiring.{u} K] in
 omit [SummationSemiring.{u} K] in
 @[simp] theorem rscale_apply (μ : Weight K α) (r : K) (a : α) : rscale μ r a = μ a * r := rfl
 omit [SummationSemiring.{u} K] in
+/-- Membership in the support. -/
 @[simp] theorem mem_support_iff (μ : Weight K α) (a : α) : a ∈ support μ ↔ μ a ≠ 0 := Iff.rfl
 
 omit [SummationSemiring.{u} K] in
@@ -85,6 +93,7 @@ theorem eq_of_mem_support_pure {a b : α} (h : b ∈ support (pure a : Weight K 
       · simp [hx, Ne.symm hx]
     _ = _ := sum_single a (μ a)
 
+/-- `bind` is associative. -/
 theorem bind_assoc (μ : Weight K α) (k : α → Weight K β) (l : β → Weight K γ) :
     bind (bind μ k) l = bind μ (fun a => bind (k a) l) := by
   funext c
@@ -159,9 +168,11 @@ section Positive
 
 variable [PositiveSummation.{u} K]
 
+/-- A weight has zero mass iff it is zero. -/
 @[simp] theorem mass_eq_zero_iff (μ : Weight K α) : mass μ = 0 ↔ μ = 0 := by
   simp only [mass, PositiveSummation.sum_eq_zero, funext_iff, Pi.zero_apply]
 
+/-- The support of a `bind`, for scalars without zero divisors. -/
 @[simp] theorem mem_support_bind_iff [NoZeroDivisors K]
     (μ : Weight K α) (k : α → Weight K β) (b : β) :
     b ∈ support (bind μ k) ↔ ∃ a ∈ support μ, b ∈ support (k a) := by
@@ -477,6 +488,11 @@ theorem pushforward_iSup (π : σ → τ) (μ : ℕ → Weight κ σ) (hμ : Mon
 omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
 theorem pushforward_add (π : σ → τ) (μ ν : Weight κ σ) :
     pushforward π (μ + ν) = pushforward π μ + pushforward π ν := Weighted.add_bind _ _ _
+
+omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
+theorem pushforward_pushforward (f : σ → τ) (g : τ → α) (μ : Weight κ σ) :
+    pushforward g (pushforward f μ) = pushforward (fun s => g (f s)) μ := by
+  simp only [pushforward, Weighted.bind_assoc, Weighted.pure_bind]
 
 omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
 /-- Observation keeps total weight, including divergence and infinite weight. -/

@@ -5,11 +5,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "docs" / "theorem-index.md"
-NAME = re.compile(r"`(RelOL(?:\.[A-Za-z_][A-Za-z0-9_']*)+)`")
+NAME = re.compile(r"`((?:RelOL|OL)(?:\.[\w']+)+)`")
 
 
 def rename_targets(text: str) -> list[str]:
@@ -51,13 +50,8 @@ run_cmd do
   unless missing.isEmpty do
     throwError "theorem index: missing {{missing}}"
 """
-    with tempfile.NamedTemporaryFile("w", suffix=".lean", delete=False) as f:
-        f.write(source)
-        path = Path(f.name)
-    try:
-        result = subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT)
-    finally:
-        path.unlink()
+    result = subprocess.run(["lake", "env", "lean", "--stdin"], cwd=ROOT,
+                            input=source, text=True)
     if result.returncode != 0:
         return 1
     print(f"theorem index: {len(names)} names present")

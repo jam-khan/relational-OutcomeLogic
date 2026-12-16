@@ -48,6 +48,7 @@ section Commands
 variable {R R' S S' T R₁ R₂ S₁ S₂ : RAssn State State} {c c' d c₁ c₂ c₁' c₂' : Cmd}
   {b b' : State → Prop}
 
+/-- Indexed split rule. -/
 theorem quad_splitFam {ι : Type*} {φ ψ : ι → RAssn State State}
     (h : ∀ i, ⦃φ i⦄ c ~ c' ⦃ψ i⦄) : ⦃oplusFam φ⦄ c ~ c' ⦃oplusFam ψ⦄ :=
   quadSem_splitFam (fun f => kleisli_iUnion _ f) (fun g => kleisli_iUnion _ g) h
@@ -62,6 +63,7 @@ theorem quad_assign_any (S : RAssn State State) (x x' : String) (e e' : State �
     ⦃S⦄ :=
   quad_of fun m m' h => by rwa [semLift_assign, semLift_assign]
 
+/-- Two-sided assignment rule. -/
 theorem quad_assign {r : State → State → Prop} (x x' : String) (e e' : State → Int) :
     ⦃⌈fun s s' => r (Function.update s x (e s)) (Function.update s' x' (e' s'))⌉⦄
       ↑x ::= ↑e ~ ↑x' ::= ↑e'
@@ -72,6 +74,7 @@ theorem quad_assign {r : State → State → Prop} (x x' : String) (e e' : State
   rintro _ ⟨s, hs, rfl⟩ _ ⟨s', hs', rfl⟩
   exact hall s hs s' hs'
 
+/-- Left assignment rule. -/
 theorem quad_assign_left {r : State → State → Prop} (x : String) (e : State → Int) :
     ⦃⌈fun s s' => r (Function.update s x (e s)) s'⌉⦄ ↑x ::= ↑e ~ SKIP ⦃⌈r⌉⦄ := by
   refine quad_of ?_
@@ -90,6 +93,7 @@ theorem quad_choice_left (h₁ : ⦃R⦄ c₁ ~ c' ⦃S₁⦄) (h₂ : ⦃R⦄ c
   rw [Cmd.add_def, semLift_choice, ← Set.union_self (semLift c' m')]
   exact oplus_intro (quad_apply h₁ hm) (quad_apply h₂ hm)
 
+/-- Right choice rule. -/
 theorem quad_choice_right (h₁ : ⦃R⦄ c ~ c₁' ⦃S₁⦄) (h₂ : ⦃R⦄ c ~ c₂' ⦃S₂⦄) :
     ⦃R⦄ c ~ c₁' + c₂' ⦃S₁ ⊕ₒ S₂⦄ := by
   have h := quad_swap (quad_choice_left (quad_swap h₁) (quad_swap h₂))
@@ -122,6 +126,7 @@ theorem quadSem_couple_lift_iff {r : α → β → Prop} {r' : γ → δ → Pro
   have := h {x} {y} (couple_singleton_iff.mpr hr)
   rwa [kleisli_singleton, kleisli_singleton] at this
 
+/-- A lifted left-coupling quadruple holds iff it holds pointwise. -/
 theorem quadSem_coupleL_lift_iff {r : α → β → Prop} {r' : γ → δ → Prop}
     {k : α → Set γ} {k' : β → Set δ} :
     ⟪coupleL r⟫ kleisli k , kleisli k' ⟪coupleL r'⟫ ↔
@@ -130,6 +135,7 @@ theorem quadSem_coupleL_lift_iff {r : α → β → Prop} {r' : γ → δ → Pr
   have := h {x} {y} (coupleL_singleton_iff.mpr hr)
   rwa [kleisli_singleton, kleisli_singleton] at this
 
+/-- A lifted atom quadruple holds iff it holds pointwise. -/
 theorem quadSem_atom_iff {r : α → β → Prop} {r' : γ → δ → Prop}
     {k : α → Set γ} {k' : β → Set δ} :
     ⟪atom r⟫ kleisli k , kleisli k' ⟪atom r'⟫ ↔ ∀ x y, r x y → atom r' (k x) (k' y) := by
@@ -149,14 +155,17 @@ section Coupling
 
 variable {r r' : State → State → Prop} {c c' c₁ c₂ c₁' c₂' : Cmd} {b b' : State → Prop}
 
+/-- A coupling quadruple holds iff it holds from every related pair of states. -/
 theorem quad_couple_lift_iff :
     ⦃couple r⦄ c ~ c' ⦃couple r'⦄ ↔ ∀ s s', r s s' → couple r' (sem c s) (sem c' s') :=
   quadSem_couple_lift_iff
 
+/-- A left-coupling quadruple holds iff it holds from every related pair of states. -/
 theorem quad_coupleL_lift_iff :
     ⦃coupleL r⦄ c ~ c' ⦃coupleL r'⦄ ↔ ∀ s s', r s s' → coupleL r' (sem c s) (sem c' s') :=
   quadSem_coupleL_lift_iff
 
+/-- An atom quadruple holds iff it holds from every related pair of states. -/
 theorem quad_atom_iff :
     ⦃atom r⦄ c ~ c' ⦃atom r'⦄ ↔ ∀ s s', r s s' → atom r' (sem c s) (sem c' s') :=
   quadSem_atom_iff
@@ -171,6 +180,7 @@ theorem quad_couple_false {p : State → State → Prop} (hp : ∀ s s', ¬ p s 
     ⦃couple p⦄ c ~ c' ⦃couple r'⦄ :=
   quad_couple_lift_iff.mpr fun s s' h => (hp s s' h).elim
 
+/-- Assignment rule for couplings. -/
 theorem quad_assign_couple (x x' : String) (e e' : State → Int) :
     ⦃couple fun s s' => r (Function.update s x (e s)) (Function.update s' x' (e' s'))⦄
       ↑x ::= ↑e ~ ↑x' ::= ↑e'
@@ -188,6 +198,7 @@ theorem quad_choice_couple (h₁ : ⦃couple r⦄ c₁ ~ c₁' ⦃couple r'⦄)
     (h₂ : ⦃couple r⦄ c₂ ~ c₂' ⦃couple r'⦄) : ⦃couple r⦄ c₁ + c₂ ~ c₁' + c₂' ⦃couple r'⦄ :=
   quad_consequence (fun _ _ h => h) (quad_choice h₁ h₂) (oplus_couple_self r')
 
+/-- Left choice rule for couplings. -/
 theorem quad_choice_left_couple (h₁ : ⦃couple r⦄ c₁ ~ c' ⦃couple r'⦄)
     (h₂ : ⦃couple r⦄ c₂ ~ c' ⦃couple r'⦄) : ⦃couple r⦄ c₁ + c₂ ~ c' ⦃couple r'⦄ :=
   quad_consequence (fun _ _ h => h) (quad_choice_left h₁ h₂) (oplus_couple_self r')
@@ -224,6 +235,7 @@ theorem quad_while_couple (hguard : ∀ s s', r s s' → (b s ↔ b' s'))
   quad_couple_lift_iff.mpr fun s s' hr => loopSem_couple hguard
     (fun x y h hb hb' => quad_couple_lift_iff.mp hbody x y ⟨h, hb, hb'⟩) s s' hr
 
+/-- Lockstep loop rule for left couplings. -/
 theorem quad_while_coupleL (hguard : ∀ s s', r s s' → (b s ↔ b' s'))
     (hbody : ⦃coupleL fun s s' => r s s' ∧ b s ∧ b' s'⦄ c ~ c' ⦃coupleL r⦄) :
     ⦃coupleL r⦄ WHILE ↑b DO c END ~ WHILE ↑b' DO c' END
@@ -326,7 +338,7 @@ structure SetAsyncSchedule (R : α → β → Prop) (g : α → Prop) (h : β �
 
 namespace SetAsyncSchedule
 
-open Algebra BooleanBridge
+open Algebra SetEncoding
 
 variable {R : α → β → Prop} {g : α → Prop} {h : β → Prop} {k : α → Set α} {l : β → Set β}
 

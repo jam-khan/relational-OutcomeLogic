@@ -82,6 +82,7 @@ structure MassDeficitCert (R : α → β → Prop) (μ : Weighted.Weight K α)
   cover : ∀ a ∈ left, ∀ b, R a b → b ∈ right
   deficit : eventMass ν right < eventMass μ left
 
+/-- A mass-deficit certificate refutes the coupling. -/
 theorem MassDeficitCert.refutes {R : α → β → Prop}
     {μ : Weighted.Weight K α} {ν : Weighted.Weight K β}
     (C : MassDeficitCert R μ ν) : ¬ Weighted.Coupled R μ ν := by
@@ -94,6 +95,7 @@ theorem no_massDeficitCert_of_coupled {R : α → β → Prop}
   rintro ⟨C⟩
   exact C.refutes h
 
+/-- A mass-deficit certificate from bounds on the two event masses. -/
 def MassDeficitCert.of_bounds {R : α → β → Prop}
     {μ : Weighted.Weight K α} {ν : Weighted.Weight K β}
     (A : Finset α) (B : Finset β) (hcover : ∀ a ∈ A, ∀ b, R a b → b ∈ B)
@@ -136,6 +138,7 @@ structure BugCert (F : Weighted.Weight K α → Weighted.Weight K γ)
   s₀' : β
   deficit : MassDeficitCert R (F (Weighted.pure s₀)) (G (Weighted.pure s₀'))
 
+/-- A bug certificate refutes every quadruple whose precondition holds at its witnesses. -/
 theorem BugCert.refutes {F : Weighted.Weight K α → Weighted.Weight K γ}
     {G : Weighted.Weight K β → Weighted.Weight K δ} {R : γ → δ → Prop}
     (C : BugCert F G R) {P : RAssn (Weighted.Weight K) α β}
@@ -159,6 +162,7 @@ theorem MassDeficitCert.refutes_prhl {R : α → β → Prop} {S : γ → δ →
     (C : MassDeficitCert S (k a) (l b)) (hR : R a b) : ¬ prhl R k l S :=
   fun h => C.refutes (h a b hR)
 
+/-- A bug certificate refutes every pRHL judgment whose precondition relates its witnesses. -/
 theorem BugCert.refutes_prhl {R : α → β → Prop} {S : γ → δ → Prop}
     {k : α → Weighted.Weight K γ} {l : β → Weighted.Weight K δ}
     (C : BugCert (fun μ => Weighted.bind μ k) (fun ν => Weighted.bind ν l) S)

@@ -464,7 +464,7 @@ theorem retry_opposite_prhl :
     intro a b _
     exact fair_opposite_coupling
 
-/-- The new derivation embeds as a judgment over arbitrary coupled input weights. -/
+/-- The pRHL derivation lifts to arbitrary coupled input weights. -/
 theorem retry_opposite_weighted :
     quad (couple (fun a b : Bool => a = !b)) (sem retryTrue) (sem retryFalse)
       (couple (fun a b => a = !b ∧ a ≠ true ∧ b ≠ false)) :=

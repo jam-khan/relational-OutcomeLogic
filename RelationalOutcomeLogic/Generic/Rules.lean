@@ -18,6 +18,8 @@ variable {M : Type u → Type v} [OutcomeModel M]
 variable {α β γ δ : Type u}
 open OutcomeModel
 
+/-- Quadruple over outcome transformers: `F` and `G` map pairs satisfying `P` to pairs satisfying
+`Q`. -/
 def quadSem (F : M α → M γ) (G : M β → M δ)
     (P : RAssn M α β) (Q : RAssn M γ δ) : Prop :=
   ∀ x y, P x y → Q (F x) (G y)
@@ -43,6 +45,7 @@ variable {α β γ δ ε ζ : Type u}
 open OutcomeModel
 
 omit [OutcomeModel M] in
+/-- From an exact precondition, a quadruple is evaluation. -/
 @[simp] theorem quadSem_exactly_iff (F : M α → M γ) (G : M β → M δ)
     (x : M α) (y : M β) (Q : RAssn M γ δ) :
     quadSem F G (exactly x y) Q ↔ Q (F x) (G y) := by
@@ -53,12 +56,14 @@ omit [OutcomeModel M] in
     exact h
 
 omit [OutcomeModel M] in
+/-- Consequence rule. -/
 theorem quadSem_consequence {F : M α → M γ} {G : M β → M δ}
     {P P' : RAssn M α β} {Q Q' : RAssn M γ δ}
     (hP : entail P' P) (h : quadSem F G P Q) (hQ : entail Q Q') :
     quadSem F G P' Q' := fun x y hx => hQ _ _ (h x y (hP x y hx))
 
 omit [OutcomeModel M] in
+/-- Sequencing rule. -/
 theorem quadSem_seq {F : M α → M γ} {G : M β → M δ}
     {H : M γ → M ε} {I : M δ → M ζ}
     {P : RAssn M α β} {Q : RAssn M γ δ} {S : RAssn M ε ζ}
@@ -66,36 +71,43 @@ theorem quadSem_seq {F : M α → M γ} {G : M β → M δ}
     quadSem (H ∘ F) (I ∘ G) P S := fun x y hx => h' _ _ (h x y hx)
 
 omit [OutcomeModel M] in
+/-- Symmetry rule. -/
 theorem quadSem_swap {F : M α → M γ} {G : M β → M δ}
     {P : RAssn M α β} {Q : RAssn M γ δ} (h : quadSem F G P Q) :
     quadSem G F P.swap Q.swap := fun y x hxy => h x y hxy
 
 omit [OutcomeModel M] in
+/-- True rule. -/
 theorem quadSem_rtop (F : M α → M γ) (G : M β → M δ) (P : RAssn M α β) :
     quadSem F G P rtop := fun _ _ _ => trivial
 
 omit [OutcomeModel M] in
+/-- False rule. -/
 theorem quadSem_rbot (F : M α → M γ) (G : M β → M δ) (Q : RAssn M γ δ) :
     quadSem F G rbot Q := fun _ _ h => h.elim
 
 omit [OutcomeModel M] in
+/-- Conjunction rule. -/
 theorem quadSem_conj {F : M α → M γ} {G : M β → M δ}
     {P P' : RAssn M α β} {Q Q' : RAssn M γ δ} (h : quadSem F G P Q) (h' : quadSem F G P' Q') :
     quadSem F G (fun x y => P x y ∧ P' x y) (fun x y => Q x y ∧ Q' x y) :=
   fun x y hxy => ⟨h x y hxy.1, h' x y hxy.2⟩
 
 omit [OutcomeModel M] in
+/-- Disjunction rule. -/
 theorem quadSem_disj {F : M α → M γ} {G : M β → M δ}
     {P P' : RAssn M α β} {Q Q' : RAssn M γ δ} (h : quadSem F G P Q) (h' : quadSem F G P' Q') :
     quadSem F G (disj P P') (disj Q Q') :=
   fun x y hxy => hxy.imp (h x y) (h' x y)
 
 omit [OutcomeModel M] in
+/-- Existential rule. -/
 theorem quadSem_exists {ι : Sort*} {F : M α → M γ} {G : M β → M δ}
     {P : ι → RAssn M α β} {Q : ι → RAssn M γ δ} (h : ∀ i, quadSem F G (P i) (Q i)) :
     quadSem F G (fun x y => ∃ i, P i x y) (fun x y => ∃ i, Q i x y) :=
   fun x y ⟨i, hi⟩ => ⟨i, h i x y hi⟩
 
+/-- Split rule for additive transformers. -/
 theorem quadSem_split {F : M α → M γ} {G : M β → M δ}
     (hF : ∀ x y, F (add x y) = add (F x) (F y))
     (hG : ∀ x y, G (add x y) = add (G x) (G y))
@@ -106,15 +118,18 @@ theorem quadSem_split {F : M α → M γ} {G : M β → M δ}
   rw [hF, hG]
   exact oplus_intro (h _ _ h₁) (h' _ _ h₂)
 
+/-- Consequence rule. -/
 theorem quad_consequence {k : α → M γ} {l : β → M δ}
     {P P' : RAssn M α β} {Q Q' : RAssn M γ δ}
     (hP : entail P' P) (h : quad P k l Q) (hQ : entail Q Q') :
     quad P' k l Q' := quadSem_consequence hP h hQ
 
+/-- Skip rule. -/
 theorem quad_skip (P : RAssn M α β) : quad P pure pure P := by
   intro x y h
   simpa using h
 
+/-- Sequencing rule. -/
 theorem quad_seq {k : α → M γ} {l : β → M δ}
     {k' : γ → M ε} {l' : δ → M ζ}
     {P : RAssn M α β} {Q : RAssn M γ δ} {S : RAssn M ε ζ}
@@ -123,16 +138,19 @@ theorem quad_seq {k : α → M γ} {l : β → M δ}
   intro x y hx
   simpa only [OutcomeModel.bind_assoc] using h' _ _ (h x y hx)
 
+/-- Symmetry rule. -/
 theorem quad_swap {k : α → M γ} {l : β → M δ}
     {P : RAssn M α β} {Q : RAssn M γ δ} (h : quad P k l Q) :
     quad P.swap l k Q.swap := quadSem_swap h
 
+/-- Split rule: quadruples combine over `⊕`. -/
 theorem quad_split {k : α → M γ} {l : β → M δ}
     {P P' : RAssn M α β} {Q Q' : RAssn M γ δ}
     (h : quad P k l Q) (h' : quad P' k l Q') :
     quad (oplus P P') k l (oplus Q Q') :=
   quadSem_split (fun x y => add_bind x y k) (fun x y => add_bind x y l) h h'
 
+/-- True rule. -/
 theorem quad_rtop (P : RAssn M α β) (k : α → M γ) (l : β → M δ) : quad P k l rtop :=
   fun _ _ _ => trivial
 
@@ -142,10 +160,12 @@ theorem quad_empty_left (k : α → M γ) (l : β → M δ) :
   rintro _ _ rfl
   exact empty_bind k
 
+/-- Empty outcomes stay empty. -/
 theorem quad_empty (k : α → M γ) (l : β → M δ) : quad emp k l emp := by
   rintro _ _ ⟨rfl, rfl⟩
   simp [emp]
 
+/-- Aborting on both sides gives empty outcomes. -/
 theorem quad_abort (P : RAssn M α β) :
     quad P (fun _ => (empty : M γ)) (fun _ => (empty : M δ)) emp := by
   intro x y _
@@ -161,6 +181,7 @@ theorem quad_choice {k k' : α → M γ} {l l' : β → M δ}
   rw [bind_add, bind_add]
   exact oplus_intro (h _ _ hx) (h' _ _ hx)
 
+/-- Disjunction rule on preconditions. -/
 theorem quad_disj {k : α → M γ} {l : β → M δ}
     {P P' : RAssn M α β} {Q : RAssn M γ δ}
     (h : quad P k l Q) (h' : quad P' k l Q) :
@@ -218,6 +239,7 @@ theorem quadSem_finiteCases (F : M α → M γ) (G : M β → M δ)
     rw [hF, hG]
     exact oplus_intro (ih (fun i hi => h i (by omega)) _ _ h₁) (h n (by omega) _ _ h₂)
 
+/-- Finite case rule: one quadruple per case. -/
 theorem quad_finiteCases (k : α → M γ) (l : β → M δ)
     (P : ℕ → RAssn M α β) (Q : ℕ → RAssn M γ δ) (n : ℕ)
     (h : ∀ i < n, quad (P i) k l (Q i)) : quad (finiteCases P n) k l (finiteCases Q n) :=

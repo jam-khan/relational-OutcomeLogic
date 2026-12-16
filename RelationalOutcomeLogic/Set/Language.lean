@@ -49,6 +49,7 @@ end Cmd
 
 scoped notation "SKIP" => (Generic.Cmd.skip : Cmd)
 scoped infixr:50 " ;; " => Generic.Cmd.seq
+/-- `c₁ + c₂` is nondeterministic choice. -/
 scoped instance : Add Cmd := ⟨Generic.Cmd.choice⟩
 
 @[simp] theorem Cmd.add_def (c₁ c₂ : Cmd) : c₁ + c₂ = Generic.Cmd.choice c₁ c₂ := rfl

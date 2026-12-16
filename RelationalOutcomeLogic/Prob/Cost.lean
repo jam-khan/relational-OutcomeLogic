@@ -3,8 +3,10 @@ import RelationalOutcomeLogic.Prob.Language
 /-!
 # Expected cost and termination
 
-The expected cost of a loop as a least fixed point, potential bounds, almost-sure
-termination, and compositional cost contracts.
+Loop costs are least fixed points. Potentials bound these costs and can prove
+almost-sure termination. For exact costs, `expectation_loopSem_add_potential`
+shows when a counter plus its remaining budget preserves its expected value.
+`CostQuad` composes cost guarantees with relational specifications.
 -/
 
 universe u
@@ -216,6 +218,58 @@ theorem costSem_zero_cost (g : α → Prop) (k : α → Weight α)
     costSem g k (fun _ => 0) post s = Weight.expectation (loopSem g k s) post := by
   rw [costSem_eq_running_add_terminal, costSem_zero_zero, Pi.zero_apply, zero_add]
 
+/-- A nondecreasing counter and a nonincreasing remaining budget preserve their
+expected sum through an almost-surely terminating loop if each step does.
+Only the initial budget needs to be finite. The counter can grow without bound. -/
+theorem expectation_loopSem_add_potential (g : α → Prop) (k : α → Weight α)
+    (count V : α → ℝ≥0∞)
+    (hterm : ∀ s, Weight.IsProbability (loopSem g k s))
+    (hmono : ∀ s, g s → ∀ t ∈ Weight.support (k s), count s ≤ count t ∧ V t ≤ V s)
+    (hstep : ∀ s, g s → Weight.expectation (k s) (fun t => count t + V t) = count s + V s)
+    (s : α) (hfinite : V s ≠ ∞) :
+    Weight.expectation (loopSem g k s) (fun t => count t + V t) = count s + V s := by
+  let total := fun t => count t + V t
+  apply le_antisymm
+  · rw [← costSem_zero_cost]
+    exact costSem_le_of_potential g k _ total total
+      (fun t ht => by rw [zero_add]; exact (hstep t ht).le) (fun _ _ => le_rfl) s
+  -- The initial budget covers the gap on every unfinished prefix. On exit,
+  -- charge it on both sides so that it cancels when the exit mass reaches one.
+  let paid := fun t => total t + V s
+  have bound (n : ℕ) (t : α) (ht : V t ≤ V s) :
+      total t + Weight.expectation (loopIter g k n t) (fun _ => V s) ≤
+        Weight.expectation (loopSem g k t) paid := by
+    induction n generalizing t with
+    | zero =>
+      rw [loopIter_zero, Weight.expectation_zero, add_zero]
+      have hcount := loopSem_support_invariant g k (fun u => count t ≤ count u)
+        (fun u hu hg v hv => hu.trans (hmono u hg v hv).1) t le_rfl
+      calc
+        total t = Weight.expectation (loopSem g k t) (fun _ => total t) := by
+          rw [Weight.expectation_const, hterm t, one_mul]
+        _ ≤ _ := Weight.expectation_mono_on_support _ fun u hu =>
+          add_le_add ((hcount u hu).1.trans le_self_add) ht
+    | succ n ih =>
+      by_cases hg : g t
+      · rw [loopIter_succ_pos hg, loopSem_pos hg, Weight.expectation_bind,
+          Weight.expectation_bind, show total t = Weight.expectation (k t) total from
+            (hstep t hg).symm, ← Weight.expectation_add_cost]
+        exact Weight.expectation_mono_on_support _ fun u hu =>
+          ih u ((hmono t hg u hu).2.trans ht)
+      · rw [loopIter_succ_neg hg, loopSem_neg hg, Weight.expectation_pure,
+          Weight.expectation_pure]
+  apply ENNReal.le_of_add_le_add_right hfinite
+  calc
+    total s + V s = total s + Weight.expectation (loopSem g k s) (fun _ => V s) := by
+      rw [Weight.expectation_const, hterm s, one_mul]
+    _ ≤ Weight.expectation (loopSem g k s) paid := by
+      conv_lhs => rw [loopSem, Weight.expectation_iSup _ (fun _ _ h => loopIter_monotone g k h s),
+        ENNReal.add_iSup]
+      exact iSup_le fun n => bound n s le_rfl
+    _ = _ := by
+      dsimp only [paid, total]
+      rw [Weight.expectation_add_cost, Weight.expectation_const, hterm s, one_mul]
+
 /-- A deterministic nonterminating unit-cost loop spends exactly its finite fuel. -/
 @[simp] theorem costIter_true_pure_one (post : α → ℝ≥0∞) (n : ℕ) (s : α) :
     costIter (fun _ => True) Weight.pure (fun _ => 1) post n s = n := by
@@ -397,6 +451,7 @@ theorem expectation_wp (F : CostedKernel α β) (μ : Weight α)
 def loop (g : α → Prop) (body : CostedKernel α α) : CostedKernel α α :=
   ⟨loopSem g body.run, costSem g body.run body.cost (fun _ => 0)⟩
 
+/-- The cost transformer of a costed loop is `costSem`. -/
 theorem loop_wp_eq_costSem (g : α → Prop) (body : CostedKernel α α)
     (post : α → ℝ≥0∞) :
     (body.loop g).wp post = costSem g body.run body.cost post := by

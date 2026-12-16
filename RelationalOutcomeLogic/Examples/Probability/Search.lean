@@ -4,16 +4,13 @@ import Mathlib.Tactic.NormNum
 /-!
 # Randomized search
 
-A full scan and an early-exit search: the programs, their asynchronous alignment,
-a quantitative outcome contract, trial savings, and a cached-randomness bug.
--/
+The full scan consumes all trials and records whether any succeeded. The
+early-exit search stops after the first success. The asynchronous alignment
+proves that both preserve the answer law and that early exit can save trials.
+Reusing one random draw breaks the same contract (`cached_outcome_spec_refuted`).
 
-/-!
-## Bounded randomized search
-
-The full scan consumes all trials and records whether any trial succeeded. The
-early-exit implementation stops after its first success. Trial probabilities are
-parameters; the state records the remaining budget and the accumulated answer.
+The two correct programs use independent trials. The model omits arrays, an
+external random-number generator, machine arithmetic and physical runtime.
 -/
 
 namespace RelOL.Prob.Search
@@ -721,26 +718,6 @@ theorem fair_two_spec_refuted :
     ¬ quadSem (observed (cached Trial.fair)) (observed (full Trial.fair))
       (exactly (seed 2) (seed 2)) (couple Eq) :=
   fair_two_bug.refutes (exactly_self _ _)
-
-end
-
-end RelOL.Prob.Search
-
-/-!
-## Public entry point for the randomized-search case
-
-This import exposes the commands, asynchronous correctness, quantitative outcome
-contract, trial savings, and cached-randomness certificate. The final theorem below
-uses the observed certificate to refute the same full-state contract established
-by `search_outcome_quad`, with the cached command substituted for early exit.
-
-Not modeled: arrays, an external random-number generator, machine arithmetic, and
-operational cost adequacy. Trials are independent.
--/
-
-namespace RelOL.Prob.Search
-
-noncomputable section
 
 /-- The cached implementation fails the quantitative contract proved for early exit. -/
 theorem cached_outcome_spec_refuted (T : Trial) (hzero : 0 < T.miss) (hone : T.miss < 1)

@@ -1,152 +1,25 @@
-import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Sampler
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Spec
 
 /-!
-# The buffered decoder
+# Speculative decoding: the proof
 
-The decoder programs, and their correctness derived from local rules by bounded
-recursion.
--/
-
-/-!
-## Buffered speculative decoding programs
-
-`decode` samples an entire autoregressive draft block before inspecting any
-acceptance result. Rejection discards its unconsumed suffix. Complete acceptance
-is followed by a target-model bonus token, unless the output budget is exhausted.
-The result retains round counters independently of its token projection.
-
-The width policy sees only the already emitted history and remaining budget.
-`roundsBudget` makes the program structurally recursive; the correctness theorem
-below shows that `outputBudget` rounds always suffice, including width zero.
-These kernels are denotational programs, using the same `Weight.bind` as `Cmd`.
+* `buffered_eq_delayed`: verifying a buffer sampled up front has the same law as
+  sampling each proposal when it is verified. The invariant `expansion` rebuilds
+  the unsampled part of the buffer from the draft model. One transition is
+  checked by hand (`local_square`); the reconstruction and bounded-recursion
+  rules give the rest.
+* `decoder_quad_family`: the decoder against ordinary decoding, by the indexed
+  bounded-recursion rule. Each verification step uses the sampler contract.
+* `decoder_cost_quad` combines the output law and the work counters from
+  `decode_accounted`. A continuation can charge the emitted tokens using the
+  ordinary decoder's distribution.
 -/
 
 namespace RelOL.Prob.Speculative
 
-variable {α : Type}
+open scoped ENNReal
 
-/-- A next-token model conditioned on the emitted or proposed history. -/
-abbrev Model (α : Type) := List α → Distribution α
-
-/-- One verification round, including work on subsequently discarded proposals. -/
-structure RoundTrace where
-  drafted : ℕ
-  accepted : ℕ
-  corrected : Bool
-  bonus : Bool
-  deriving DecidableEq, Repr
-
-/-- Observable token payload and internal accounting are kept separate. -/
-structure Run (α : Type) where
-  tokens : List α
-  rounds : List RoundTrace
-
-namespace RoundTrace
-
-/-- Tokens emitted by this round; correction and bonus are mutually exclusive. -/
-def emitted (r : RoundTrace) : ℕ :=
-  r.accepted + (if r.corrected then 1 else 0) + (if r.bonus then 1 else 0)
-
-end RoundTrace
-
-namespace Run
-
-def prepend (r : RoundTrace) (run : Run α) : Run α :=
-  { tokens := run.tokens, rounds := r :: run.rounds }
-
-def targetCalls (run : Run α) : ℕ := run.rounds.length
-
-def draftTokens (run : Run α) : ℕ := (run.rounds.map RoundTrace.drafted).sum
-
-def acceptedTokens (run : Run α) : ℕ := (run.rounds.map RoundTrace.accepted).sum
-
-def emittedTokens (run : Run α) : ℕ := (run.rounds.map RoundTrace.emitted).sum
-
-end Run
-
-noncomputable section
-
-/-- Ordinary autoregressive decoding, retaining the supplied history. -/
-def autoregressive (p : Model α) : ℕ → List α → Weight (List α)
-  | 0, h => Weight.pure h
-  | n + 1, h => Weight.bind (p h).weight (fun x => autoregressive p n (h ++ [x]))
-
-/-- Sample a complete draft block, conditioning each proposal on earlier proposals. -/
-def draftBlock (q : Model α) : List α → ℕ → Weight (List α)
-  | _, 0 => Weight.pure []
-  | h, k + 1 => Weight.bind (q h).weight (fun x =>
-      pushforward (List.cons x) (draftBlock q (h ++ [x]) k))
-
-/-- Verify a pre-sampled buffer. `resume` starts the next round and records the
-finished round. Its history contains emitted tokens only, never discarded drafts. -/
-def verifyBuffer {β : Type} (p q : Model α)
-    (resume : ℕ → List α → RoundTrace → Weight β) :
-    ℕ → List α → List α → ℕ → ℕ → Weight β
-  | 0, h, _, drafted, accepted =>
-      resume 0 h ⟨drafted, accepted, false, false⟩
-  | n + 1, h, [], drafted, accepted =>
-      Weight.bind (p h).weight (fun y =>
-        resume n (h ++ [y]) ⟨drafted, accepted, false, true⟩)
-  | n + 1, h, x :: xs, drafted, accepted =>
-      Weight.bind (verify (p h) (q h) x) (fun v =>
-        if v.1 then
-          verifyBuffer p q resume n (h ++ [x]) xs drafted (accepted + 1)
-        else resume n (h ++ [v.2]) ⟨drafted, accepted, true, false⟩)
-
-/-- A delayed-sampling specification. Unlike `verifyBuffer`, this samples the
-next proposal only when it is needed. Equality holds after averaging the actual
-buffer distribution; it is deliberately not asserted for individual buffers. -/
-def delayed {β : Type} (p q : Model α)
-    (resume : ℕ → List α → RoundTrace → Weight β) :
-    ℕ → List α → ℕ → ℕ → ℕ → Weight β
-  | 0, h, _, drafted, accepted =>
-      resume 0 h ⟨drafted, accepted, false, false⟩
-  | n + 1, h, 0, drafted, accepted =>
-      Weight.bind (p h).weight (fun y =>
-        resume n (h ++ [y]) ⟨drafted, accepted, false, true⟩)
-  | n + 1, h, k + 1, drafted, accepted =>
-      Weight.bind (step (p h) (q h)) (fun v =>
-        if v.1 then
-          delayed p q resume n (h ++ [v.2]) k drafted (accepted + 1)
-        else resume n (h ++ [v.2]) ⟨drafted, accepted, true, false⟩)
-
-/-- The actual buffered decoder, including round-level operation counters.
-Widths may vary with public history and remaining budget. Widths larger than
-the budget are allowed but cause unnecessary draft work. -/
-def decode (p q : Model α) (width : List α → ℕ → ℕ) :
-    ℕ → ℕ → List α → Weight (Run α)
-  | 0, _, h => Weight.pure ⟨h, []⟩
-  | _ + 1, 0, h => Weight.pure ⟨h, []⟩
-  | r + 1, n + 1, h =>
-      let k := width h (n + 1)
-      Weight.bind (draftBlock q h k) (fun buffer =>
-        verifyBuffer p q (fun m h' trace =>
-          pushforward (Run.prepend trace) (decode p q width r m h'))
-          (n + 1) h buffer k 0)
-
-/-- Fixed-width decoding with proposals clipped to the remaining output budget. -/
-def fixedWidth (k : ℕ) : List α → ℕ → ℕ := fun _ n => min k n
-
-/-- A complete run uses at most one round per requested token. -/
-def run (p q : Model α) (width : List α → ℕ → ℕ)
-    (n : ℕ) (h : List α) : Weight (Run α) := decode p q width n n h
-
-end
-end RelOL.Prob.Speculative
-
-/-!
-## Verifying a random buffer with distributional invariant rules
-
-The invariant reconstructs a pending buffer from the draft model at its current
-history. `BufferRefinement.local_square` verifies one transition; its proof uses
-the elementary sampling laws. Sequencing, dispatch, and bounded recursion then
-derive the complete verifier judgment for arbitrary input mixtures. The final
-`buffered_eq_delayed` equality is a consequence of that derivation.
--/
-
-namespace RelOL.Prob.Speculative
-
-variable {α β : Type}
+variable {α β γ δ σ : Type}
 
 noncomputable section
 
@@ -165,28 +38,59 @@ theorem draftBlock_isProbability (q : Model α) (h : List α) (k : ℕ) :
     intro x
     simpa only [Weight.IsProbability, mass_pushforward] using ih (h ++ [x])
 
+theorem autoregressive_length (p : Model α) (n : ℕ) (h out : List α)
+    (hout : out ∈ Weight.support (autoregressive p n h)) :
+    out.length = h.length + n := by
+  induction n generalizing h with
+  | zero =>
+    have : out = h := by simpa only [autoregressive, Weight.support_pure,
+      Set.mem_singleton_iff] using hout
+    simp [this]
+  | succ n ih =>
+    obtain ⟨x, _, hx⟩ := (Weight.mem_support_bind_iff _ _ _).mp hout
+    have := ih (h ++ [x]) hx
+    simp only [List.length_append, List.length_singleton] at this
+    omega
+
+theorem draftBlock_length (q : Model α) (h buffer : List α) (k : ℕ)
+    (hb : buffer ∈ Weight.support (draftBlock q h k)) : buffer.length = k := by
+  induction k generalizing h buffer with
+  | zero =>
+    have : buffer = [] := by simpa only [draftBlock, Weight.support_pure,
+      Set.mem_singleton_iff] using hb
+    simp [this]
+  | succ k ih =>
+    obtain ⟨x, _, hx⟩ := (Weight.mem_support_bind_iff _ _ _).mp hb
+    obtain ⟨xs, hxs, hcons⟩ := (Weight.mem_support_bind_iff _ _ _).mp hx
+    have : buffer = x :: xs := by simpa only [Weight.support_pure,
+      Set.mem_singleton_iff] using hcons
+    subst buffer
+    simp only [List.length_cons, ih (h ++ [x]) xs hxs]
+
+/-! ## Sampled buffers, by reconstruction -/
+
 namespace BufferRefinement
 
-/-- Abstract verifier state records the law of the pending proposals. -/
+/-- Verifier state with `pending` proposals not yet sampled. -/
 structure Pending (α : Type) where
   history : List α
   pending : ℕ
   drafted : ℕ
   accepted : ℕ
 
-/-- Concrete verifier state holds proposals that have already been sampled. -/
+/-- Verifier state with the proposals already sampled. -/
 structure Buffered (α : Type) where
   history : List α
   buffer : List α
   drafted : ℕ
   accepted : ℕ
 
-/-- Conditional reconstruction of hidden random state. -/
+/-- Rebuild the sampled buffer from the draft model. -/
 def expansion (q : Model α) (s : Pending α) : Weight (Buffered α) :=
   pushforward (fun buffer => ⟨s.history, buffer, s.drafted, s.accepted⟩)
     (draftBlock q s.history s.pending)
 
-/-- One delayed transition, returning either a pending state or a completed result. -/
+/-- One step of `delayed`: continue, or finish. -/
 def abstractStep (p q : Model α) (resume : ℕ → List α → RoundTrace → Weight β)
     (n : ℕ) (s : Pending α) : Weight (Sum (Pending α) β) :=
   match s.pending with
@@ -198,7 +102,7 @@ def abstractStep (p q : Model α) (resume : ℕ → List α → RoundTrace → W
       else pushforward Sum.inr
         (resume n (s.history ++ [v.2]) ⟨s.drafted, s.accepted, true, false⟩))
 
-/-- One eager transition consumes the stored head and preserves the stored suffix. -/
+/-- One step of `verifyBuffer`: consume the head of the buffer. -/
 def concreteStep (p q : Model α) (resume : ℕ → List α → RoundTrace → Weight β)
     (n : ℕ) (s : Buffered α) : Weight (Sum (Buffered α) β) :=
   match s.buffer with
@@ -217,8 +121,8 @@ private theorem return_reconstruct (q : Model α) (μ : Weight β) :
   simp only [bind_pushforward, Generic.extendReconstruction]
   rfl
 
-/-- The only buffer-specific commuting-square obligation: one transition keeps
-the conditional suffix law after acceptance and discards it after rejection. -/
+/-- The one hand-checked square: after acceptance the rest of the buffer keeps
+its conditional law; after rejection it is discarded. -/
 theorem local_square (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (n : ℕ) (s : Pending α) :
     Weight.bind (expansion q s) (concreteStep p q resume n) =
@@ -248,14 +152,6 @@ theorem local_square (p q : Model α)
       simp only [↓reduceIte, Weight.pure_bind, Generic.extendReconstruction,
         Weight.outcome_bind, Weight.outcome_pure, expansion, bind_pushforward]
 
-/-- The local square is lifted to a judgment on arbitrary weighted histories. -/
-theorem step_quad (p q : Model α)
-    (resume : ℕ → List α → RoundTrace → Weight β) (n : ℕ) :
-    Generic.quad (Generic.lifted (expansion q))
-      (abstractStep p q resume n) (concreteStep p q resume n)
-      (Generic.lifted (Generic.extendReconstruction (expansion q))) :=
-  Generic.quad_lifted (local_square p q resume n)
-
 def abstractLayer (p q : Model α) (resume : ℕ → List α → RoundTrace → Weight β)
     (n : ℕ) (k : Pending α → Weight β) (s : Pending α) : Weight β :=
   Weight.bind (abstractStep p q resume n s) (Generic.dispatch k)
@@ -264,9 +160,7 @@ def concreteLayer (p q : Model α) (resume : ℕ → List α → RoundTrace → 
     (n : ℕ) (k : Buffered α → Weight β) (s : Buffered α) : Weight β :=
   Weight.bind (concreteStep p q resume n s) (Generic.dispatch k)
 
-/-- Sequencing a verified transition with a verified continuation establishes
-the recursive layer. Its premise is a continuation specification, not the result
-of executing the completed verifier. -/
+/-- One layer: the square, then any continuations that meet the invariant. -/
 theorem layer_quad (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (n : ℕ)
     (k : Pending α → Weight β) (l : Buffered α → Weight β)
@@ -275,72 +169,69 @@ theorem layer_quad (p q : Model α)
     Generic.quad (Generic.lifted (expansion q))
       (abstractLayer p q resume n k) (concreteLayer p q resume n l)
       (Generic.lifted (Weight.pure : β → Weight β)) :=
-  Generic.quad_seq (step_quad p q resume n) (Generic.quad_lifted_dispatch hkl)
+  Generic.quad_seq (Generic.quad_lifted (local_square p q resume n))
+    (Generic.quad_lifted_dispatch hkl)
 
-def abstractRun (p q : Model α) (resume : ℕ → List α → RoundTrace → Weight β)
-    (n : ℕ) (s : Pending α) : Weight β :=
-  delayed p q resume n s.history s.pending s.drafted s.accepted
-
-def concreteRun (p q : Model α) (resume : ℕ → List α → RoundTrace → Weight β)
-    (n : ℕ) (s : Buffered α) : Weight β :=
-  verifyBuffer p q resume n s.history s.buffer s.drafted s.accepted
-
-theorem abstractRun_unfold (p q : Model α)
+theorem abstract_unfold (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (n : ℕ) :
-    abstractRun p q resume (n + 1) = abstractLayer p q resume n (abstractRun p q resume n) := by
+    (fun s : Pending α => delayed p q resume (n + 1) s.history s.pending s.drafted s.accepted) =
+      abstractLayer p q resume n
+        (fun s => delayed p q resume n s.history s.pending s.drafted s.accepted) := by
   funext s
   rcases s with ⟨h, k, drafted, accepted⟩
   cases k with
   | zero =>
-    simp [abstractRun, abstractLayer, abstractStep, delayed, Weight.bind_assoc,
+    simp [abstractLayer, abstractStep, delayed, Weight.bind_assoc,
       bind_pushforward, Generic.dispatch]
   | succ k =>
-    simp only [abstractRun, abstractLayer, abstractStep, delayed, Weight.bind_assoc]
+    simp only [abstractLayer, abstractStep, delayed, Weight.bind_assoc]
     apply congrArg (Weight.bind (step (p h) (q h)))
     funext v
-    cases v.1 <;>
-      simp [Weight.pure_bind, bind_pushforward, Generic.dispatch, abstractRun]
+    cases v.1 <;> simp [Weight.pure_bind, bind_pushforward, Generic.dispatch]
 
-theorem concreteRun_unfold (p q : Model α)
+theorem concrete_unfold (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (n : ℕ) :
-    concreteRun p q resume (n + 1) = concreteLayer p q resume n (concreteRun p q resume n) := by
+    (fun s : Buffered α =>
+      verifyBuffer p q resume (n + 1) s.history s.buffer s.drafted s.accepted) =
+      concreteLayer p q resume n
+        (fun s => verifyBuffer p q resume n s.history s.buffer s.drafted s.accepted) := by
   funext s
   rcases s with ⟨h, buffer, drafted, accepted⟩
   cases buffer with
   | nil =>
-    simp [concreteRun, concreteLayer, concreteStep, verifyBuffer, Weight.bind_assoc,
+    simp [concreteLayer, concreteStep, verifyBuffer, Weight.bind_assoc,
       bind_pushforward, Generic.dispatch]
   | cons x xs =>
-    simp only [concreteRun, concreteLayer, concreteStep, verifyBuffer, Weight.bind_assoc]
+    simp only [concreteLayer, concreteStep, verifyBuffer, Weight.bind_assoc]
     apply congrArg (Weight.bind (verify (p h) (q h) x))
     funext v
-    cases v.1 <;>
-      simp [Weight.pure_bind, bind_pushforward, Generic.dispatch, concreteRun]
+    cases v.1 <;> simp [Weight.pure_bind, bind_pushforward, Generic.dispatch]
 
-/-- Full verifier correctness is derived by the reusable bounded-recursion rule.
-The input assertion retains the conditional buffer law for arbitrary mixtures. -/
+/-- The verifier refines `delayed` on every mixture of pending states, by the
+bounded-recursion rule. -/
 theorem verifier_quad (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (n : ℕ) :
     Generic.quad (Generic.lifted (expansion q))
-      (abstractRun p q resume n) (concreteRun p q resume n)
+      (fun s => delayed p q resume n s.history s.pending s.drafted s.accepted)
+      (fun s => verifyBuffer p q resume n s.history s.buffer s.drafted s.accepted)
       (Generic.lifted (Weight.pure : β → Weight β)) := by
   apply Generic.quad_recursion (fun _ => Generic.lifted (expansion q))
-    (Generic.lifted Weight.pure) (abstractRun p q resume) (concreteRun p q resume)
+    (Generic.lifted Weight.pure)
+    (fun n s => delayed p q resume n s.history s.pending s.drafted s.accepted)
+    (fun n s => verifyBuffer p q resume n s.history s.buffer s.drafted s.accepted)
     (abstractLayer p q resume) (concreteLayer p q resume)
-    (abstractRun_unfold p q resume) (concreteRun_unfold p q resume) ?_ ?_ n
+    (abstract_unfold p q resume) (concrete_unfold p q resume) ?_ ?_ n
   · apply Generic.quad_lifted
     intro s
-    simp only [Weight.outcome_bind, expansion, bind_pushforward, abstractRun,
-      concreteRun, delayed, verifyBuffer, Weight.bind_pure]
+    simp only [Weight.outcome_bind, expansion, bind_pushforward, delayed, verifyBuffer,
+      Weight.bind_pure]
     exact Weight.bind_const_of_isProbability _
       (draftBlock_isProbability q s.history s.pending) _
   · exact layer_quad p q resume
 
 end BufferRefinement
 
-/-- The full-trace buffer equality follows from the distributional invariant
-judgment. Local arithmetic occurs in `BufferRefinement.local_square`; recursion
-and continuation composition are applications of the reusable logic rules. -/
+/-- Verifying a sampled buffer equals sampling proposals on demand. -/
 theorem buffered_eq_delayed (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β)
     (n : ℕ) (h : List α) (k drafted accepted : ℕ) :
@@ -352,33 +243,12 @@ theorem buffered_eq_delayed (p q : Model α)
     (BufferRefinement.expansion q ⟨h, k, drafted, accepted⟩)
     (Generic.lifted_pure _ _)
   simpa only [Generic.lifted, Weight.outcome_bind, Weight.pure_bind,
-    Weight.bind_pure, BufferRefinement.expansion, bind_pushforward,
-    BufferRefinement.abstractRun, BufferRefinement.concreteRun] using hj
+    Weight.bind_pure, BufferRefinement.expansion, bind_pushforward] using hj
 
-end
-end RelOL.Prob.Speculative
+/-! ## Output law, by indexed bounded recursion -/
 
-/-!
-## Deriving bounded decoder correctness from local relational rules
-
-The delayed verifier and complete decoder are derived by the indexed-family
-bounded-recursion rule. Each layer is proved for arbitrary continuations that
-satisfy the previous contracts. Sampling and observation use relational
-sequencing; no correctness theorem for a completed decoder is a premise.
--/
-
-namespace RelOL.Prob.Speculative
-
-variable {α β γ δ σ : Type}
-
-noncomputable section
-
-/-- Agreement after forgetting a concrete program's internal observations. -/
-def observedBy (observe : β → γ) : Generic.RAssn Weight γ β :=
-  fun μ ν => pushforward observe ν = μ
-
-/-- Local continuation rule: matching observations before sequencing remain
-matched when each concrete continuation refines its corresponding abstract one. -/
+/-- Observations agree before sequencing, and each concrete continuation refines
+its abstract one, so observations agree after. -/
 theorem quad_observed_continuation (project : δ → α) (observe : β → γ)
     (k : α → Weight γ) (l : δ → Weight β)
     (h : ∀ v, pushforward observe (l v) = k (project v)) :
@@ -389,8 +259,8 @@ theorem quad_observed_continuation (project : δ → α) (observe : β → γ)
   simp_rw [h]
   rw [← bind_pushforward project ν k, show pushforward project ν = μ from hμν]
 
-/-- Sequencing a sampler's local observation contract with a continuation
-contract. The proof explicitly uses the common relational sequencing rule. -/
+/-- A sampler that refines `μ` through `project`, followed by refining
+continuations, by the sequencing rule. -/
 theorem quad_observed_sequence (s : σ) (μ : Weight α) (ν : Weight δ)
     (project : δ → α) (observe : β → γ)
     (hsample : pushforward project ν = μ)
@@ -414,22 +284,23 @@ private theorem observed_sequence (s : σ) (μ : Weight α) (ν : Weight δ)
     (Weight.pure s) (Weight.pure s) ⟨rfl, rfl⟩
   simpa only [Weight.outcome_bind, Weight.pure_bind, observedBy] using hh
 
-/-- The ghost parameters needed to retain each pending continuation's contract. -/
-abbrev DelayIndex (α : Type) := BufferRefinement.Pending α
-
-def delayInput (N n : ℕ) (s : DelayIndex α) : Generic.RAssn Weight (DelayIndex α) (DelayIndex α) :=
+open BufferRefinement in
+def delayInput (N n : ℕ) (s : Pending α) : Generic.RAssn Weight (Pending α) (Pending α) :=
   fun μ ν => n ≤ N ∧ Generic.exactly (Weight.pure s) (Weight.pure s) μ ν
 
-def delayPost (p : Model α) (observe : β → List α) (n : ℕ) (s : DelayIndex α) :
+open BufferRefinement in
+def delayPost (p : Model α) (observe : β → List α) (n : ℕ) (s : Pending α) :
     Generic.RAssn Weight (List α) β :=
   fun μ ν => μ = autoregressive p n s.history ∧ observedBy observe μ ν
 
-def targetDelayLayer (p : Model α) (_ : ℕ) (k : DelayIndex α → Weight (List α))
-    (s : DelayIndex α) : Weight (List α) :=
+open BufferRefinement in
+def targetDelayLayer (p : Model α) (_ : ℕ) (k : Pending α → Weight (List α))
+    (s : Pending α) : Weight (List α) :=
   Weight.bind (p s.history).weight (fun x => k { s with history := s.history ++ [x] })
 
+open BufferRefinement in
 def verifierLayer (p q : Model α) (resume : ℕ → List α → RoundTrace → Weight β)
-    (n : ℕ) (l : DelayIndex α → Weight β) (s : DelayIndex α) : Weight β :=
+    (n : ℕ) (l : Pending α → Weight β) (s : Pending α) : Weight β :=
   match s.pending with
   | 0 => Weight.bind (p s.history).weight (fun y =>
       resume n (s.history ++ [y]) ⟨s.drafted, s.accepted, false, true⟩)
@@ -437,15 +308,15 @@ def verifierLayer (p q : Model α) (resume : ℕ → List α → RoundTrace → 
       if v.1 then l ⟨s.history ++ [v.2], k, s.drafted, s.accepted + 1⟩
       else resume n (s.history ++ [v.2]) ⟨s.drafted, s.accepted, true, false⟩)
 
-/-- Rule-derived family for the delayed verifier. The reference postcondition
-records each budget/history benchmark, allowing acceptance and resumed rounds
-to consume the appropriate continuation contract. -/
+open BufferRefinement in
+/-- `delayed` against ordinary decoding, for continuations that are correct
+below budget `N`. -/
 theorem delayed_quad_family (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (observe : β → List α)
     (N : ℕ)
     (hresume : ∀ m ≤ N.pred, ∀ h trace,
       pushforward observe (resume m h trace) = autoregressive p m h)
-    (n : ℕ) (s : DelayIndex α) :
+    (n : ℕ) (s : Pending α) :
     Generic.quad (delayInput N n s)
       (fun s => autoregressive p n s.history)
       (fun s => delayed p q resume n s.history s.pending s.drafted s.accepted)
@@ -471,7 +342,7 @@ theorem delayed_quad_family (p q : Model α)
     obtain ⟨hN, rfl, rfl⟩ := hpre
     have hn : n ≤ N := by omega
     have hnp : n ≤ N.pred := Nat.le_pred_of_lt (by omega)
-    have hlocal (t : DelayIndex α) :
+    have hlocal (t : Pending α) :
         k t = autoregressive p n t.history ∧ pushforward observe (l t) = k t := by
       have hh := hkl t (Weight.pure t) (Weight.pure t) ⟨hn, rfl, rfl⟩
       simpa only [Weight.outcome_bind, Weight.pure_bind, delayPost, observedBy] using hh
@@ -487,14 +358,14 @@ theorem delayed_quad_family (p q : Model α)
     · rcases s with ⟨h, pending, drafted, accepted⟩
       cases pending with
       | zero =>
-        apply observed_sequence (⟨h, 0, drafted, accepted⟩ : DelayIndex α)
+        apply observed_sequence (⟨h, 0, drafted, accepted⟩ : Pending α)
           (p h).weight (p h).weight id observe
           (by simp only [pushforward, id_eq, Weight.bind_pure])
         intro y
         exact (hresume n hnp _ _).trans
           (hlocal ⟨h ++ [y], 0, drafted, accepted⟩).1.symm
       | succ pending =>
-        apply observed_sequence (⟨h, pending + 1, drafted, accepted⟩ : DelayIndex α)
+        apply observed_sequence (⟨h, pending + 1, drafted, accepted⟩ : Pending α)
           (p h).weight (step (p h) (q h)) Prod.snd observe
           (stepSpec_observed_eq _ _ (step_outcome_contract _ _)).symm
         intro v
@@ -509,7 +380,6 @@ theorem delayed_quad_family (p q : Model α)
             ((hlocal ⟨h ++ [v.2], pending, drafted, accepted + 1⟩).1.trans
               (hlocal ⟨h ++ [v.2], pending + 1, drafted, accepted⟩).1.symm)
 
-/-- The observable statement extracted from the rule-derived verifier family. -/
 theorem delayed_output (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (observe : β → List α)
     (n : ℕ)
@@ -518,18 +388,17 @@ theorem delayed_output (p q : Model α)
     (h : List α) (k drafted accepted : ℕ) :
     pushforward observe (delayed p q resume n h k drafted accepted) =
       autoregressive p n h := by
-  let s : DelayIndex α := ⟨h, k, drafted, accepted⟩
+  let s : BufferRefinement.Pending α := ⟨h, k, drafted, accepted⟩
   have hh := delayed_quad_family p q resume observe n hresume n s
     (Weight.pure s) (Weight.pure s) ⟨le_rfl, rfl, rfl⟩
   simpa only [Weight.outcome_bind, Weight.pure_bind, delayPost, observedBy] using hh.2
 
-/-- Token projection erases a prepended round without changing the payload. -/
 theorem pushforward_tokens_prepend (trace : RoundTrace) (μ : Weight (Run α)) :
     pushforward Run.tokens (pushforward (Run.prepend trace) μ) =
       pushforward Run.tokens μ := by
   simp only [pushforward, Weight.bind_assoc, Weight.pure_bind, Run.prepend]
 
-/-- A continuation's remaining output budget and already emitted history. -/
+/-- Remaining budget and emitted history. -/
 structure DecoderIndex (α : Type) where
   remaining : ℕ
   history : List α
@@ -558,9 +427,8 @@ def bufferedDecoderLayer (p q : Model α) (width : List α → ℕ → ℕ) (_ :
         verifyBuffer p q (fun m h' trace => pushforward (Run.prepend trace) (l ⟨m, h'⟩))
           (n + 1) s.history buffer k 0)
 
-/-- Indexed recursive derivation for the complete decoder. The reference kernel
-uses its own one-token layers; the optimized kernel uses one entire buffered
-round. The continuation family relates all remaining budgets covered by fuel. -/
+/-- The decoder against ordinary decoding: one decoder round per layer on the
+right, one token per layer on the left. -/
 theorem decoder_quad_family (p q : Model α) (width : List α → ℕ → ℕ)
     (r : ℕ) (s : DecoderIndex α) :
     Generic.quad (decoderInput r s)
@@ -623,7 +491,6 @@ theorem decoder_quad_family (p q : Model α) (width : List α → ℕ → ℕ)
       have hm' : m ≤ r := by simp only [Nat.pred_succ] at hm; omega
       exact (hlocal ⟨m, h'⟩ hm').2.trans (hlocal ⟨m, h'⟩ hm').1
 
-/-- Output equality is extracted from the complete indexed derivation. -/
 theorem decode_output (p q : Model α) (width : List α → ℕ → ℕ)
     (r n : ℕ) (hn : n ≤ r) (h : List α) :
     pushforward Run.tokens (decode p q width r n h) = autoregressive p n h := by
@@ -633,29 +500,10 @@ theorem decode_output (p q : Model α) (width : List α → ℕ → ℕ)
   have he := hh.2.trans hh.1
   simpa only [Weight.outcome_bind, Weight.pure_bind, observedBy] using he
 
-end
-end RelOL.Prob.Speculative
-
-/-!
-## Complete buffered decoder: normalization, length, and public run API
-
-The distributional buffer invariant and the rule derivation of verifier and decoder
-correctness are above. This part collects their consequences for complete,
-sufficiently fueled executions.
--/
-
-namespace RelOL.Prob.Speculative
-
-variable {α : Type}
-
-noncomputable section
-
 @[simp] theorem decode_zero_budget (p q : Model α) (width : List α → ℕ → ℕ)
     (r : ℕ) (h : List α) : decode p q width r 0 h = Weight.pure ⟨h, []⟩ := by
   cases r <;> rfl
 
-/-- The observable equality also establishes almost-sure completion of each
-finite run: no mass is lost in rejection, suffix disposal, or round recursion. -/
 theorem decode_isProbability (p q : Model α) (width : List α → ℕ → ℕ)
     (r n : ℕ) (hn : n ≤ r) (h : List α) :
     Weight.IsProbability (decode p q width r n h) := by
@@ -663,21 +511,6 @@ theorem decode_isProbability (p q : Model α) (width : List α → ℕ → ℕ)
   rw [mass_pushforward, autoregressive_isProbability p n h] at hm
   exact hm
 
-theorem autoregressive_length (p : Model α) (n : ℕ) (h out : List α)
-    (hout : out ∈ Weight.support (autoregressive p n h)) :
-    out.length = h.length + n := by
-  induction n generalizing h with
-  | zero =>
-    have : out = h := by simpa only [autoregressive, Weight.support_pure,
-      Set.mem_singleton_iff] using hout
-    simp [this]
-  | succ n ih =>
-    obtain ⟨x, _, hx⟩ := (Weight.mem_support_bind_iff _ _ _).mp hout
-    have := ih (h ++ [x]) hx
-    simp only [List.length_append, List.length_singleton] at this
-    omega
-
-/-- The instrumented decoder emits exactly the budgeted number of new tokens. -/
 theorem decode_length (p q : Model α) (width : List α → ℕ → ℕ)
     (r n : ℕ) (hn : n ≤ r) (h : List α) (result : Run α)
     (hr : result ∈ Weight.support (decode p q width r n h)) :
@@ -687,6 +520,7 @@ theorem decode_length (p q : Model α) (width : List α → ℕ → ℕ)
   exact (Weight.mem_support_bind_iff _ _ _).mpr
     ⟨result, hr, by simp only [Weight.support_pure, Set.mem_singleton_iff]⟩
 
+/-- The decoder's token law is ordinary decoding. -/
 theorem run_output (p q : Model α) (width : List α → ℕ → ℕ) (n : ℕ) (h : List α) :
     pushforward Run.tokens (run p q width n h) = autoregressive p n h :=
   decode_output p q width n n le_rfl h
@@ -695,27 +529,9 @@ theorem run_isProbability (p q : Model α) (width : List α → ℕ → ℕ)
     (n : ℕ) (h : List α) : Weight.IsProbability (run p q width n h) :=
   decode_isProbability p q width n n le_rfl h
 
-end
-end RelOL.Prob.Speculative
+/-! ## Round fuel -/
 
-/-!
-## Sufficient round fuel does not change a decoding run
-
-Each nonempty verifier round consults its continuation with a strictly smaller
-token budget. Consequently all round-fuel bounds covering the requested token
-budget give the same distribution of complete `Run` values, including accounting
-traces. Fuel is a device for structural recursion, not an observable parameter
-once the sufficient-fuel condition is met. No unbounded-loop semantics is used.
--/
-
-namespace RelOL.Prob.Speculative
-
-variable {α β : Type}
-
-noncomputable section
-
-/-- The verifier only consults continuation budgets at most `n.pred`: a
-nonempty round has emitted a token before it starts another round. -/
+/-- A nonempty round resumes with a strictly smaller budget. -/
 theorem verifyBuffer_congr (p q : Model α)
     (resume resume' : ℕ → List α → RoundTrace → Weight β)
     (n : ℕ)
@@ -745,8 +561,7 @@ theorem verifyBuffer_congr (p q : Model α)
         exact ih (fun m hm => hresume m (by
           simpa only [Nat.pred_succ] using hm.trans (Nat.pred_le n))) _ xs _
 
-/-- Sufficient round fuel is irrelevant to the complete run distribution,
-including every round's work counters and rejection/bonus flags. -/
+/-- Any fuel that covers the budget gives the same runs, traces included. -/
 theorem decode_fuel_irrelevant (p q : Model α) (width : List α → ℕ → ℕ)
     (n r s : ℕ) (hr : n ≤ r) (hs : n ≤ s) (h : List α) :
     decode p q width r n h = decode p q width s n h := by
@@ -771,12 +586,262 @@ theorem decode_fuel_irrelevant (p q : Model α) (width : List α → ℕ → ℕ
         exact congrArg (pushforward (Run.prepend trace))
           (ih m s (by omega) (by omega) h')
 
-/-- The canonical run is the complete distribution computed by every
-sufficient-fuel decoder, not merely an equal token projection. -/
 theorem decode_eq_run (p q : Model α) (width : List α → ℕ → ℕ)
     (r n : ℕ) (hn : n ≤ r) (h : List α) :
     decode p q width r n h = run p q width n h :=
   decode_fuel_irrelevant p q width n r n hn le_rfl h
 
+/-! ## Work -/
+
+/-- What holds when a round hands over to the next one. -/
+structure RoundExit (n : ℕ) (h buffer : List α) (drafted accepted : ℕ)
+    (m : ℕ) (h' : List α) (trace : RoundTrace) : Prop where
+  remaining_le : m ≤ n
+  history_length : h'.length + m = h.length + n
+  emitted : trace.emitted + m = accepted + n
+  drafted_eq : trace.drafted = drafted
+  accepted_le : trace.accepted ≤ accepted + buffer.length
+  progress : 0 < n → m < n
+  exclusive : (trace.corrected && trace.bonus) = false
+
+theorem verifyBuffer_support (p q : Model α)
+    (resume : ℕ → List α → RoundTrace → Weight β)
+    (n : ℕ) (h buffer : List α) (drafted accepted : ℕ) (result : β)
+    (hr : result ∈ Weight.support
+      (verifyBuffer p q resume n h buffer drafted accepted)) :
+    ∃ m h' trace, RoundExit n h buffer drafted accepted m h' trace ∧
+      result ∈ Weight.support (resume m h' trace) := by
+  induction n generalizing h buffer accepted with
+  | zero =>
+    refine ⟨0, h, ⟨drafted, accepted, false, false⟩, ?_, hr⟩
+    constructor <;> simp [RoundTrace.emitted]
+  | succ n ih =>
+    cases buffer with
+    | nil =>
+      obtain ⟨y, _, hy⟩ := (Weight.mem_support_bind_iff _ _ _).mp hr
+      refine ⟨n, h ++ [y], ⟨drafted, accepted, false, true⟩, ?_, hy⟩
+      constructor <;> simp [RoundTrace.emitted] <;> omega
+    | cons x xs =>
+      obtain ⟨v, _, hv⟩ := (Weight.mem_support_bind_iff _ _ _).mp hr
+      cases hb : v.1 with
+      | false =>
+        simp only [hb, Bool.false_eq_true, ↓reduceIte] at hv
+        refine ⟨n, h ++ [v.2], ⟨drafted, accepted, true, false⟩, ?_, hv⟩
+        constructor <;> simp [RoundTrace.emitted] <;> omega
+      | true =>
+        simp only [hb, ↓reduceIte] at hv
+        obtain ⟨m, h', trace, he, hr'⟩ := ih (h ++ [x]) xs (accepted + 1) hv
+        refine ⟨m, h', trace, ?_, hr'⟩
+        have hh := he.history_length
+        have hm := he.remaining_le
+        have hem := he.emitted
+        have ha := he.accepted_le
+        simp only [List.length_append, List.length_singleton] at hh
+        constructor
+        · omega
+        · omega
+        · omega
+        · exact he.drafted_eq
+        · simp only [List.length_cons]; omega
+        · omega
+        · exact he.exclusive
+
+/-- Every run emits `n` tokens in at most `n` rounds, and every round is
+consistent. -/
+theorem decode_accounted (p q : Model α) (width : List α → ℕ → ℕ)
+    (r n : ℕ) (hn : n ≤ r) (h : List α) (result : Run α)
+    (hr : result ∈ Weight.support (decode p q width r n h)) :
+    Accounted width n result := by
+  induction r generalizing n h result with
+  | zero =>
+    have : n = 0 := Nat.eq_zero_of_le_zero hn
+    subst n
+    have : result = ⟨h, []⟩ := by simpa only [decode, Weight.support_pure,
+      Set.mem_singleton_iff] using hr
+    subst result
+    constructor <;> simp [Run.emittedTokens, Run.targetCalls]
+  | succ r ih =>
+    cases n with
+    | zero =>
+      have : result = ⟨h, []⟩ := by simpa only [decode, Weight.support_pure,
+        Set.mem_singleton_iff] using hr
+      subst result
+      constructor <;> simp [Run.emittedTokens, Run.targetCalls]
+    | succ n =>
+      obtain ⟨buffer, hb, hv⟩ := (Weight.mem_support_bind_iff _ _ _).mp hr
+      obtain ⟨m, h', trace, he, hr'⟩ := verifyBuffer_support p q _
+        (n + 1) h buffer (width h (n + 1)) 0 result hv
+      obtain ⟨tail, htail, hresult⟩ := (Weight.mem_support_bind_iff _ _ _).mp hr'
+      have hresult : result = Run.prepend trace tail := by
+        simpa only [Weight.support_pure, Set.mem_singleton_iff] using hresult
+      subst result
+      have hm : m < n + 1 := he.progress (by omega)
+      have hc := ih m (by omega) h' tail htail
+      have hb := draftBlock_length q h buffer (width h (n + 1)) hb
+      have hem := he.emitted
+      have ha := he.accepted_le
+      have hd := he.drafted_eq
+      constructor
+      · simp only [Run.emittedTokens, Run.prepend, List.map_cons, List.sum_cons]
+        change trace.emitted + tail.emittedTokens = n + 1
+        rw [hc.emitted]
+        omega
+      · simp only [Run.targetCalls, Run.prepend, List.length_cons]
+        have ht := hc.rounds_le
+        change tail.rounds.length ≤ m at ht
+        omega
+      · intro t ht
+        simp only [Run.prepend, List.mem_cons] at ht
+        rcases ht with rfl | ht
+        · exact ⟨by omega, by omega, he.exclusive, h, n + 1, hd⟩
+        · exact hc.traces t ht
+
+private theorem sum_drafted_le (traces : List RoundTrace) (K : ℕ)
+    (hb : ∀ t ∈ traces, t.drafted ≤ K) :
+    (traces.map RoundTrace.drafted).sum ≤ K * traces.length := by
+  induction traces with
+  | nil => simp
+  | cons t ts ih =>
+    have ht := hb t (by simp)
+    have hs := ih (fun t hm => hb t (by simp [hm]))
+    simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.mul_succ]
+    omega
+
+/-- With widths at most `K`, a run samples at most `K * n` draft tokens,
+discarded ones included. -/
+theorem decode_draft_bound (p q : Model α) (width : List α → ℕ → ℕ)
+    (K : ℕ) (hwidth : ∀ h n, width h n ≤ K)
+    (r n : ℕ) (hn : n ≤ r) (h : List α) (result : Run α)
+    (hr : result ∈ Weight.support (decode p q width r n h)) :
+    result.draftTokens ≤ K * n := by
+  have ha := decode_accounted p q width r n hn h result hr
+  have hb := sum_drafted_le result.rounds K (fun t ht => by
+    obtain ⟨_, _, _, h', m, he⟩ := ha.traces t ht
+    rw [he]
+    exact hwidth h' m)
+  exact hb.trans (Nat.mul_le_mul_left K ha.rounds_le)
+
+theorem expected_targetCalls_le (p q : Model α) (width : List α → ℕ → ℕ)
+    (n : ℕ) (h : List α) :
+    Weight.expectation (run p q width n h) (fun r => (r.targetCalls : ℝ≥0∞)) ≤ n := by
+  apply Weight.expectation_le_of_bound (run_isProbability p q width n h)
+  intro result hr
+  exact_mod_cast (decode_accounted p q width n n le_rfl h result hr).rounds_le
+
+theorem run_outcome_contract (p q : Model α) (width : List α → ℕ → ℕ)
+    (n : ℕ) (h : List α) :
+    resultSpec width n h (autoregressive p n h) (run p q width n h) := by
+  refine ⟨?_, ⟨autoregressive_isProbability p n h,
+    run_isProbability p q width n h⟩, ?_⟩
+  · exact Coupled.of_pushforward Run.tokens (run_output p q width n h) (fun _ _ => rfl)
+  · intro result hr
+    exact ⟨decode_length p q width n n le_rfl h result hr,
+      decode_accounted p q width n n le_rfl h result hr⟩
+
+/-- The decoder meets `resultSpec` against ordinary decoding. -/
+theorem decoder_outcome_quad (p q : Model α) (width : List α → ℕ → ℕ)
+    (n : ℕ) (h : List α) :
+    quadSem (fun μ => Weight.bind μ (autoregressive p n))
+      (fun μ => Weight.bind μ (run p q width n))
+      (exactly (Weight.pure h) (Weight.pure h)) (resultSpec width n h) := by
+  rintro μ ν ⟨rfl, rfl⟩
+  simpa only [Weight.pure_bind] using run_outcome_contract p q width n h
+
+/-- The two decoders can reserve the same budget for any subsequent work on the
+tokens. The reference pays for one target call per token. Speculation additionally
+budgets for up to `K` draft proposals per token, including discarded proposals. -/
+theorem decoder_cost_quad (p q : Model α) (width : List α → ℕ → ℕ)
+    (K : ℕ) (hwidth : ∀ h n, width h n ≤ K) (n : ℕ) (h : List α)
+    (callPrice draftPrice : ℝ≥0∞) (post : List α → ℝ≥0∞) :
+    CostQuad (exactly (Weight.pure h) (Weight.pure h))
+      ⟨autoregressive p n, fun _ => callPrice * n⟩
+      (costedRun p q width n callPrice draftPrice) (resultSpec width n h)
+      (fun x => callPrice * n + Weight.expectation (autoregressive p n x) post)
+      (fun x => (callPrice + draftPrice * K) * n + Weight.expectation (autoregressive p n x) post)
+      post (fun result => post result.tokens) := by
+  apply CostQuad.of_pointwise
+  · exact decoder_outcome_quad p q width n h
+  · exact fun _ => le_rfl
+  intro x
+  simp only [CostedKernel.wp, costedRun, ← run_output p q width n x, Weight.expectation_pushforward]
+  apply add_le_add_left
+  apply Weight.expectation_le_of_bound (run_isProbability p q width n x)
+  intro result hr
+  have ht := (decode_accounted p q width n n le_rfl x result hr).rounds_le
+  have hd := decode_draft_bound p q width K hwidth n n le_rfl x result hr
+  rw [operationCost, add_mul, mul_assoc]
+  exact add_le_add (mul_le_mul_right (Nat.cast_le.mpr ht) _)
+    (mul_le_mul_right (by exact_mod_cast hd) _)
+
+/-- With no continuation, the contract bounds every nonnegative combination
+of the two counters while preserving the target law. -/
+theorem run_quantitative_contract (p q : Model α) (width : List α → ℕ → ℕ)
+    (K : ℕ) (hwidth : ∀ h n, width h n ≤ K) (n : ℕ) (h : List α) :
+    pushforward Run.tokens (run p q width n h) = autoregressive p n h ∧
+      ∀ callPrice draftPrice : ℝ≥0∞,
+        Weight.expectation (run p q width n h) (operationCost callPrice draftPrice) ≤
+          (callPrice + draftPrice * K) * n := by
+  refine ⟨run_output p q width n h, fun c d => ?_⟩
+  have hc := (decoder_cost_quad p q width K hwidth n h c d (fun _ => 0)).right
+    (Weight.pure h) (Weight.pure h) ⟨rfl, rfl⟩
+  simpa only [Weight.expectation_pure, CostedKernel.wp, costedRun, Weight.expectation_const,
+    Weight.mass_pure, one_mul, mul_zero, add_zero] using hc
+
+/-- Pricing each counter separately gives both expected work bounds. -/
+theorem run_quantitative_bounds (p q : Model α) (width : List α → ℕ → ℕ)
+    (K : ℕ) (hwidth : ∀ h n, width h n ≤ K) (n : ℕ) (h : List α) :
+    pushforward Run.tokens (run p q width n h) = autoregressive p n h ∧
+      Weight.expectation (run p q width n h) (fun r => (r.targetCalls : ℝ≥0∞)) ≤ n ∧
+      Weight.expectation (run p q width n h) (fun r => (r.draftTokens : ℝ≥0∞)) ≤
+        (K : ℝ≥0∞) * n := by
+  have hc := run_quantitative_contract p q width K hwidth n h
+  refine ⟨hc.1, ?_, ?_⟩
+  · simpa only [Weight.expectation, operationCost, one_mul, zero_mul, add_zero] using hc.2 1 0
+  · simpa only [Weight.expectation, operationCost, one_mul, zero_mul, zero_add] using hc.2 0 1
+
+theorem expected_draftTokens_le (p q : Model α) (width : List α → ℕ → ℕ)
+    (K : ℕ) (hwidth : ∀ h n, width h n ≤ K) (n : ℕ) (h : List α) :
+    Weight.expectation (run p q width n h) (fun r => (r.draftTokens : ℝ≥0∞)) ≤
+      (K * n : ℕ) := by
+  simpa only [Nat.cast_mul] using (run_quantitative_bounds p q width K hwidth n h).2.2
+
+/-- With a perfect draft, a round accepts every proposal and adds a bonus. -/
+theorem delayed_perfect (p : Model α)
+    (resume : ℕ → List α → RoundTrace → Weight β)
+    (k : ℕ) (h : List α) (drafted accepted : ℕ) :
+    delayed p p resume (k + 1) h k drafted accepted =
+      Weight.bind (autoregressive p (k + 1) h)
+        (fun out => resume 0 out ⟨drafted, accepted + k, false, true⟩) := by
+  induction k generalizing h accepted with
+  | zero =>
+    simp only [delayed, autoregressive, Weight.bind_assoc, Weight.pure_bind,
+      Nat.add_zero]
+  | succ k ih =>
+    simp only [delayed, step_self, bind_pushforward, ↓reduceIte]
+    rw [autoregressive, Weight.bind_assoc]
+    apply congrArg (Weight.bind (p h).weight)
+    funext x
+    simpa only [Nat.add_assoc, Nat.add_comm 1 k] using ih (h ++ [x]) (accepted + 1)
+
+/-- A perfect width-`k` draft emits `k + 1` tokens in one round. -/
+theorem perfect_single_round (p : Model α) (k : ℕ) (h : List α) :
+    run p p (fixedWidth k) (k + 1) h =
+      pushforward (fun out => (⟨out, [⟨k, k, false, true⟩]⟩ : Run α))
+        (autoregressive p (k + 1) h) := by
+  have hwidth : fixedWidth k h (k + 1) = k := Nat.min_eq_left (by omega)
+  simp only [run, decode, hwidth]
+  rw [buffered_eq_delayed, delayed_perfect]
+  simp only [decode_zero_budget, pushforward_pure, Run.prepend, Nat.zero_add]
+  rfl
+
+/-- A perfect draft of width `k` emits `k + 1` tokens in exactly one target call. -/
+theorem expected_perfect_single_round_calls (p : Model α) (k : ℕ) (h : List α) :
+    Weight.expectation (run p p (fixedWidth k) (k + 1) h)
+      (fun result => (result.targetCalls : ℝ≥0∞)) = 1 := by
+  rw [perfect_single_round, Weight.expectation_pushforward]
+  simp only [Run.targetCalls, List.length_cons, List.length_nil, Nat.zero_add, Nat.cast_one]
+  rw [Weight.expectation_const, autoregressive_isProbability, one_mul]
+
 end
+
 end RelOL.Prob.Speculative

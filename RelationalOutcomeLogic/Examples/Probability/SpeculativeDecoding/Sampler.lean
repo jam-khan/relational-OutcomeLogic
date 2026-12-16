@@ -1,19 +1,17 @@
 import RelationalOutcomeLogic.Prob.Language
 
 /-!
-# The speculative sampler
+# Speculative decoding: one sampling step
 
-One accept/correct step, and its quantitative outcome contract.
--/
+A proposal `x` is drawn from the draft `q` and accepted with probability
+`min (p x / q x) 1`. On rejection, a token is drawn from a fallback. With the
+normalized residual of `p` as fallback (`step`), the output is exactly `p`
+(`step_output`); `Faults` uses the plain target as fallback.
 
-/-!
-## Exact speculative acceptance and residual correction
-
-A proposal is sampled from `q`, accepted with probability `min (p / q) 1`,
-and otherwise replaced by a sample from the normalized positive residual of `p`.
-The definitions retain the acceptance flag. Theorems identify both output
-subweights, not merely their sum. Zero proposal weights and zero rejection mass
-are handled explicitly; no full-support assumption is imposed.
+`step_outcome_contract` keeps more than the output law: it splits the output
+into the accepted overlap and the corrected residual, each with its own mass.
+It is derived by the sequencing and choice rules. Zero proposal weights and
+zero rejection mass need no special assumptions.
 -/
 
 namespace RelOL.Prob.Speculative
@@ -51,8 +49,10 @@ def residual (p q : Distribution α) : Weight α := fun x => p.weight x - overla
 def rejectedProposal (p q : Distribution α) : Weight α :=
   fun x => q.weight x - overlap p q x
 
+/-- Probability that a proposal is accepted. -/
 def acceptanceMass (p q : Distribution α) : ℝ≥0∞ := Weight.mass (overlap p q)
 
+/-- Probability that a proposal is rejected. -/
 def rejectionMass (p q : Distribution α) : ℝ≥0∞ := Weight.mass (residual p q)
 
 theorem overlap_add_residual (p q : Distribution α) :
@@ -84,8 +84,7 @@ theorem mass_rejectedProposal (p q : Distribution α) :
   rw [← Weight.mass_add, overlap_add_rejectedProposal, q.normalized,
     acceptance_add_rejection]
 
-/-- Acceptance is arbitrary on impossible proposal values; choosing one keeps
-the conditional verifier normalized on every input. -/
+/-- Acceptance probability of a proposal; `1` on impossible proposals. -/
 def accept (p q : Distribution α) (x : α) : ℝ≥0∞ :=
   if q.weight x = 0 then 1 else overlap p q x / q.weight x
 
@@ -122,8 +121,7 @@ theorem proposal_mul_reject (p q : Distribution α) (x : α) :
   rw [ENNReal.mul_sub (fun _ _ => q.weight_ne_top x), mul_one, proposal_mul_accept]
   rfl
 
-/-- Normalize the residual only when rejection has positive mass. When its mass
-is zero, `p` supplies a harmless normalized continuation for an unreachable branch. -/
+/-- The normalized residual; `p` itself when rejection is impossible. -/
 def correction (p q : Distribution α) : Weight α :=
   if rejectionMass p q = 0 then p.weight
   else (rejectionMass p q)⁻¹ • residual p q
@@ -148,57 +146,78 @@ theorem rejection_smul_correction (p q : Distribution α) :
     exact ENNReal.mul_inv_cancel_left h
       (ne_top_of_le_ne_top ENNReal.one_ne_top (rejectionMass_le_one p q))
 
-/-- The actual conditional acceptance test, followed on rejection by residual
-sampling. `true` records that the proposal was accepted. -/
-def verify (p q : Distribution α) (x : α) : Weight (Bool × α) :=
+/-- Verify a proposal; on rejection sample `fallback`. `true` marks acceptance. -/
+def verifyWith (fallback : Weight α) (p q : Distribution α) (x : α) : Weight (Bool × α) :=
   accept p q x • Weight.pure (true, x) +
-    (1 - accept p q x) • pushforward (fun y => (false, y)) (correction p q)
+    (1 - accept p q x) • pushforward (fun y => (false, y)) fallback
 
-theorem verify_isProbability (p q : Distribution α) (x : α) :
-    Weight.IsProbability (verify p q x) := by
-  rw [Weight.IsProbability, verify, Weight.mass_add, Weight.mass_smul,
-    Weight.mass_smul, Weight.mass_pure, mass_pushforward, correction_isProbability,
-    mul_one, mul_one]
+/-- Draw a proposal and verify it with the given fallback. -/
+def stepWith (fallback : Weight α) (p q : Distribution α) : Weight (Bool × α) :=
+  Weight.bind q.weight (verifyWith fallback p q)
+
+/-- The verifier: the fallback is the normalized residual. -/
+def verify (p q : Distribution α) : α → Weight (Bool × α) := verifyWith (correction p q) p q
+
+/-- One speculative sampling step. -/
+def step (p q : Distribution α) : Weight (Bool × α) := Weight.bind q.weight (verify p q)
+
+theorem verifyWith_isProbability {fallback : Weight α} (hf : Weight.IsProbability fallback)
+    (p q : Distribution α) (x : α) : Weight.IsProbability (verifyWith fallback p q x) := by
+  rw [Weight.IsProbability, verifyWith, Weight.mass_add, Weight.mass_smul,
+    Weight.mass_smul, Weight.mass_pure, mass_pushforward,
+    show Weight.mass fallback = 1 from hf, mul_one, mul_one]
   exact add_tsub_cancel_of_le (accept_le_one p q x)
 
-/-- Draw a proposal and run its conditional verifier. -/
-def step (p q : Distribution α) : Weight (Bool × α) :=
-  Weight.bind q.weight (verify p q)
+theorem stepWith_isProbability {fallback : Weight α} (hf : Weight.IsProbability fallback)
+    (p q : Distribution α) : Weight.IsProbability (stepWith fallback p q) :=
+  q.normalized.bind (verifyWith_isProbability hf p q)
+
+theorem verify_isProbability (p q : Distribution α) (x : α) :
+    Weight.IsProbability (verify p q x) :=
+  verifyWith_isProbability (correction_isProbability p q) p q x
 
 theorem step_isProbability (p q : Distribution α) : Weight.IsProbability (step p q) :=
-  q.normalized.bind (verify_isProbability p q)
+  stepWith_isProbability (correction_isProbability p q) p q
 
-theorem verify_apply_true (p q : Distribution α) (x y : α) :
-    verify p q x (true, y) = if y = x then accept p q x else 0 := by
+theorem verifyWith_apply_true (f : Weight α) (p q : Distribution α) (x y : α) :
+    verifyWith f p q x (true, y) = if y = x then accept p q x else 0 := by
   classical
-  simp [verify, pushforward, Weight.bind, Weight.pure, mul_ite]
+  simp [verifyWith, pushforward, Weight.bind, Weight.pure, mul_ite]
 
-theorem verify_apply_false (p q : Distribution α) (x y : α) :
-    verify p q x (false, y) = (1 - accept p q x) * correction p q y := by
+theorem verifyWith_apply_false (f : Weight α) (p q : Distribution α) (x y : α) :
+    verifyWith f p q x (false, y) = (1 - accept p q x) * f y := by
   classical
-  simp [verify, pushforward, Weight.bind, Weight.pure, mul_ite]
+  simp [verifyWith, pushforward, Weight.bind, Weight.pure, mul_ite]
 
 /-- An accepted outcome is the proposed token itself. -/
 theorem verify_accepts_same (p q : Distribution α) (x y : α)
     (h : verify p q x (true, y) ≠ 0) : y = x := by
   by_contra hne
-  exact h (by simp [verify_apply_true, hne])
+  exact h (by simp [verify, verifyWith_apply_true, hne])
 
-theorem step_apply_true (p q : Distribution α) (x : α) :
-    step p q (true, x) = overlap p q x := by
+theorem stepWith_apply_true (f : Weight α) (p q : Distribution α) (x : α) :
+    stepWith f p q (true, x) = overlap p q x := by
   classical
-  simp only [step, Weight.bind_apply, verify_apply_true, mul_ite, mul_zero]
+  simp only [stepWith, Weight.bind_apply, verifyWith_apply_true, mul_ite, mul_zero]
   rw [tsum_eq_single x]
   · simpa using proposal_mul_accept p q x
   · intro y hy
     simp [Ne.symm hy]
 
+theorem stepWith_apply_false (f : Weight α) (p q : Distribution α) (x : α) :
+    stepWith f p q (false, x) = rejectionMass p q * f x := by
+  simp only [stepWith, Weight.bind_apply, verifyWith_apply_false, ← mul_assoc,
+    proposal_mul_reject]
+  rw [ENNReal.tsum_mul_right]
+  exact congrArg (fun r => r * f x) (mass_rejectedProposal p q)
+
+theorem step_apply_true (p q : Distribution α) (x : α) :
+    step p q (true, x) = overlap p q x :=
+  stepWith_apply_true (correction p q) p q x
+
 theorem step_apply_false (p q : Distribution α) (x : α) :
     step p q (false, x) = residual p q x := by
-  simp only [step, Weight.bind_apply, verify_apply_false, ← mul_assoc, proposal_mul_reject]
-  rw [ENNReal.tsum_mul_right]
-  change Weight.mass (rejectedProposal p q) * correction p q x = _
-  rw [mass_rejectedProposal]
+  rw [show step p q = stepWith (correction p q) p q from rfl, stepWith_apply_false]
   exact congrFun (rejection_smul_correction p q) x
 
 /-- Discarding the acceptance flag gives exactly the target distribution. -/
@@ -208,14 +227,6 @@ theorem step_output (p q : Distribution α) :
   funext x
   simp only [margR, Algebra.ennreal_sum_eq_tsum, tsum_bool, step_apply_true, step_apply_false]
   simpa only [Pi.add_apply, add_comm] using congrFun (overlap_add_residual p q) x
-
-theorem step_acceptance_mass (p q : Distribution α) :
-    Weight.mass (fun x => step p q (true, x)) = acceptanceMass p q := by
-  simp only [step_apply_true, acceptanceMass]
-
-theorem step_rejection_mass (p q : Distribution α) :
-    Weight.mass (fun x => step p q (false, x)) = rejectionMass p q := by
-  simp only [step_apply_false, rejectionMass]
 
 @[simp] theorem overlap_self (p : Distribution α) : overlap p p = p.weight := by
   funext x
@@ -231,15 +242,6 @@ theorem step_rejection_mass (p q : Distribution α) :
 @[simp] theorem acceptanceMass_self (p : Distribution α) : acceptanceMass p p = 1 := by
   simpa [acceptanceMass, Weight.IsProbability] using p.normalized
 
-@[simp] theorem accept_self (p : Distribution α) (x : α) : accept p p x = 1 := by
-  by_cases hx : p.weight x = 0
-  · simp [accept, hx]
-  · simp [accept, hx, overlap, ENNReal.div_self hx (p.weight_ne_top x)]
-
-@[simp] theorem verify_self (p : Distribution α) (x : α) :
-    verify p p x = Weight.pure (true, x) := by
-  simp [verify]
-
 /-- Identical draft and target distributions never reject. -/
 theorem step_self (p : Distribution α) :
     step p p = pushforward (fun x => (true, x)) p.weight := by
@@ -249,41 +251,29 @@ theorem step_self (p : Distribution α) :
   cases b <;> simp [step_apply_true, step_apply_false, pushforward, Weight.bind,
     Weight.pure, mul_ite]
 
-end
+theorem step_decomposition (p q : Distribution α) :
+    step p q = pushforward (fun x => (true, x)) (overlap p q) +
+      pushforward (fun x => (false, x)) (residual p q) := by
+  classical
+  funext v
+  rcases v with ⟨b, x⟩
+  cases b <;> simp [step_apply_true, step_apply_false, pushforward,
+    Weight.bind, Weight.pure, mul_ite]
 
-end RelOL.Prob.Speculative
+/-! ## The step's outcome contract, by the rules -/
 
-/-!
-## Deriving the accept/correct sampler's quantitative outcome contract
-
-Primitive sampling and deterministic tagging judgments are sequenced and joined
-with the additive choice rule. The resulting contract retains accepted/corrected
-branch masses and token agreement for arbitrary coupled input weights. Its token
-projection supplies the local sampler obligation in the complete decoder proof.
-The primitive algebraic boundary is the accepted/corrected decomposition of one
-verification step; no completed decoder correctness theorem is used here.
--/
-
-namespace RelOL.Prob.Speculative
-
-open scoped ENNReal
-variable {α : Type}
-
-noncomputable section
-
-/-- Agreement on the token and a specified verification outcome. -/
+/-- Agreement on the token, a fixed verification outcome, and a mass. -/
 def branchSpec (accepted : Bool) (mass : ℝ≥0∞) : RAssn α (Bool × α) :=
   fun μ ν => couple (fun x v => x = v.2 ∧ v.1 = accepted) μ ν ∧ massEq mass mass μ ν
 
-/-- The accepted overlap and corrected residual keep their individual masses. -/
+/-- The accepted overlap and the corrected residual, each with its own mass. -/
 def stepSpec (p q : Distribution α) : RAssn α (Bool × α) :=
   oplus (branchSpec true (acceptanceMass p q)) (branchSpec false (rejectionMass p q))
 
 private def coupledMass {σ : Type} (r : ℝ≥0∞) : RAssn σ σ :=
   fun μ ν => couple Eq μ ν ∧ massEq r r μ ν
 
-/-- Primitive sampling preserves agreement and scales the incoming mass by the
-branch's mass. Inputs need not be normalized or concentrated at one state. -/
+/-- Sampling `w` on both sides keeps agreement and scales mass by `mass w`. -/
 private theorem sample_mass_quad {σ : Type} (w : Weight α) (r : ℝ≥0∞) :
     Generic.quad (coupledMass (σ := σ) r) (fun _ => w) (fun _ => w)
       (coupledMass (r * Weight.mass w)) := by
@@ -299,7 +289,7 @@ private theorem sample_mass_quad {σ : Type} (w : Weight α) (r : ℝ≥0∞) :
     change Weight.mass ν * Weight.mass w = r * Weight.mass w
     rw [hν]
 
-/-- The deterministic tagging command records a branch without changing mass. -/
+/-- Tagging with a verification outcome keeps mass. -/
 private theorem tag_mass_quad (b : Bool) (r : ℝ≥0∞) :
     Generic.quad (coupledMass (σ := α) r) Weight.pure
       (fun x => Weight.pure (b, x)) (branchSpec b r) := by
@@ -310,7 +300,6 @@ private theorem tag_mass_quad (b : Bool) (r : ℝ≥0∞) :
   · change Weight.mass (pushforward (fun x => (b, x)) ν) = r
     rw [mass_pushforward, hν]
 
-/-- A branch proof is obtained by sequencing sampling and deterministic tagging. -/
 private theorem tagged_sampler_quad {σ : Type} (w : Weight α) (b : Bool)
     (r : ℝ≥0∞) :
     Generic.quad (coupledMass (σ := σ) r) (fun _ => w)
@@ -320,18 +309,8 @@ private theorem tagged_sampler_quad {σ : Type} (w : Weight α) (b : Bool)
     Generic.quad_seq (sample_mass_quad (σ := σ) w r)
       (tag_mass_quad b (r * Weight.mass w))
 
-theorem step_decomposition (p q : Distribution α) :
-    step p q = pushforward (fun x => (true, x)) (overlap p q) +
-      pushforward (fun x => (false, x)) (residual p q) := by
-  classical
-  funext v
-  rcases v with ⟨b, x⟩
-  cases b <;> simp [step_apply_true, step_apply_false, pushforward,
-    Weight.bind, Weight.pure, mul_ite]
-
-/-- The choice rule combines accepted and corrected branch derivations. This
-judgment applies to arbitrary coupled inputs of equal prescribed mass. The only
-sampler rewrite is its local accepted/corrected decomposition. -/
+/-- The choice rule joins the accepted and corrected branches, for any coupled
+inputs of mass `r`. -/
 theorem step_outcome_quad_mass {σ : Type} (p q : Distribution α) (r : ℝ≥0∞) :
     Generic.quad (fun μ ν : Weight σ => couple Eq μ ν ∧ massEq r r μ ν)
       (fun _ => p.weight) (fun _ => step p q)
@@ -343,7 +322,7 @@ theorem step_outcome_quad_mass {σ : Type} (p q : Distribution α) (r : ℝ≥0�
     Generic.quad_choice (tagged_sampler_quad (σ := σ) (overlap p q) true r)
       (tagged_sampler_quad (σ := σ) (residual p q) false r)
 
-/-- The actual sampler's contract follows by specializing its derived judgment. -/
+/-- The step meets `stepSpec` against the target. -/
 theorem step_outcome_contract (p q : Distribution α) :
     stepSpec p q p.weight (step p q) := by
   have h := step_outcome_quad_mass (σ := Unit) p q 1
@@ -374,33 +353,14 @@ theorem stepSpec_observed_eq (p q : Distribution α) {μ : Weight α}
   have he := coupled_eq_iff.mp hc
   simpa only [pushforward, id_eq, Weight.bind_pure] using he
 
-/-- Consequence specializes the derived arbitrary-input judgment to an explicit
-initial input. The proof does not assume the sampler's completed contract. -/
+/-- The step's contract as a judgment from a fixed input. -/
 theorem step_outcome_quad (p q : Distribution α) :
     quadSem (fun μ : Weight Unit => Weight.bind μ (fun _ => p.weight))
       (fun μ : Weight Unit => Weight.bind μ (fun _ => step p q))
       (exactly (Weight.pure ()) (Weight.pure ())) (stepSpec p q) := by
-  have derived : Generic.quad
-      (exactly (Weight.pure ())
-        (Weight.pure ()))
-      (fun _ : Unit => p.weight) (fun _ => step p q) (stepSpec p q) := by
-    apply Generic.quad_consequence (M := Weight)
-      (P' := exactly (Weight.pure ())
-        (Weight.pure ())) (Q' := stepSpec p q)
-      (P := fun μ ν : Weight Unit =>
-      couple Eq μ ν ∧ massEq 1 1 μ ν)
-      (Q := oplus (branchSpec true (1 * acceptanceMass p q))
-        (branchSpec false (1 * rejectionMass p q)))
-      ?_ (step_outcome_quad_mass (σ := Unit) p q 1) ?_
-    · rintro _ _ ⟨rfl, rfl⟩
-      exact ⟨Coupled.pure rfl, by simp [massEq]⟩
-    · intro μ ν h
-      simpa only [one_mul, stepSpec] using h
-  -- `PUnit` keeps the generic derivation universe-polymorphic; the public
-  -- interface uses ordinary `Unit` and has the same deterministic entry point.
   rintro _ _ ⟨rfl, rfl⟩
-  simpa only [Weight.outcome_bind, Weight.pure_bind] using
-    derived _ _ (exactly_self _ _)
+  simpa only [Weight.pure_bind] using step_outcome_contract p q
 
 end
+
 end RelOL.Prob.Speculative

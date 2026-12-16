@@ -27,15 +27,19 @@ open SummationSemiring
 
 noncomputable section
 
+/-- Left marginal of a joint weight. -/
 def margL (J : Weight K (α × β)) : Weight K α := fun a => sum (fun b => J (a, b))
+/-- Right marginal of a joint weight. -/
 def margR (J : Weight K (α × β)) : Weight K β := fun b => sum (fun a => J (a, b))
 
+/-- `J` couples `μ` and `ν` along `R`: its marginals are `μ` and `ν` and its support lies in `R`. -/
 structure IsCoupling (R : α → β → Prop) (μ : Weight K α) (ν : Weight K β)
     (J : Weight K (α × β)) : Prop where
   margL_eq : margL J = μ
   margR_eq : margR J = ν
   supported : ∀ a b, J (a, b) ≠ 0 → R a b
 
+/-- Some coupling of `μ` and `ν` along `R` exists. -/
 def Coupled (R : α → β → Prop) (μ : Weight K α) (ν : Weight K β) : Prop :=
   ∃ J, IsCoupling R μ ν J
 
@@ -172,6 +176,7 @@ theorem Coupled.scale {R : α → β → Prop} {μ : Weight K α} {ν : Weight K
   exact ⟨_, hJ.scale r⟩
 
 open Classical in
+/-- The diagonal joint weight of `μ`. -/
 def diag (μ : Weight K α) : Weight K (α × α) := fun p => if p.1 = p.2 then μ p.1 else 0
 
 @[simp] theorem margL_diag (μ : Weight K α) : margL (diag μ) = μ := by
@@ -219,6 +224,7 @@ theorem IsCoupling.eq {μ ν : Weight K α} {J : Weight K (α × α)}
     exact hb (h.supported b a hj)
   exact hl.trans hr.symm
 
+/-- Weights are coupled along equality iff they are equal. -/
 theorem coupled_eq_iff {μ ν : Weight K α} : Coupled Eq μ ν ↔ μ = ν := by
   constructor
   · rintro ⟨J, hJ⟩
@@ -260,6 +266,7 @@ theorem bind_snd (J : Weight K (α × β)) (k : β → Weight K γ) :
   intro b
   exact sum_mul _ _
 
+/-- Couplings compose through `bind`, given couplings of the continuations on the support. -/
 theorem IsCoupling.bind {R : α → β → Prop} {S : γ → δ → Prop}
     {μ : Weight K α} {ν : Weight K β} {J : Weight K (α × β)}
     (hJ : IsCoupling R μ ν J) (k : α → Weight K γ) (l : β → Weight K δ)
@@ -285,6 +292,7 @@ theorem IsCoupling.bind {R : α → β → Prop} {S : γ → δ → Prop}
     obtain ⟨p, hp, hHp⟩ := exists_support_of_bind_ne_zero J H (c, d) hcd
     exact (hH p hp).supported c d hHp
 
+/-- Coupling is preserved by `bind` with pointwise coupled continuations. -/
 theorem Coupled.bind {R : α → β → Prop} {S : γ → δ → Prop}
     {μ : Weight K α} {ν : Weight K β} (h : Coupled R μ ν)
     (k : α → Weight K γ) (l : β → Weight K δ)
@@ -386,6 +394,23 @@ omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
 @[simp] theorem pushforward_snd (J : Weight κ (α × β)) :
     pushforward Prod.snd J = margR J := by
   rw [pushforward, bind_snd, Weighted.bind_pure]
+
+omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
+/-- Couple a concrete outcome to its observation. The relation need only
+hold for concrete states in the support. -/
+theorem Coupled.of_pushforward {R : α → β → Prop} {μ : Weight κ α} {ν : Weight κ β}
+    (f : β → α) (h : pushforward f ν = μ) (hR : ∀ b ∈ support ν, R (f b) b) :
+    Coupled R μ ν := by
+  refine ⟨pushforward (fun b => (f b, b)) ν, ?_, ?_, ?_⟩
+  · rw [← pushforward_fst, pushforward_pushforward]
+    exact h
+  · rw [← pushforward_snd, pushforward_pushforward]
+    exact Weighted.bind_pure ν
+  · intro a b hab
+    obtain ⟨t, ht, he⟩ := exists_support_of_bind_ne_zero ν
+      (fun t => Weighted.pure (f t, t)) (a, b) hab
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (eq_of_mem_support_pure he)
+    exact hR _ ht
 
 omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
 /-- Related states give a coupling of observations, through possibly different maps. -/

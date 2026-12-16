@@ -121,6 +121,7 @@ theorem loopIter_isSubprob (g : α → Prop) (k : α → Weight α)
     · rw [loopIter_succ_neg hg]
       exact Weight.isSubprob_pure s
 
+/-- A loop of subprobability kernels is a subprobability kernel. -/
 theorem loopSem_isSubprob (g : α → Prop) (k : α → Weight α)
     (hk : ∀ s, Weight.IsSubprob (k s)) (s : α) : Weight.IsSubprob (loopSem g k s) :=
   Weight.IsSubprob.iSup (fun _ _ h => loopIter_monotone g k h s)
@@ -213,28 +214,34 @@ variable {α β : Type u} {R S : α → β → Prop}
 def LosslessOn (P : α → Prop) (c : Cmd α) : Prop :=
   ∀ a, P a → Weight.IsProbability (sem c a)
 
+/-- Two-sided assignment rule. -/
 theorem prhl_assign (f : α → α) (g : β → β) (h : ∀ a b, R a b → S (f a) (g b)) :
     prhl R (sem (.assign f : Cmd α)) (sem (.assign g : Cmd β)) S :=
   fun a b hab => Coupled.pure (h a b hab)
 
+/-- Two-sided sampling rule from pointwise couplings. -/
 theorem prhl_sample (k : α → Weight α) (l : β → Weight β)
     (h : ∀ a b, R a b → Coupled S (k a) (l b)) :
     prhl R (sem (Cmd.sample k)) (sem (Cmd.sample l)) S := h
 
+/-- Left assignment rule. -/
 theorem prhl_assign_left (f : α → α) (h : ∀ a b, R a b → S (f a) b) :
     prhl R (sem (.assign f : Cmd α)) (sem .skip) S :=
   fun a b hab => Coupled.pure (h a b hab)
 
+/-- Right assignment rule. -/
 theorem prhl_assign_right (f : β → β) (h : ∀ a b, R a b → S a (f b)) :
     prhl R (sem .skip) (sem (.assign f : Cmd β)) S :=
   prhl_symm (prhl_assign_left (R := fun b a => R a b) (S := fun b a => S a b) f
     fun b a hab => h a b hab)
 
+/-- Left sampling rule for lossless kernels. -/
 theorem prhl_sample_left (k : α → Weight α) (hk : ∀ a, Weight.IsProbability (k a))
     (h : ∀ a b, R a b → ∀ t ∈ Weight.support (k a), S t b) :
     prhl R (sem (Cmd.sample k)) (sem .skip) S :=
   fun a b hab => Coupled.pure_right_iff.mpr ⟨hk a, h a b hab⟩
 
+/-- Right sampling rule for lossless kernels. -/
 theorem prhl_sample_right (k : β → Weight β) (hk : ∀ b, Weight.IsProbability (k b))
     (h : ∀ a b, R a b → ∀ t ∈ Weight.support (k b), S a t) :
     prhl R (sem .skip) (sem (Cmd.sample k)) S :=
@@ -251,6 +258,7 @@ theorem prhl_while_left (g : α → Prop) {c : Cmd α}
       (fun x hxb hg y hy => (Coupled.pure_right_iff.mp (hbody x b ⟨hxb, hg⟩)).2 y hy)
       a hab t ht⟩
 
+/-- Right loop rule for a loop that terminates almost surely from the related states. -/
 theorem prhl_while_right (g : β → Prop) {d : Cmd β}
     (hbody : prhl (fun a b => R a b ∧ g b) (sem .skip) (sem d) R)
     (hloss : LosslessOn (fun b => ∃ a, R a b) (.while g d)) :

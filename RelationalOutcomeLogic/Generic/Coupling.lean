@@ -46,6 +46,7 @@ theorem oplus_couple {R S : α → β → Prop} :
   rintro _ _ ⟨μ₁, μ₂, ν₁, ν₂, rfl, rfl, h₁, h₂⟩
   exact (h₁.mono fun _ _ h => Or.inl h).add (h₂.mono fun _ _ h => Or.inr h)
 
+/-- Coupling along equality is equality. -/
 @[simp] theorem couple_eq_iff {μ ν : Weighted.Weight K α} : couple Eq μ ν ↔ μ = ν :=
   Weighted.coupled_eq_iff
 
@@ -60,15 +61,18 @@ theorem prhl_iff_quad {R : α → β → Prop} {S : γ → δ → Prop}
     have hout := h (Weighted.pure a) (Weighted.pure b) (Weighted.Coupled.pure hab)
     simpa only [couple, OutcomeModel.bind, Weighted.outcomeModel, Weighted.pure_bind] using hout
 
+/-- pRHL skip rule. -/
 theorem prhl_skip (R : α → β → Prop) : prhl (K := K) R Weighted.pure Weighted.pure R :=
   fun _ _ h => Weighted.Coupled.pure h
 
+/-- pRHL consequence rule. -/
 theorem prhl_consequence {R R' : α → β → Prop} {S S' : γ → δ → Prop}
     {k : α → Weighted.Weight K γ} {l : β → Weighted.Weight K δ}
     (hR : ∀ a b, R' a b → R a b) (h : prhl R k l S)
     (hS : ∀ c d, S c d → S' c d) : prhl R' k l S' :=
   fun a b hab => (h a b (hR a b hab)).mono hS
 
+/-- pRHL sequencing rule. -/
 theorem prhl_seq {R : α → β → Prop} {S : γ → δ → Prop} {T : ε → ζ → Prop}
     {k : α → Weighted.Weight K γ} {l : β → Weighted.Weight K δ}
     {k' : γ → Weighted.Weight K ε} {l' : δ → Weighted.Weight K ζ}
@@ -76,11 +80,13 @@ theorem prhl_seq {R : α → β → Prop} {S : γ → δ → Prop} {T : ε → �
     prhl R (fun a => Weighted.bind (k a) k') (fun b => Weighted.bind (l b) l') T :=
   fun a b hab => (h a b hab).bind k' l' h'
 
+/-- Pointwise couplings of the kernels give a quadruple between coupling assertions. -/
 theorem quad_couple {R : α → β → Prop} {S : γ → δ → Prop}
     {k : α → Weighted.Weight K γ} {l : β → Weighted.Weight K δ}
     (h : ∀ a b, R a b → Weighted.Coupled S (k a) (l b)) :
     quad (couple R) k l (couple S) := prhl_iff_quad.mp h
 
+/-- pRHL symmetry rule. -/
 theorem prhl_symm {R : α → β → Prop} {S : γ → δ → Prop}
     {k : α → Weighted.Weight K γ} {l : β → Weighted.Weight K δ} (h : prhl R k l S) :
     prhl (fun b a => R a b) l k (fun d c => S c d) :=
@@ -102,6 +108,7 @@ theorem prhl_case {R : α → β → Prop} {S : γ → δ → Prop}
   · exact hpos a b ⟨hab, hB⟩
   · exact hneg a b ⟨hab, hB⟩
 
+/-- pRHL rule for a false precondition. -/
 theorem prhl_false (k : α → Weighted.Weight K γ) (l : β → Weighted.Weight K δ)
     (S : γ → δ → Prop) : prhl (fun _ _ => False) k l S := fun _ _ h => h.elim
 

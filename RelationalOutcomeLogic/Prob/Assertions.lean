@@ -95,10 +95,12 @@ theorem massEq_positive {p q : ℝ≥0∞} (hp : 0 < p) (hq : 0 < q) :
 @[simp] theorem not_atom_zero_right (R : α → β → Prop) (μ : Weight α) : ¬ atom R μ 0 := by
   simp [atom, positive]
 
+/-- On point masses the weighted atom is the relation. -/
 @[simp] theorem atomW_pure_iff (R : α → β → Prop) (a : α) (b : β) :
     atomW R (Weight.pure a) (Weight.pure b) ↔ R a b := by
   simp [atomW]
 
+/-- On point masses the atom is the relation. -/
 @[simp] theorem atom_pure_iff (R : α → β → Prop) (a : α) (b : β) :
     atom R (Weight.pure a) (Weight.pure b) ↔ R a b := by
   simp [atom, positive]
@@ -123,6 +125,7 @@ theorem couple_massEq {R : α → β → Prop} {μ : Weight α} {ν : Weight β}
     (h : couple R μ ν) : massEq (Weight.mass μ) (Weight.mass μ) μ ν :=
   ⟨rfl, h.mass_eq.symm⟩
 
+/-- A finite case split from one witness per case. -/
 theorem finiteCases_intro (P : ℕ → RAssn α β) (n : ℕ) (μ : ℕ → Weight α) (ν : ℕ → Weight β)
     (h : ∀ i < n, P i (μ i) (ν i)) :
     finiteCases P n (∑ i ∈ Finset.range n, μ i) (∑ i ∈ Finset.range n, ν i) := by
@@ -186,8 +189,8 @@ export Algebra.Weighted (margL margR IsCoupling Coupled margL_zero margR_zero ma
   isCoupling_diag Coupled.refl IsCoupling.eq coupled_eq_iff margL_bind margR_bind bind_fst
   bind_snd IsCoupling.bind Coupled.bind IsCoupling.swap Coupled.swap IsCoupling.eventMass_le
   Coupled.eventMass_le pushforward pushforward_zero pushforward_pure pushforward_add
-  pushforward_bind bind_pushforward pushforward_iSup pushforward_fst pushforward_snd
-  mass_pushforward Coupled.pushforward)
+  pushforward_bind bind_pushforward pushforward_pushforward pushforward_iSup pushforward_fst
+  pushforward_snd mass_pushforward Coupled.of_pushforward Coupled.pushforward)
 
 export Generic (MassDeficitCert MassDeficitCert.refutes MassDeficitCert.of_bounds
   MassDeficitCert.singletonEq MassDeficitCert.refutes_post MassDeficitCert.refutes_oplus
@@ -259,6 +262,7 @@ theorem Coupled.pure_right_iff {R : α → β → Prop} {μ : RelOL.Weight α} {
         exact hrel a (by simpa only [Weight.mem_support_iff, J, if_true] using hab)
       · exact (hab (by simp [J, hb])).elim
 
+/-- A point mass couples with `ν` iff `ν` is a probability distribution supported on `R a`. -/
 theorem Coupled.pure_left_iff {R : α → β → Prop} {a : α} {ν : RelOL.Weight β} :
     Coupled R (Weight.pure a) ν ↔
       Weight.IsProbability ν ∧ ∀ b ∈ Weight.support ν, R a b :=
@@ -346,6 +350,7 @@ theorem Coupled.expectation_le {R : α → β → Prop} {μ : RelOL.Weight α} {
   rw [← hJ.margL_eq, ← hJ.margR_eq, expectation_margL, expectation_margR]
   exact Weight.expectation_mono_on_support J (fun p hp => h p.1 p.2 (hJ.supported _ _ hp))
 
+/-- Coupled weights give equal expectations to related functions. -/
 theorem Coupled.expectation_eq {R : α → β → Prop} {μ : RelOL.Weight α} {ν : RelOL.Weight β}
     (H : Coupled R μ ν) (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (h : ∀ a b, R a b → f a = g b) :
     Weight.expectation μ f = Weight.expectation ν g := by

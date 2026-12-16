@@ -40,6 +40,7 @@ theorem bad_pair_oplus {r : α → β → Prop} {m : Set α} {m' : Set β} :
     (∃ x ∈ m, ∃ y ∈ m', ¬ r x y) ↔ ((atom fun x y => ¬ r x y) ⊕ₒ ⊤ₒ) m m' :=
   atom_oplus_top_iff.symm
 
+/-- Failure modes of an atom: an empty side, or a pair of outcomes outside the relation. -/
 theorem not_atom_enum {r : α → β → Prop} {m : Set α} {m' : Set β} :
     ¬ atom r m m' ↔ m = ∅ ∨ m' = ∅ ∨ ((atom fun x y => ¬ r x y) ⊕ₒ rtop) m m' := by
   rw [not_atom_iff, bad_pair_oplus]
@@ -153,9 +154,11 @@ theorem oplus_atom_iff_cover {r₁ r₂ : α → β → Prop} {m : Set α} {m' :
 
 /-! ### Strongest posts, and the (in)completeness of Seq -/
 
+/-- Strongest postcondition of `R` under `F` and `G`. -/
 def spost (F : Set α → Set γ) (G : Set β → Set δ) (R : RAssn α β) : RAssn γ δ :=
   fun n n' => ∃ m m', R m m' ∧ n = F m ∧ n' = G m'
 
+/-- A quadruple holds iff the strongest postcondition entails the postcondition. -/
 theorem quadSem_iff_spost_entail {F : Set α → Set γ} {G : Set β → Set δ}
     {R : RAssn α β} {S : RAssn γ δ} : ⟪R⟫ F , G ⟪S⟫ ↔ (spost F G R ⟹ₒ S) :=
   ⟨by rintro h n n' ⟨m, m', hm, rfl, rfl⟩; exact h m m' hm,
@@ -213,6 +216,7 @@ structure BugCert (F : Set α → Set γ) (G : Set β → Set δ) (S : RAssn γ 
   cert : ⟪exactly {s₀} {s₀'}⟫ F , G ⟪atom bad ⊕ₒ ⊤ₒ⟫
   incompat : ∀ t t', bad t t' → ∀ n n', t ∈ n → t' ∈ n' → ¬ S n n'
 
+/-- A bug certificate refutes every quadruple whose precondition holds at its witness singletons. -/
 theorem BugCert.refutes {F : Set α → Set γ} {G : Set β → Set δ} {S : RAssn γ δ}
     (B : BugCert F G S) {R : RAssn α β} (hR : R {B.s₀} {B.s₀'}) : ¬ ⟪R⟫ F , G ⟪S⟫ := by
   intro h

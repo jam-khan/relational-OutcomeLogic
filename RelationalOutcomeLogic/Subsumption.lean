@@ -18,18 +18,22 @@ open RelOL
 
 variable {α : Type*}
 
+/-- Unary Outcome Logic assertions on sets of states. -/
 def Assn (α : Type*) := Set α → Prop
 
 /-- Atomic satisfaction: reachable, and every outcome satisfies `p`. -/
 def atomU (p : α → Prop) : Assn α := fun m => m.Nonempty ∧ ∀ x ∈ m, p x
 
+/-- Outcome conjunction: the set splits into parts satisfying `P` and `Q`. -/
 def oplusU (P Q : Assn α) : Assn α := fun m => ∃ m₁ m₂, m = m₁ ∪ m₂ ∧ P m₁ ∧ Q m₂
 
+/-- The true unary assertion. -/
 def topU : Assn α := fun _ => True
 
 /-- Divergence: no outcomes. -/
 def emptyU : Assn α := fun m => m = ∅
 
+/-- Unary entailment. -/
 def entailsU (P Q : Assn α) : Prop := ∀ m, P m → Q m
 
 scoped infixr:60 " ⊕ᵤ " => oplusU
@@ -69,6 +73,7 @@ namespace OL
 
 open RelOL
 
+/-- Outcome Logic triple. -/
 def triple (P : Assn State) (c : Cmd) (Q : Assn State) : Prop :=
   ∀ m, P m → Q (semLift c m)
 
@@ -79,19 +84,23 @@ scoped notation:50 "⦅" P "⦆ " c:50 " ⦅" Q "⦆" => triple P c Q
 
 variable {P P' Q Q' R P₁ P₂ Q₁ Q₂ : Assn State} {c c₁ c₂ : Cmd}
 
+/-- OL consequence rule. -/
 theorem triple_conseq (hP : P' ⟹ᵤ P) (h : ⦅P⦆ c ⦅Q⦆) (hQ : Q ⟹ᵤ Q') : ⦅P'⦆ c ⦅Q'⦆ :=
   fun m hm => hQ _ (h m (hP m hm))
 
+/-- OL sequencing rule. -/
 theorem triple_seq (h₁ : ⦅P⦆ c₁ ⦅Q⦆) (h₂ : ⦅Q⦆ c₂ ⦅R⦆) : ⦅P⦆ c₁ ;; c₂ ⦅R⦆ := by
   intro m hm
   rw [semLift_seq]
   exact h₂ _ (h₁ m hm)
 
+/-- OL split rule. -/
 theorem triple_split (h₁ : ⦅P₁⦆ c ⦅Q₁⦆) (h₂ : ⦅P₂⦆ c ⦅Q₂⦆) : ⦅P₁ ⊕ᵤ P₂⦆ c ⦅Q₁ ⊕ᵤ Q₂⦆ := by
   rintro m ⟨m₁, m₂, rfl, hm₁, hm₂⟩
   rw [semLift_union]
   exact oplusU_intro (h₁ _ hm₁) (h₂ _ hm₂)
 
+/-- OL choice rule. -/
 theorem triple_choice (h₁ : ⦅P⦆ c₁ ⦅Q₁⦆) (h₂ : ⦅P⦆ c₂ ⦅Q₂⦆) : ⦅P⦆ c₁ + c₂ ⦅Q₁ ⊕ᵤ Q₂⦆ := by
   intro m hm
   simp only [Cmd.add_def, semLift_choice]
@@ -185,16 +194,19 @@ theorem rhl_iff_quad_atom {r r' : State → State → Prop} {c c' : Cmd}
 
 /-! ### Benton's core rules, through the bridge -/
 
+/-- RHL skip rule. -/
 theorem rhl_skip (r : State → State → Prop) : rhl r .skip .skip r := by
   rw [rhl_iff_quad]
   exact quad_skip _
 
+/-- RHL consequence rule. -/
 theorem rhl_conseq {r₀ r r' r₁ : State → State → Prop} {c c' : Cmd}
     (hpre : ∀ s s', r₀ s s' → r s s') (h : rhl r c c' r')
     (hpost : ∀ t t', r' t t' → r₁ t t') : rhl r₀ c c' r₁ := by
   rw [rhl_iff_quad] at h ⊢
   exact quad_consequence (atomW_mono hpre) h (atomW_mono hpost)
 
+/-- RHL assignment rule. -/
 theorem rhl_assign {r' : State → State → Prop} (x x' : String)
     (e e' : State → Int) :
     rhl (fun s s' => r' (Function.update s x (e s)) (Function.update s' x' (e' s')))
@@ -347,11 +359,13 @@ variable {α β : Type u}
 
 /-! ### Forgetting weights -/
 
+/-- The support of the left marginal. -/
 theorem mem_support_margL_iff (J : RelOL.Weight (α × β)) (a : α) :
     a ∈ support (margL J) ↔ ∃ b, (a, b) ∈ support J := by
   classical
   simp [support, margL, ENNReal.tsum_eq_zero]
 
+/-- The support of the right marginal. -/
 theorem mem_support_margR_iff (J : RelOL.Weight (α × β)) (b : β) :
     b ∈ support (margR J) ↔ ∃ a, (a, b) ∈ support J := by
   classical

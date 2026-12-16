@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 PREFIX = "RelationalOutcomeLogic"
+IMPORT = re.compile(r"^[ \t]*(?:(?:public|meta)[ \t]+)*import[ \t]+([^\n]+)", re.MULTILINE)
 
 
 def check_structure() -> list[str]:
@@ -18,11 +19,13 @@ def check_structure() -> list[str]:
 
     for module, path in sorted(modules.items()):
         # Imports in this repository are single-line commands in the source header.
-        imports = re.findall(r"^import\s+([^\n]+)", path.read_text(), re.MULTILINE)
+        imports = IMPORT.findall(path.read_text())
         dependencies = [name for line in imports for name in line.split("--", 1)[0].split()
                         if name == PREFIX or name.startswith(PREFIX + ".")]
         graph[module] = dependencies
         layer = module.split(".")[1] if module != PREFIX else None
+        if layer == "Bridges":
+            errors.append(f"{module}: the Bridges layer was removed. Use the model or Subsumption.")
         for dependency in dependencies:
             if dependency not in modules:
                 errors.append(f"{module}: imported source does not exist: {dependency}")

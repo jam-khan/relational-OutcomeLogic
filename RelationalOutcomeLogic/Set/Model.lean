@@ -126,6 +126,7 @@ open OutcomeModel
 @[simp] theorem set_empty_eq : (empty : Set α) = ∅ := rfl
 @[simp] theorem set_add_eq (x y : Set α) : add x y = x ∪ y := rfl
 @[simp] theorem set_pure_eq (a : α) : (OutcomeModel.pure a : Set α) = {a} := rfl
+/-- Set `bind` is `kleisli`. -/
 @[simp] theorem set_bind_eq (x : Set α) (k : α → Set β) : bind x k = kleisli k x := rfl
 
 /-- A set outcome is supported in `g` exactly when all its states satisfy `g`. -/
@@ -193,6 +194,7 @@ theorem mem_loopSem {b : α → Prop} {step : α → Set α} {s t : α} :
     t ∈ loopSem b step s ↔ ∃ n, t ∈ loopIter b step n s :=
   Set.mem_iUnion
 
+/-- One unfolding of the loop semantics. -/
 theorem loopSem_unfold (b : α → Prop) (step : α → Set α) (s : α) :
     loopSem b step s = if b s then kleisli (loopSem b step) (step s) else {s} :=
   Generic.loopSem_unfold b step s
@@ -208,14 +210,16 @@ end RelOL
 union, sequencing and full loops.
 -/
 
-namespace RelOL.BooleanBridge
+namespace RelOL.SetEncoding
 
 open Algebra
 
 variable {α β : Type u}
 
+/-- A set as a Boolean weight. -/
 def encode (m : Set α) : Weighted.Weight Reachability α := fun a => a ∈ m
 
+/-- A Boolean weight as a set. -/
 def decode (μ : Weighted.Weight Reachability α) : Set α :=
   fun a => Reachability.holds (μ a)
 
@@ -236,6 +240,7 @@ theorem encode_iSup {ι : Sort*} (m : ι → Set α) : encode (⨆ i, m i) = ⨆
 @[simp] theorem encode_empty : encode (∅ : Set α) = 0 := rfl
 @[simp] theorem encode_union (m n : Set α) : encode (m ∪ n) = encode m + encode n := rfl
 
+/-- `encode m` is nonzero exactly on `m`. -/
 @[simp] theorem encode_ne_zero_iff (m : Set α) (a : α) : encode m a ≠ 0 ↔ a ∈ m := by
   change ¬ ((a ∈ m) = False) ↔ a ∈ m
   simp
@@ -273,7 +278,7 @@ theorem encode_loopSem (g : α → Prop) (k : α → Set α) (s : α) :
   rw [encode_iSup]
   simp only [encode_loopIter]
 
-end RelOL.BooleanBridge
+end RelOL.SetEncoding
 
 /-! ## Set-valued sequencing and loops with propagated exceptions -/
 

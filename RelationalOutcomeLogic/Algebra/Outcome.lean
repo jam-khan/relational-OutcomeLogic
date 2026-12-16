@@ -106,6 +106,8 @@ arbitrary suprema.
 
 namespace RelOL
 
+/-- Outcome models with complete lattices of outcomes in which `add` and `bind` are monotone and
+preserve increasing suprema. Loops are least fixed points here. -/
 class IterationModel (M : Type u → Type v) [OutcomeModel M]
     [∀ α, CompleteLattice (M α)] : Prop where
   empty_eq_bot {α : Type u} : (OutcomeModel.empty : M α) = ⊥

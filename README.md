@@ -1,39 +1,84 @@
 # Probabilistic Relational Outcome Logic
 
-A Lean 4 mechanization of probabilistic Relational Outcome Logic (pRelOL).
+This Lean 4 library formalizes probabilistic Relational Outcome Logic (pRelOL).
+The judgment `quad P k l Q` says that running two programs from any pair of
+input outcomes satisfying `P` produces outcomes satisfying `Q`. In the `Set`
+model, outcomes are sets of reachable states. In `Prob`, they are discrete
+weights, so assertions can distinguish programs with the same possible results
+but different probabilities.
 
-A quadruple `⟨R⟩ c ∼ c' ⟨S⟩` relates two programs over an outcome model:
-sets for nondeterminism, weights for probability, counting, cost, or traces.
-The same judgment proves relational specifications, such as couplings,
-refinement, and noninterference, and refutes them with checked certificates.
-The library is generic over the outcome model. Reachability (`Set`) and
-probability (`Prob`) are its two main instances.
-
-Lean namespace: `RelOL`. Package and import prefix: `RelationalOutcomeLogic`.
+The [theorem index](docs/theorem-index.md) links to the rules, examples and
+[renames](docs/theorem-index.md#renames). The package is `RelationalOutcomeLogic`.
+Most declarations live in `RelOL`, with unary Outcome Logic in `OL`.
 
 ## Build and check
 
+With Lean managed by Elan, run these commands from the repository root.
+The [toolchain](lean-toolchain) and [Lake manifest](lake-manifest.json) pin the
+versions. Fetch the Mathlib cache on a fresh checkout.
+
 ```sh
 lake exe cache get
-lake build
 ./scripts/check.sh
 ```
 
-`check.sh` is the CI gate. It checks the module layering, builds everything,
-rejects `sorry`/`admit`, allows only the standard axioms (`propext`,
-`Classical.choice`, `Quot.sound`), and checks that every name in the theorem
-index exists.
+`./scripts/check.sh` runs the same checks as CI. It verifies the import graph,
+runs `lake build`, rejects `sorry` and `admit`, and allows only `propext`,
+`Classical.choice` and `Quot.sound` as axioms. It also checks docstrings on
+public library definitions, rules, characterizations and indexed theorems,
+then asks Lean to resolve the indexed names and rename targets.
+
+## A first proof
+
+Import a single module for a focused development, or use
+`import RelationalOutcomeLogic` for the whole library including examples.
+Here both programs sample from the same Boolean kernel and the left program
+negates its result. Starting from equal input weights, we couple each output
+on the right with its negation on the left.
+
+```lean
+import RelationalOutcomeLogic.Prob.Language
+
+open RelOL RelOL.Prob
+
+example (k : Bool → Weight Bool) :
+    quad (couple Eq) (fun b => pushforward Bool.not (k b)) k
+      (couple (fun x y => x = !y)) := by
+  apply quad_couple
+  rintro b _ rfl
+  exact Coupled.of_pushforward Bool.not rfl (fun _ _ => rfl)
+```
+
+`quad_couple` reduces the judgment to a coupling for each pair of related
+inputs. `Coupled.of_pushforward` pairs a sample with a function of that sample.
+
+## Worked examples
+
+| Start here | What the proof shows |
+| --- | --- |
+| [Set basics](RelationalOutcomeLogic/Examples/Set/Basics.lean) | Split a nondeterministic choice and align two countdowns with different strides. |
+| [Probability basics](RelationalOutcomeLogic/Examples/Probability/Basics.lean) | Refute an equality coupling of two coins using the mass of one event. |
+| [Search](RelationalOutcomeLogic/Examples/Probability/Search.lean) | Early exit preserves the answer law. Reusing one random draw can change it. |
+| [Rejection sampling](RelationalOutcomeLogic/Examples/Probability/RejectionSampling.lean) | A loop contract relates accepted values and budgets for the number of proposals. |
+| [Prefetching](RelationalOutcomeLogic/Examples/Probability/Prefetching.lean) | Reconstruct the reference law through silent steps and retries. |
+| [Speculative decoding](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Case.lean) | Verify the output law and work budget, then see how packet sizes can reveal the draft model. |
+| [Parallel sampling](RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Case.lean) | Prove the population law and expected work for launch-order collection. Committing in completion order can bias the answer. |
+
+In the two larger studies, `Case.lean` summarizes the results and assumptions.
+Read `Programs`, `Spec` and `Proof` for the derivation, then `Faults` for checked
+counterexamples. Speculative decoding starts with `Sampler` and develops
+the acceptance and emission laws in `RoundLaw`.
 
 ## Layout
 
-Each module is one topic and reads top to bottom. `Set` and `Prob` have the same
-shape: the outcome model, then assertions, the language, and what is specific to
-the model.
+`Algebra` supports the generic rules. `Set` and `Prob` each instantiate those
+rules without importing one another. `Subsumption` connects the models to
+other logics. Only examples and the root module can import examples.
 
 ```text
 Algebra/      Outcome      outcome and iteration models, countable sums
               Semiring     summation semirings
-              Weighted     weights over a semiring: monad, mass, limits, events, pushforward
+              Weighted     semiring weights, monad laws, mass, limits, events, pushforward
               Coupling     couplings of weights
               Instances    reachability, probability, counting, tropical, languages
 Generic/      Assertions   relational assertions, ⊕
@@ -52,7 +97,7 @@ Set/          Model        powerset outcomes, sets as Boolean weights, exception
 Prob/         Model        probability weights, expectation, restriction
               Assertions   mass and expectation, couplings, limit closure
               Language     sampling, normalization, one-sided rules
-              Cost         expected cost, potentials, almost-sure termination, cost contracts
+              Cost         expected cost, potential bounds and equalities, termination, CostQuad
               Reconstruction  almost-sure silent phases
 Subsumption   OL, RHL and pRHL embeddings
 Examples/     Semirings, Set/{Basics, Noninterference, Translation, Compiler},
@@ -60,25 +105,19 @@ Examples/     Semirings, Set/{Basics, Noninterference, Translation, Compiler},
               SpeculativeDecoding/, ParallelSampling/}
 ```
 
-Imports go Algebra → Generic → {Set, Prob} → Subsumption → Examples. Set and Prob
-do not import each other. The two case-study folders end in `Case.lean`, which
-states the headline results and what is not modeled.
-
-The [theorem index](docs/theorem-index.md) lists the headline declarations by
-module.
-
 ## Scope
 
-- Weights form total semirings with a chosen summation. Loops need a complete
-  lattice and increasing sequential limits; this is not full directed-set
-  Scott continuity.
-- Probability weights live in `ℝ≥0∞`. The `Prob` language checks normalized
-  sampling and proves subprobability; generic addition can exceed mass one.
-- Generic weights are arbitrary functions, with no countable-support field.
-- Not covered: partial addition, mixed probabilistic and demonic choice,
-  continuous distributions, infinite traces.
-- Asynchronous loop rules need a natural-number rank that every unilateral
-  step decreases. In `Prob`, the reconstruction rule
-  `quad_reconstruct_while_probabilistic` replaces the rank by almost-sure
-  termination of silent phases.
+- Scalar models use total semirings with a chosen summation. Loop rules need
+  complete lattices and increasing sequential limits. They do not require
+  preservation of arbitrary directed suprema.
+- A weight is a function with no countable-support field. Probability uses
+  `ℝ≥0∞`. Normalized commands preserve subprobability. Generic addition can
+  exceed mass one.
+- Asynchronous couplings decrease a natural-number rank on unilateral steps.
+  For probabilistic reconstruction, `quad_reconstruct_while_probabilistic`
+  allows silent phases that terminate almost surely.
+- `CostQuad` accounts for modeled operations. Loop costs include work on
+  nonterminating executions. Physical runtime requires a separate model.
 - Finite-event refutation certificates need a strict gap in the scalar order.
+- The library omits partial addition, mixed probabilistic and demonic choice,
+  continuous distributions and infinite traces.
