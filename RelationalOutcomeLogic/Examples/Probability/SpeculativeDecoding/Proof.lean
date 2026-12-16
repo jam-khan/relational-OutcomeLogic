@@ -221,10 +221,9 @@ theorem verifier_quad (p q : Model α)
     (fun n s => verifyBuffer p q resume n s.history s.buffer s.drafted s.accepted)
     (abstractLayer p q resume) (concreteLayer p q resume)
     (abstract_unfold p q resume) (concrete_unfold p q resume) ?_ ?_ n
-  · apply Generic.quad_lifted
+  · rol_vcg
     intro s
-    simp only [Weight.outcome_bind, expansion, bind_pushforward, delayed, verifyBuffer,
-      Weight.bind_pure]
+    simp only [expansion, bind_pushforward, delayed, verifyBuffer]
     exact Weight.bind_const_of_isProbability _
       (draftBlock_isProbability q s.history s.pending) _
   · exact layer_quad p q resume
@@ -238,12 +237,9 @@ theorem buffered_eq_delayed (p q : Model α)
     Weight.bind (draftBlock q h k)
       (fun buffer => verifyBuffer p q resume n h buffer drafted accepted) =
       delayed p q resume n h k drafted accepted := by
-  have hj := BufferRefinement.verifier_quad p q resume n
-    (Weight.pure ⟨h, k, drafted, accepted⟩)
-    (BufferRefinement.expansion q ⟨h, k, drafted, accepted⟩)
-    (Generic.lifted_pure _ _)
-  simpa only [Generic.lifted, Weight.outcome_bind, Weight.pure_bind,
-    Weight.bind_pure, BufferRefinement.expansion, bind_pushforward] using hj
+  simpa only [Weight.outcome_bind, BufferRefinement.expansion, bind_pushforward] using
+    Generic.quad_lifted_pure_iff.mp (BufferRefinement.verifier_quad p q resume n)
+      ⟨h, k, drafted, accepted⟩
 
 /-! ## Output law, by indexed bounded recursion -/
 
@@ -270,23 +266,20 @@ theorem quad_observed_sequence (s : σ) (μ : Weight α) (ν : Weight δ)
       (fun _ => Weight.bind μ k) (fun _ => Weight.bind ν l) (observedBy observe) := by
   have hs : Generic.quad (Generic.exactly (Weight.pure s) (Weight.pure s))
       (fun _ : σ => μ) (fun _ : σ => ν) (observedBy project) := by
-    rintro _ _ ⟨rfl, rfl⟩
-    simpa only [Weight.outcome_bind, Weight.pure_bind, observedBy] using hsample
+    rol_vcg
   exact Generic.quad_seq hs (quad_observed_continuation project observe k l hcontinue)
 
-private theorem observed_sequence (s : σ) (μ : Weight α) (ν : Weight δ)
+private theorem observed_sequence (μ : Weight α) (ν : Weight δ)
     (project : δ → α) (observe : β → γ)
     (hsample : pushforward project ν = μ)
     (k : α → Weight γ) (l : δ → Weight β)
     (hcontinue : ∀ v, pushforward observe (l v) = k (project v)) :
-    pushforward observe (Weight.bind ν l) = Weight.bind μ k := by
-  have hh := quad_observed_sequence s μ ν project observe hsample k l hcontinue
-    (Weight.pure s) (Weight.pure s) ⟨rfl, rfl⟩
-  simpa only [Weight.outcome_bind, Weight.pure_bind, observedBy] using hh
+    pushforward observe (Weight.bind ν l) = Weight.bind μ k :=
+  quad_observed_continuation project observe k l hcontinue μ ν hsample
 
 open BufferRefinement in
 def delayInput (N n : ℕ) (s : Pending α) : Generic.RAssn Weight (Pending α) (Pending α) :=
-  fun μ ν => n ≤ N ∧ Generic.exactly (Weight.pure s) (Weight.pure s) μ ν
+  Generic.guardedInput (n ≤ N) s
 
 open BufferRefinement in
 def delayPost (p : Model α) (observe : β → List α) (n : ℕ) (s : Pending α) :
@@ -321,7 +314,7 @@ theorem delayed_quad_family (p q : Model α)
       (fun s => autoregressive p n s.history)
       (fun s => delayed p q resume n s.history s.pending s.drafted s.accepted)
       (delayPost p observe n s) := by
-  apply Generic.quad_recursion_family (P := delayInput N) (Q := delayPost p observe)
+  apply Generic.quad_recursion_guarded (fun n _ => n ≤ N) (delayPost p observe)
     (F := fun n s => autoregressive p n s.history)
     (G := fun n s => delayed p q resume n s.history s.pending s.drafted s.accepted)
     (layerF := targetDelayLayer p) (layerG := verifierLayer p q resume)
@@ -331,54 +324,32 @@ theorem delayed_quad_family (p q : Model α)
     funext s
     rcases s with ⟨h, k, d, a⟩
     cases k <;> rfl
-  · intro s μ ν hpre
-    obtain ⟨_, rfl, rfl⟩ := hpre
-    change Weight.bind (Weight.pure s) _ = autoregressive p 0 s.history ∧
-      pushforward observe (Weight.bind (Weight.pure s) _) = Weight.bind (Weight.pure s) _
-    constructor
-    · exact Weight.pure_bind _ _
-    · simpa only [Weight.pure_bind, delayed] using hresume 0 (Nat.zero_le _) s.history _
-  · intro n k l hkl s μ ν hpre
-    obtain ⟨hN, rfl, rfl⟩ := hpre
-    have hn : n ≤ N := by omega
-    have hnp : n ≤ N.pred := Nat.le_pred_of_lt (by omega)
-    have hlocal (t : Pending α) :
-        k t = autoregressive p n t.history ∧ pushforward observe (l t) = k t := by
-      have hh := hkl t (Weight.pure t) (Weight.pure t) ⟨hn, rfl, rfl⟩
-      simpa only [Weight.outcome_bind, Weight.pure_bind, delayPost, observedBy] using hh
-    change Weight.bind (Weight.pure s) _ = autoregressive p (n + 1) s.history ∧
-      pushforward observe (Weight.bind (Weight.pure s) _) = Weight.bind (Weight.pure s) _
-    simp only [Weight.pure_bind]
-    constructor
-    · unfold targetDelayLayer
+  · intro s _
+    exact ⟨rfl, hresume 0 (Nat.zero_le _) s.history _⟩
+  · intro n k l ih s hN
+    have hn : n ≤ N := Nat.le_of_succ_le hN
+    have hnp : n ≤ N.pred := Nat.le_pred_of_lt hN
+    have hleft : targetDelayLayer p n k s = autoregressive p (n + 1) s.history := by
+      unfold targetDelayLayer
       rw [autoregressive]
-      apply congrArg (Weight.bind (p s.history).weight)
-      funext x
-      exact (hlocal _).1
-    · rcases s with ⟨h, pending, drafted, accepted⟩
-      cases pending with
-      | zero =>
-        apply observed_sequence (⟨h, 0, drafted, accepted⟩ : Pending α)
-          (p h).weight (p h).weight id observe
-          (by simp only [pushforward, id_eq, Weight.bind_pure])
-        intro y
-        exact (hresume n hnp _ _).trans
-          (hlocal ⟨h ++ [y], 0, drafted, accepted⟩).1.symm
-      | succ pending =>
-        apply observed_sequence (⟨h, pending + 1, drafted, accepted⟩ : Pending α)
-          (p h).weight (step (p h) (q h)) Prod.snd observe
-          (stepSpec_observed_eq _ _ (step_outcome_contract _ _)).symm
-        intro v
-        cases hb : v.1 with
-        | false =>
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          exact (hresume n hnp _ _).trans
-            (hlocal ⟨h ++ [v.2], pending + 1, drafted, accepted⟩).1.symm
-        | true =>
-          simp only [↓reduceIte]
-          exact (hlocal ⟨h ++ [v.2], pending, drafted, accepted + 1⟩).2.trans
-            ((hlocal ⟨h ++ [v.2], pending, drafted, accepted + 1⟩).1.trans
-              (hlocal ⟨h ++ [v.2], pending + 1, drafted, accepted⟩).1.symm)
+      exact congrArg (Weight.bind (p s.history).weight) (funext fun _ => (ih _ hn).1)
+    refine ⟨hleft, ?_⟩
+    unfold observedBy
+    rw [hleft, autoregressive]
+    rcases s with ⟨h, pending, drafted, accepted⟩
+    cases pending with
+    | zero =>
+      apply observed_sequence (p h).weight (p h).weight id observe
+        (by simp only [pushforward, id_eq, Weight.bind_pure])
+      exact fun _ => hresume n hnp _ _
+    | succ pending =>
+      apply observed_sequence (p h).weight (step (p h) (q h)) Prod.snd observe
+        (stepSpec_observed_eq _ _ (step_outcome_contract _ _)).symm
+      intro v
+      split
+      · have next := ih ⟨h ++ [v.2], pending, drafted, accepted + 1⟩ hn
+        exact next.2.trans next.1
+      · exact hresume n hnp _ _
 
 theorem delayed_output (p q : Model α)
     (resume : ℕ → List α → RoundTrace → Weight β) (observe : β → List α)
@@ -389,9 +360,8 @@ theorem delayed_output (p q : Model α)
     pushforward observe (delayed p q resume n h k drafted accepted) =
       autoregressive p n h := by
   let s : BufferRefinement.Pending α := ⟨h, k, drafted, accepted⟩
-  have hh := delayed_quad_family p q resume observe n hresume n s
-    (Weight.pure s) (Weight.pure s) ⟨le_rfl, rfl, rfl⟩
-  simpa only [Weight.outcome_bind, Weight.pure_bind, delayPost, observedBy] using hh.2
+  exact (Generic.quad_guardedInput_iff.mp
+    (delayed_quad_family p q resume observe n hresume n s) le_rfl).2
 
 theorem pushforward_tokens_prepend (trace : RoundTrace) (μ : Weight (Run α)) :
     pushforward Run.tokens (pushforward (Run.prepend trace) μ) =
@@ -405,7 +375,7 @@ structure DecoderIndex (α : Type) where
 
 def decoderInput (r : ℕ) (s : DecoderIndex α) :
     Generic.RAssn Weight (DecoderIndex α) (DecoderIndex α) :=
-  fun μ ν => s.remaining ≤ r ∧ Generic.exactly (Weight.pure s) (Weight.pure s) μ ν
+  Generic.guardedInput (s.remaining ≤ r) s
 
 def decoderPost (p : Model α) (_ : ℕ) (s : DecoderIndex α) :
     Generic.RAssn Weight (List α) (Run α) :=
@@ -434,7 +404,7 @@ theorem decoder_quad_family (p q : Model α) (width : List α → ℕ → ℕ)
     Generic.quad (decoderInput r s)
       (fun s => autoregressive p (min r s.remaining) s.history)
       (fun s => decode p q width r s.remaining s.history) (decoderPost p r s) := by
-  apply Generic.quad_recursion_family (P := decoderInput) (Q := decoderPost p)
+  apply Generic.quad_recursion_guarded (fun r s => s.remaining ≤ r) (decoderPost p)
     (F := fun r s => autoregressive p (min r s.remaining) s.history)
     (G := fun r s => decode p q width r s.remaining s.history)
     (layerF := targetDecoderLayer p) (layerG := bufferedDecoderLayer p q width)
@@ -448,57 +418,34 @@ theorem decoder_quad_family (p q : Model α) (width : List α → ℕ → ℕ)
     funext s
     rcases s with ⟨n, h⟩
     cases n <;> rfl
-  · intro s μ ν hpre
-    obtain ⟨hzero, rfl, rfl⟩ := hpre
-    have hz : s.remaining = 0 := Nat.eq_zero_of_le_zero hzero
-    change Weight.bind (Weight.pure s) _ = autoregressive p s.remaining s.history ∧
-      pushforward Run.tokens (Weight.bind (Weight.pure s) _) = Weight.bind (Weight.pure s) _
-    simp only [Weight.pure_bind, hz, Nat.min_zero, autoregressive, decode, pushforward_pure]
-    constructor <;> trivial
-  · intro r k l hkl s μ ν hpre
-    obtain ⟨hr, rfl, rfl⟩ := hpre
-    have hlocal (t : DecoderIndex α) (ht : t.remaining ≤ r) :
-        k t = autoregressive p t.remaining t.history ∧
-          pushforward Run.tokens (l t) = k t := by
-      have hh := hkl t (Weight.pure t) (Weight.pure t) ⟨ht, rfl, rfl⟩
-      simpa only [Weight.outcome_bind, Weight.pure_bind, decoderPost, observedBy] using hh
-    change Weight.bind (Weight.pure s) _ = autoregressive p s.remaining s.history ∧
-      pushforward Run.tokens (Weight.bind (Weight.pure s) _) = Weight.bind (Weight.pure s) _
-    simp only [Weight.pure_bind]
+  · intro s hzero
+    simp [decoderPost, observedBy, Nat.eq_zero_of_le_zero hzero, autoregressive, decode]
+  · intro r k l ih s hr
+    unfold decoderPost observedBy
     rcases s with ⟨n, h⟩
     cases n with
     | zero =>
-      simp only [targetDecoderLayer, bufferedDecoderLayer, autoregressive, pushforward_pure]
-      constructor <;> trivial
+      simp [targetDecoderLayer, bufferedDecoderLayer, autoregressive]
     | succ n =>
       have hn : n ≤ r := by simpa using hr
       have hleft : targetDecoderLayer p r k ⟨n + 1, h⟩ = autoregressive p (n + 1) h := by
         unfold targetDecoderLayer
         rw [autoregressive]
-        apply congrArg (Weight.bind (p h).weight)
-        funext x
-        exact (hlocal ⟨n, h ++ [x]⟩ hn).1
+        exact congrArg (Weight.bind (p h).weight) (funext fun x => (ih ⟨n, h ++ [x]⟩ hn).1)
       refine ⟨hleft, ?_⟩
       rw [hleft]
-      change pushforward Run.tokens
-        (Weight.bind (draftBlock q h (width h (n + 1))) (fun buffer =>
-          verifyBuffer p q (fun m h' trace => pushforward (Run.prepend trace) (l ⟨m, h'⟩))
-            (n + 1) h buffer (width h (n + 1)) 0)) = _
-      rw [buffered_eq_delayed]
+      simp only [bufferedDecoderLayer, buffered_eq_delayed]
       apply delayed_output
       intro m hm h' trace
       rw [pushforward_tokens_prepend]
-      have hm' : m ≤ r := by simp only [Nat.pred_succ] at hm; omega
-      exact (hlocal ⟨m, h'⟩ hm').2.trans (hlocal ⟨m, h'⟩ hm').1
+      have next := ih ⟨m, h'⟩ (Nat.le_trans hm hn)
+      exact next.2.trans next.1
 
 theorem decode_output (p q : Model α) (width : List α → ℕ → ℕ)
     (r n : ℕ) (hn : n ≤ r) (h : List α) :
     pushforward Run.tokens (decode p q width r n h) = autoregressive p n h := by
-  let s : DecoderIndex α := ⟨n, h⟩
-  have hh := decoder_quad_family p q width r s
-    (Weight.pure s) (Weight.pure s) ⟨hn, rfl, rfl⟩
-  have he := hh.2.trans hh.1
-  simpa only [Weight.outcome_bind, Weight.pure_bind, observedBy] using he
+  have result := Generic.quad_guardedInput_iff.mp (decoder_quad_family p q width r ⟨n, h⟩) hn
+  exact result.2.trans result.1
 
 @[simp] theorem decode_zero_budget (p q : Model α) (width : List α → ℕ → ℕ)
     (r : ℕ) (h : List α) : decode p q width r 0 h = Weight.pure ⟨h, []⟩ := by
@@ -744,8 +691,8 @@ theorem decoder_outcome_quad (p q : Model α) (width : List α → ℕ → ℕ)
     quadSem (fun μ => Weight.bind μ (autoregressive p n))
       (fun μ => Weight.bind μ (run p q width n))
       (exactly (Weight.pure h) (Weight.pure h)) (resultSpec width n h) := by
-  rintro μ ν ⟨rfl, rfl⟩
-  simpa only [Weight.pure_bind] using run_outcome_contract p q width n h
+  rol_vcg
+  exact run_outcome_contract p q width n h
 
 /-- The two decoders can reserve the same budget for any subsequent work on the
 tokens. The reference pays for one target call per token. Speculation additionally
@@ -782,10 +729,10 @@ theorem run_quantitative_contract (p q : Model α) (width : List α → ℕ → 
         Weight.expectation (run p q width n h) (operationCost callPrice draftPrice) ≤
           (callPrice + draftPrice * K) * n := by
   refine ⟨run_output p q width n h, fun c d => ?_⟩
-  have hc := (decoder_cost_quad p q width K hwidth n h c d (fun _ => 0)).right
-    (Weight.pure h) (Weight.pure h) ⟨rfl, rfl⟩
-  simpa only [Weight.expectation_pure, CostedKernel.wp, costedRun, Weight.expectation_const,
-    Weight.mass_pure, one_mul, mul_zero, add_zero] using hc
+  have hc := (decoder_cost_quad p q width K hwidth n h c d (fun _ => 0)).at_pure
+    (a := h) (b := h) (exactly_self _ _)
+  simpa only [CostedKernel.wp, costedRun, Weight.expectation_const, mul_zero, add_zero]
+    using hc.2.2
 
 /-- Pricing each counter separately gives both expected work bounds. -/
 theorem run_quantitative_bounds (p q : Model α) (width : List α → ℕ → ℕ)

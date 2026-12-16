@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Spec
+import RelationalOutcomeLogic.Tactics
 
 /-!
 # Parallel sampling: the proof
@@ -169,6 +170,22 @@ theorem State.view_launch_visible (h : (s.tally.addAll s.jobs).quota ≠ 0) (j :
     true_and]
   rcases s.budget with _ | b <;> simp
 
+/-- The progress and accounting proofs use the same scheduler decisions. -/
+private theorem State.action_spec (s : State α) (workers window : Nat) :
+    match s.action workers window with
+    | .stop => True
+    | .launch => s.CanLaunch workers window
+    | .commit => ∃ head tail, s.slots = head :: tail ∧ head.remaining = 0
+    | .tick => ∃ head tail, s.slots = head :: tail ∧ head.remaining ≠ 0 := by
+  by_cases hq : s.tally.quota = 0
+  · simp [State.action, hq]
+  cases hs : s.slots with
+  | nil => by_cases can : s.CanLaunch workers window <;> simp [State.action, hq, hs, can]
+  | cons head tail =>
+    by_cases done : head.remaining = 0
+    · simp [State.action, hq, hs, done]
+    by_cases can : s.CanLaunch workers window <;> simp [State.action, hq, hs, done, can]
+
 /-- When the scheduler stops, the quota is met or nothing may start. -/
 theorem State.stop_cases (hw : 0 < workers) (hv : 0 < window)
     (h : s.action workers window = .stop) :
@@ -221,21 +238,12 @@ def observation {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
     exact State.view_stopped hw hv hs
   step s _ hs := by
     have hq : s.tally.quota ≠ 0 := fun hq => hs (by simp [State.action, hq])
-    rcases ha : s.action workers window with _ | _ | _ | _
+    have decision := s.action_spec workers window
+    generalize ha : s.action workers window = a at decision
+    cases a
     · exact absurd ha hs
     · -- launch
-      have hcan : s.CanLaunch workers window := by
-        unfold State.action at ha
-        simp only [hq, if_false] at ha
-        split at ha
-        · split at ha
-          · contradiction
-          · split at ha
-            · assumption
-            · contradiction
-        · split at ha
-          · assumption
-          · contradiction
+      have hcan : s.CanLaunch workers window := decision
       by_cases hsur : (s.tally.addAll s.jobs).quota = 0
       · right
         refine ⟨?_, ?_⟩
@@ -264,16 +272,7 @@ def observation {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
           rfl
     · -- commit
       right
-      obtain ⟨head, tail, hs', hrem⟩ : ∃ head tail, s.slots = head :: tail ∧
-          head.remaining = 0 := by
-        unfold State.action at ha
-        simp only [hq, if_false] at ha
-        split at ha
-        · rename_i head tail hs'
-          split at ha
-          · exact ⟨head, tail, hs', by assumption⟩
-          · split at ha <;> contradiction
-        · split at ha <;> contradiction
+      obtain ⟨head, tail, hs', hrem⟩ := decision
       refine ⟨?_, ?_⟩
       · simp only [step, ha, Weight.pure_bind, State.view_commit hq]
       · intro t ht
@@ -284,16 +283,7 @@ def observation {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
         omega
     · -- tick
       right
-      obtain ⟨head, tail, hs', hrem⟩ : ∃ head tail, s.slots = head :: tail ∧
-          head.remaining ≠ 0 := by
-        unfold State.action at ha
-        simp only [hq, if_false] at ha
-        split at ha
-        · rename_i head tail hs'
-          split at ha
-          · contradiction
-          · exact ⟨head, tail, hs', by assumption⟩
-        · split at ha <;> contradiction
+      obtain ⟨head, tail, hs', hrem⟩ := decision
       refine ⟨?_, ?_⟩
       · simp only [step, ha, Weight.pure_bind, State.view_tick]
       · intro t ht
@@ -303,25 +293,22 @@ def observation {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
         simp only [State.rank, State.tick, hs', List.length_map] at hlt ⊢
         omega
 
+/-- The event loop preserves the reconstruction of the reference from the collector. -/
+theorem run_quad {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
+    {workers window : Nat} (hw : 0 < workers) (hv : 0 < window) :
+    quad (lifted fun s : State α => Weight.pure s.view) (run law workers window)
+      (reference law) (lifted fun s : State α => Weight.pure s.view) := by
+  rol_vcg
+  intro s
+  simpa only [Weight.pure_bind, run, reference] using
+    ((observation hlaw hw hv).sound (fun _ _ _ _ _ => trivial) s trivial).symm
+
 /-- The collector's final view has exactly the reference's law, divergence included. -/
 theorem run_view {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
     {workers window : Nat} (hw : 0 < workers) (hv : 0 < window) (s : State α) :
     pushforward State.view (run law workers window s) = reference law s.view := by
-  have h := (observation hlaw hw hv).sound (fun _ _ _ _ _ => trivial) s trivial
-  simp only [Weight.pure_bind] at h
-  exact h
-
-/-- The same fact as a quadruple: the view is a reconstruction of the reference from
-the collector, preserved by the whole event loop. -/
-theorem run_quad {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
-    {workers window : Nat} (hw : 0 < workers) (hv : 0 < window) :
-    quad (lifted fun s : State α => Weight.pure s.view) (run law workers window)
-      (reference law) (lifted fun s : State α => Weight.pure s.view) :=
-  quad_lifted fun s => by
-    change Weight.bind (Weight.pure s.view) (reference law) =
-      Weight.bind (run law workers window s) (fun s => Weight.pure s.view)
-    rw [Weight.pure_bind]
-    exact (run_view hlaw hw hv s).symm
+  simpa only [Weight.outcome_bind, Weight.pure_bind, pushforward] using
+    (quad_lifted_iff.mp (run_quad hlaw hw hv) s).symm
 
 /-! ## Consequences for the collector -/
 
@@ -336,37 +323,38 @@ theorem accounting_step (law : Weight (Job α)) (workers window : Nat) (s : Stat
   have hq : s.tally.quota ≠ 0 := fun hq => ha (by simp [State.action, hq])
   obtain ⟨hstart, hlen, _⟩ := hs
   intro t ht
-  rcases hact : s.action workers window with _ | _ | _ | _
+  have decision := s.action_spec workers window
+  generalize hact : s.action workers window = a at decision
+  cases a
   · exact absurd hact ha
   · simp only [step, hact] at ht
     obtain ⟨j, _, hj⟩ := (Weight.mem_support_bind_iff _ _ _).mp ht
     rw [Algebra.Weighted.eq_of_mem_support_pure hj]
-    have hroom : s.slots.length < window := by
-      unfold State.action at hact
-      simp only [hq, if_false] at hact
-      split at hact
-      · split at hact
-        · contradiction
-        · split at hact
-          · rename_i hc; exact hc.2.2
-          · contradiction
-      · split at hact
-        · rename_i hc; exact hc.2.2
-        · contradiction
+    have hroom : s.slots.length < window := decision.2.2
     simp only [Accounting, State.launch, List.length_append, List.length_singleton]
     refine ⟨by omega, by omega, fun h => absurd h hq⟩
   · simp only [step, hact] at ht
     rw [Algebra.Weighted.eq_of_mem_support_pure ht]
-    rcases hs' : s.slots with _ | ⟨head, tail⟩
-    · simp [State.action, hq, hs'] at hact
-      split at hact <;> contradiction
-    · simp only [hs', List.length_cons] at hstart hlen
-      simp only [Accounting, State.commit, hs', Tally.add]
-      refine ⟨by omega, by omega, fun _ => by omega⟩
+    obtain ⟨head, tail, hs', _⟩ := decision
+    simp only [hs', List.length_cons] at hstart hlen
+    simp only [Accounting, State.commit, hs', Tally.add]
+    refine ⟨by omega, by omega, fun _ => by omega⟩
   · simp only [step, hact] at ht
     rw [Algebra.Weighted.eq_of_mem_support_pure ht]
     simp only [Accounting, State.tick, List.length_map]
     exact ⟨hstart, hlen, fun h => absurd h hq⟩
+
+/-- The two loops can stop at different times. Each output is stopped and
+the collector has preserved its accounting invariant at every event. -/
+theorem accounting_derivation (law : Weight (Job α)) (workers window : Nat) :
+    Generic.Derives (Generic.onSupport (fun _ => True) (Accounting window))
+      (.while Ref.Active (.act (refStep law)))
+      (.while (State.Active workers window) (.act (step law workers window)))
+      (Generic.onSupport (fun r => True ∧ ¬ r.Active)
+        (fun s => Accounting window s ∧ ¬ s.Active workers window)) := by
+  rol_vcg
+  intro s hs
+  exact (supportedIn_iff _ _).mpr (accounting_step law workers window s hs.1 hs.2)
 
 theorem accounting_init (window quota : Nat) (cap : Option Nat) (hv : 0 < window) :
     Accounting window (State.init quota cap : State α) :=
@@ -381,10 +369,12 @@ variable {law : Weight (Job α)} {workers window quota : Nat} {cap : Option Nat}
 /-- Every final state is stopped and keeps the accounting invariant. -/
 theorem collector_support (hv : 0 < window) :
     ∀ t ∈ Weight.support (collector law workers window quota cap),
-      Accounting window t ∧ ¬ t.Active workers window :=
-  fun t ht => loopSem_support_invariant _ _ (Accounting window)
-    (fun s hs ha => accounting_step law workers window s hs ha) _
-    (accounting_init window quota cap hv) t ht
+      Accounting window t ∧ ¬ t.Active workers window := by
+  have result := (accounting_derivation law workers window).sound_at
+    (a := Ref.init quota cap) (b := State.init quota cap) (by
+      rol_support
+      exact accounting_init window quota cap hv)
+  exact (supportedIn_iff _ _).mp result.2
 
 /-- Counters agree and at most `window - 1` launched jobs are discarded. -/
 theorem collector_work (hw : 0 < workers) (hv : 0 < window) :

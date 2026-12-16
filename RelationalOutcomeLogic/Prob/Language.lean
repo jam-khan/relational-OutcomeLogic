@@ -267,6 +267,17 @@ theorem couple_while (sync : ∀ a b, R a b → (g a ↔ h b))
     (Prob.couple_onSupport fun _ _ r => r.2) (Prob.couple_onSupport fun _ _ r => r.2)
     body
 
+/-- Use an explicit invariant between a stronger entry relation and a weaker
+exit relation. Only the body premise is a program judgment. -/
+theorem couple_while_inv (I : α → β → Prop)
+    (init : ∀ a b, R a b → I a b)
+    (sync : ∀ a b, I a b → (g a ↔ h b))
+    (body : Derives (couple fun a b => I a b ∧ g a ∧ h b) c d (couple I))
+    (exit : ∀ a b, I a b → ¬ g a → ¬ h b → S a b) :
+    Derives (couple R) (.while g c) (.while h d) (couple S) :=
+  consequence (couple_mono init) (couple_while sync body)
+    (couple_mono fun a b r => exit a b r.1 r.2.1 r.2.2)
+
 /-- Verify a proposed output law by a local recurrence and a decreasing rank.
 The invariant adds the exits so far to the predicted output of the remaining
 states. The rank makes that remainder zero after finitely many rounds. -/
@@ -417,5 +428,16 @@ theorem prhl_while_right (g : β → Prop) {d : Cmd β}
     (hloss : LosslessOn (fun b => ∃ a, R a b) (.while g d)) :
     prhl R (sem .skip) (sem (.while g d)) (fun a b => R a b ∧ ¬ g b) :=
   prhl_symm (prhl_while_left (R := fun b a => R a b) g (prhl_symm hbody) hloss)
+
+-- Keep general loops folded. A false guard and known divergence are safe to simplify.
+attribute [relol_symexec] semLift_pure semLift_seq semLift_skip semLift_add semLift_smul
+  semLift_zero sem_skip sem_assign sem_sample sem_act sem_seq sem_choice
+  sem_while_neg sem_while_true
+  Weight.outcome_add Weight.outcome_empty Weight.outcome_bind Weight.outcome_pure
+  Weight.zero_bind Weight.bind_zero Weight.pure_bind Weight.bind_pure Weight.add_bind
+  Weight.smul_bind Weight.mass_pure Weight.mass_add Weight.mass_smul Weight.mass_zero
+  Weight.expectation_pure Weight.expectation_add Weight.expectation_smul Weight.expectation_zero
+  atom_pure_iff atomW_pure_iff one_smul zero_smul smul_smul zero_add add_zero one_mul mul_one
+  Bool.not_true Bool.not_false
 
 end RelOL.Prob

@@ -97,23 +97,6 @@ def exits : ℕ → Weight ℕ
   | 2 => (2 : ℝ≥0∞)⁻¹ • Weight.pure 0
   | _ + 3 => 0
 
-private theorem active_support (n a : ℕ) (ha : a ∈ Weight.support (active n)) :
-    a ≠ 0 := by
-  rcases n with _ | (_ | n)
-  · have : a = 2 := by simpa [active, Weight.support_pure] using ha
-    simp [this]
-  · have : a = 1 := by simpa [active, Weight.support_pure] using ha
-    simp [this]
-  · simp [active] at ha
-
-private theorem exits_support (n a : ℕ) (ha : a ∈ Weight.support (exits n)) :
-    ¬a ≠ 0 := by
-  rcases n with _ | (_ | (_ | n))
-  · simp [exits] at ha
-  · simpa [exits, Weight.support_pure] using ha
-  · simpa [exits, Weight.support_pure] using ha
-  · simp [exits] at ha
-
 /-- This is the complete one-iteration obligation consumed by the loop rule. -/
 theorem body_split (n : ℕ) :
     Weight.bind (active n) body = active (n + 1) + exits (n + 1) := by
@@ -148,69 +131,51 @@ theorem sup_exits_ne_sum : (⨆ n, exits n) ≠ (fun a => ∑' n, exits n a) := 
   simp only [iSup_apply, sup_exits_at_zero] at hz
   norm_num [Weight.pure_apply] at hz
 
-/-- The terminal law is derived from local splitting and additive convergence,
-without a direct unfolding or induction on the global loop semantics. -/
+/-- Two half-weight exits at the same state combine by addition. -/
+theorem overlapping_derivation :
+    Generic.Derives (exactly (Weight.pure 2) (Weight.pure 2))
+      (.while (fun a : ℕ => a ≠ 0) (.act body)) (.while (fun a : ℕ => a ≠ 0) (.act body))
+      (exactly (Weight.pure 0) (Weight.pure 0)) := by
+  refine Generic.Derives.consequence ?_
+    (Generic.Derives.while_exact active exits active exits ?_ ?_ ?_) ?_
+  · simp only [active, exits, Weight.outcome_add, add_zero, Generic.entail_refl]
+  · rintro (_ | _ | n) <;> rol_support [active] <;> simp
+  · rintro (_ | _ | _ | n) <;> rol_support [exits] <;> simp
+  · intro n
+    rol_step
+    rol_normalize [body_split]
+  · simp only [Weight.osum_eq_tsum, sum_exits, Generic.entail_refl]
+
+/-- The terminal law follows from soundness of the layer proof. -/
 theorem overlapping_quad :
     quadSem (fun μ => Weight.bind μ (loopSem (fun a : ℕ => a ≠ 0) body))
       (fun ν => Weight.bind ν (loopSem (fun a : ℕ => a ≠ 0) body))
       (exactly (Weight.pure 2) (Weight.pure 2))
-      (exactly (Weight.pure 0) (Weight.pure 0)) := by
-  have hloop := quad_while_fam (fun a : ℕ => a ≠ 0) (fun a : ℕ => a ≠ 0)
-    body body (φ := fun n => exactly (active n) (active n))
-    (ψ := fun n => exactly (exits n) (exits n))
-    (by
-      rintro n μ ν ⟨rfl, rfl⟩
-      exact ⟨(supportedIn_iff _ _).mpr (active_support n),
-        (supportedIn_iff _ _).mpr (active_support n)⟩)
-    (by
-      rintro n μ ν ⟨rfl, rfl⟩
-      exact ⟨(supportedIn_iff _ _).mpr (exits_support n),
-        (supportedIn_iff _ _).mpr (exits_support n)⟩)
-    (by
-      rintro n μ ν ⟨rfl, rfl⟩
-      change oplus _ _ (Weight.bind (active n) body) (Weight.bind (active n) body)
-      rw [body_split]
-      exact oplus_intro (exactly_self _ _) (exactly_self _ _))
-    (show SumConverges (fun n => exactly (exits n) (exits n))
-        (exactly (Weight.pure 0) (Weight.pure 0)) from by
-      simpa only [Weight.osum_eq_tsum, sum_exits] using SumConverges.exactly exits exits)
-  rintro μ ν ⟨rfl, rfl⟩
-  apply hloop
-  simpa only [active, exits, add_zero] using
-    oplus_intro (exactly_self (active 0) (active 0))
-      (exactly_self (exits 0) (exits 0))
+      (exactly (Weight.pure 0) (Weight.pure 0)) :=
+  overlapping_derivation.sound
 
 /-- A lossless body can stay active forever. -/
 theorem self_body_probability (s : Unit) : Weight.IsProbability (Weight.pure s) :=
   Weight.isProbability_pure s
 
-/-- The family rule correctly yields no terminating outcomes for an always-active
-lossless self-loop. Its convergence premise supplies no probability-one claim. -/
+/-- There are no exits, even though the body preserves mass. -/
+theorem self_loop_derivation :
+    Generic.Derives (exactly (Weight.pure ()) (Weight.pure ()))
+      (.while (fun _ : Unit => True) (.act (Weight.pure : Unit → Weight Unit)))
+      (.while (fun _ : Unit => True) (.act (Weight.pure : Unit → Weight Unit))) (exactly 0 0) := by
+  let active : ℕ → RAssn Unit Unit := fun _ => exactly (Weight.pure ()) (Weight.pure ())
+  let exits : ℕ → RAssn Unit Unit := fun _ => exactly 0 0
+  apply Generic.Derives.pre (P := oplus (active 0) (exits 0))
+  · simp only [active, exits, Generic.oplus_exactly, Weight.outcome_add, add_zero,
+      Generic.entail_refl]
+  rol_vcg (active := active) (exits := exits)
+  rol_normalize [active, exits]
+
 theorem self_loop_quad :
     quad (exactly (Weight.pure ()) (Weight.pure ()))
       (loopSem (fun _ : Unit => True) (Weight.pure : Unit → Weight Unit))
-      (loopSem (fun _ : Unit => True) (Weight.pure : Unit → Weight Unit)) (exactly 0 0) := by
-  have hloop := quad_while_fam (fun _ : Unit => True) (fun _ : Unit => True)
-    (Weight.pure : Unit → Weight Unit) Weight.pure
-    (φ := fun _ => exactly (Weight.pure ()) (Weight.pure ()))
-    (ψ := fun _ => exactly 0 0)
-    (fun _ _ _ _ => ⟨(supportedIn_iff _ _).mpr fun _ _ => trivial,
-      (supportedIn_iff _ _).mpr fun _ _ => trivial⟩)
-    (by
-      rintro n μ ν ⟨rfl, rfl⟩
-      exact ⟨(supportedIn_iff _ _).mpr (by simp), (supportedIn_iff _ _).mpr (by simp)⟩)
-    (by
-      rintro n μ ν ⟨rfl, rfl⟩
-      simpa only [Weight.outcome_bind, Weight.bind_pure, add_zero] using
-        oplus_intro (exactly_self (Weight.pure ()) (Weight.pure ()))
-          (exactly_self (0 : Weight Unit) (0 : Weight Unit)))
-    (show SumConverges (fun _ : ℕ => exactly (0 : Weight Unit) (0 : Weight Unit))
-        (exactly 0 0) from by rol_converges)
-  rintro μ ν ⟨rfl, rfl⟩
-  apply hloop
-  simpa only [add_zero] using
-    oplus_intro (exactly_self (Weight.pure ()) (Weight.pure ()))
-      (exactly_self (0 : Weight Unit) (0 : Weight Unit))
+      (loopSem (fun _ : Unit => True) (Weight.pure : Unit → Weight Unit)) (exactly 0 0) :=
+  self_loop_derivation.sound
 
 /-- The left program remains active only before its first assignment. -/
 def leftActive (n : ℕ) : Weight Bool :=
@@ -220,58 +185,32 @@ def leftActive (n : ℕ) : Weight Bool :=
 def leftExits (n : ℕ) : Weight Bool :=
   if n = 1 then Weight.pure false else 0
 
-/-- Both loop bodies are lossless, yet only the left loop terminates. This
-instantiates the command-language family rule with a postcondition that no
-exact coupling can satisfy: the two terminal masses are one and zero. -/
+/-- The assignment exits on the first iteration. The skip loop stays active.
+The exact exit families yield different total masses. -/
+theorem unequal_termination_derivation :
+    Generic.Derives (exactly (Weight.pure true) (Weight.pure true))
+      (.while (fun b : Bool => b = true) (.assign fun _ => false))
+      (.while (fun b : Bool => b = true) .skip) (massEq 1 0) := by
+  classical
+  refine Generic.Derives.consequence ?_ (Generic.Derives.while_exact
+    leftActive leftExits (fun _ => Weight.pure true) (fun _ => 0) ?_ ?_ ?_) ?_
+  · simp [leftActive, leftExits, Generic.entail_refl]
+  · intro n
+    by_cases hn : n = 0 <;> rol_support [leftActive, hn]
+  · intro n
+    by_cases hn : n = 1 <;> rol_support [leftExits, hn]
+  · intro n
+    rol_vcg
+    by_cases hn : n = 0 <;> simp [leftActive, leftExits, hn, exactly]
+  · refine Generic.exactly_entail_iff.mpr ?_
+    simp [Weight.osum_eq_tsum, massEq, Weight.mass, leftExits, ite_apply, Weight.pure_apply]
+
 theorem unequal_termination_quad :
     quad (exactly (Weight.pure true) (Weight.pure true))
       (sem (.while (fun b : Bool => b = true) (.assign fun _ => false) : Cmd Bool))
       (sem (.while (fun b : Bool => b = true) .skip : Cmd Bool))
-      (massEq 1 0) := by
-  classical
-  have hconv : SumConverges (fun n => exactly (leftExits n) (0 : Weight Bool))
-      (massEq 1 0) := by
-    rol_converges
-    simp [Weight.osum_eq_tsum, massEq, Weight.mass, leftExits, ite_apply, Weight.pure_apply]
-  have hloop := quad_while_fam (fun b : Bool => b = true) (fun b : Bool => b = true)
-    (sem (.assign fun _ => false : Cmd Bool)) (sem (.skip : Cmd Bool))
-    (φ := fun n => exactly (leftActive n) (Weight.pure true))
-    (ψ := fun n => exactly (leftExits n) (0 : Weight Bool))
-    (by
-      rintro n μ ν ⟨rfl, rfl⟩
-      refine ⟨(supportedIn_iff _ _).mpr ?_, (supportedIn_iff _ _).mpr ?_⟩
-      · intro a ha
-        by_cases hn : n = 0
-        · simpa [leftActive, hn, Weight.support_pure] using ha
-        · simp [leftActive, hn] at ha
-      · intro b hb
-        simpa [Weight.support_pure] using hb)
-    (by
-      rintro n μ ν ⟨rfl, rfl⟩
-      refine ⟨(supportedIn_iff _ _).mpr ?_, (supportedIn_iff _ _).mpr ?_⟩
-      · intro a ha
-        by_cases hn : n = 1
-        · have : a = false := by simpa [leftExits, hn, Weight.support_pure] using ha
-          simp [this]
-        · simp [leftExits, hn] at ha
-      · simp)
-    (by
-      intro n
-      rintro μ ν ⟨rfl, rfl⟩
-      by_cases hn : n = 0
-      · subst n
-        simpa [Weight.outcome_bind, leftActive, leftExits] using
-          oplus_intro (exactly_self (leftActive 1) (Weight.pure true))
-            (exactly_self (leftExits 1) (0 : Weight Bool))
-      · simpa [Weight.outcome_bind, leftActive, leftExits, hn] using
-          oplus_intro (exactly_self (leftActive (n + 1)) (Weight.pure true))
-            (exactly_self (leftExits (n + 1)) (0 : Weight Bool)))
-    hconv
-  rintro μ ν ⟨rfl, rfl⟩
-  apply hloop
-  simpa [leftActive, leftExits] using
-    oplus_intro (exactly_self (leftActive 0) (Weight.pure true))
-      (exactly_self (leftExits 0) (0 : Weight Bool))
+      (massEq 1 0) :=
+  unequal_termination_derivation.sound
 
 /-- The unequal-mass contract is beyond every exact-coupling postcondition,
 regardless of the chosen state relation. -/
@@ -280,9 +219,7 @@ theorem unequal_termination_no_coupling (R : Bool → Bool → Prop) :
       (sem (.while (fun b : Bool => b = true) (.assign fun _ => false) : Cmd Bool) true)
       (sem (.while (fun b : Bool => b = true) .skip : Cmd Bool) true) := by
   intro h
-  have hm := unequal_termination_quad _ _
-    (exactly_self (Weight.pure true) (Weight.pure true))
-  simp only [Weight.outcome_bind, Weight.pure_bind, massEq] at hm
+  have hm := Generic.quad_pure_iff.mp unequal_termination_quad
   have heq := h.mass_eq
   rw [hm.1, hm.2] at heq
   exact one_ne_zero heq
@@ -346,22 +283,11 @@ theorem partial_return_seq_contract :
       (fun _ => 2) (fun _ => 2) (fun _ => 0) (fun _ => 0) := by
   have hfirst : CostQuad initial halfReturn halfReturn returned
       (fun _ => 2) (fun _ => 2) (fun _ => 2) (fun _ => 2) := by
-    apply CostQuad.of_pointwise
-    · rintro μ ν ⟨rfl, rfl⟩
-      exact ⟨Weight.pure_bind _ _, Weight.pure_bind _ _⟩
-    · intro s
-      norm_num [CostedKernel.wp, halfReturn, Weight.expectation_smul,
-        Weight.expectation_pure, half_two]
-    · intro s
-      norm_num [CostedKernel.wp, halfReturn, Weight.expectation_smul,
-        Weight.expectation_pure, half_two]
+    rol_vcg <;> norm_num [CostedKernel.wp, initial, returned, halfReturn, exactly,
+      Weight.expectation_smul, Weight.expectation_pure, half_two]
   have hlast : CostQuad returned finish finish returned
       (fun _ => 2) (fun _ => 2) (fun _ => 0) (fun _ => 0) := by
-    apply CostQuad.of_pointwise
-    · intro μ ν h
-      simpa only [finish, Weight.outcome_bind, Weight.bind_pure] using h
-    · intro s; simp [CostedKernel.wp, finish]
-    · intro s; simp [CostedKernel.wp, finish]
+    rol_vcg <;> simp [CostedKernel.wp, finish]
   exact hfirst.seq hlast
 
 /-- The composition's concrete expected cost agrees with that budget. -/

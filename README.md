@@ -7,7 +7,9 @@ model, outcomes are sets of reachable states. In `Prob`, they are discrete
 weights, so assertions can distinguish programs with the same possible results
 but different probabilities.
 
-The [theorem index](docs/theorem-index.md) links to the rules, examples and
+Read the [proof walkthrough](docs/walkthrough.md) to follow a goal from the
+first tactic to a checked result, including both ML case studies. The
+[theorem index](docs/theorem-index.md) links to the rules, examples and
 [renames](docs/theorem-index.md#renames). The package is `RelationalOutcomeLogic`.
 Most declarations live in `RelOL`, with unary Outcome Logic in `OL`.
 
@@ -61,8 +63,6 @@ example (k : Bool → Weight Bool) :
 end RelOL.Prob
 ```
 
-
-
 `rol_step` works backward through the two final assignments. It infers that
 the sampled values must have equal negations. `rol_sample` supplies the joint
 that draws the same value on both sides. The last line uses soundness to
@@ -111,6 +111,10 @@ the two meanings of `couple` distinct. The tactics do not import completeness.
 | --- | --- |
 | `rol_step` | Apply one rule based on the commands and assertions. |
 | `rol` | Repeat rule applications and try to solve the resulting side conditions. |
+| `rol_vcg` | Generate conditions for `Derives`, `quad`, `quadSem` and `CostQuad`. On unmatched loop-free commands it computes the two fragments independently. |
+| `rol_quad` | Take one kernel, transformer or cost rule and simplify its local obligations. |
+| `rol_compute` | Go directly to the obligations on the two computed kernels. |
+| `symexec [defs]` | Simplify semantic goals about concrete stores or weighted outcomes. |
 | `rol_seq I` | Supply an intermediate assertion when the suffix needs a hint. |
 | `rol_sample proof` | Supply a statewise coupling for a pair of samples. |
 | `rol_rnd e` | Pair draws with a bijection. Prove that weights match and the outputs are related on the support. |
@@ -129,16 +133,68 @@ additive pieces. `existsA` hides a shared witness. `onSupport` bounds every
 reachable state. `Prob.expectationLe` bounds terminal expectations separately
 on each side. Its bounds scale with the weights.
 
-For a synchronized probability loop, `Derives.couple_while` needs guard
+When each side has its own support invariant, `Derives.while_support` splits
+both inputs by their guards. The guards can disagree. For a synchronized
+probability loop, `Derives.couple_while` needs guard
 agreement and a derivation for the body. For loops with different stopping
 times, `Derives.while_ranked` verifies a proposed output law using a local
 recurrence and a strictly decreasing natural number. The family rule also
 works for unbounded retries.
 
 [The derivation check](scripts/DerivationGate.lean) follows the Lean dependencies
-of fourteen proofs in the examples below, including their helper lemmas. It rejects
+of 23 example proofs, including their helper lemmas. It rejects
 dependencies on the completeness module, `Derives.sound`, `sem`, `loopSem` and
 `loopIter`. The examples use soundness afterwards to expose semantic contracts.
+
+### Generating verification conditions
+
+`rol_vcg` uses [execution certificates](RelationalOutcomeLogic/Generic/Execution.lean)
+to handle different command shapes. For coupling goals it suffices to check
+the results on related states. The [grammar example](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Structured.lean)
+reduces a direct sample against a sample followed by a conditional to an
+equality of weights. The remaining proof splits the input by the guard.
+
+For synchronized probability loops, give the relation at the guard test.
+Here equality suffices even though the precondition also bounds the counter.
+
+```lean
+import RelationalOutcomeLogic.Tactics
+open RelOL
+
+example :
+    Generic.Derives (Generic.couple (fun a b : ℕ => a = b ∧ a ≤ 10) : Prob.RAssn ℕ ℕ)
+      (.while (· > 0) (.assign (· - 1))) (.while (· > 0) (.assign (· - 1)))
+      (Generic.couple fun a b => a = 0 ∧ b = 0) := by
+  rol_vcg (invariant := Eq)
+```
+
+For the family rule use `rol_vcg (active := φ) (exits := ψ)`. The tactic
+checks the body and tries the closure rules. Any remaining guard, coupling
+or convergence goals need proofs. Use `rol_seq` to separate multiple loops.
+`relol`, `relol_step` and `relol_vcg` are the long spellings.
+
+### Proofs about kernels
+
+A sampler may take a history and return a trace. Use `Generic.quad` when the
+output types change. For `lifted B` the right input is reconstructed from the
+left by `B`. In this example the proof reduces to one equation for each
+Boolean input. The output type is a natural number.
+
+```lean
+import RelationalOutcomeLogic.Tactics
+open RelOL
+
+example (B : Bool → Weight Unit) (f : Bool → Weight ℕ) (g : Unit → Weight ℕ)
+    (step : ∀ b, Weight.bind (B b) g = f b) :
+    Generic.quad (Generic.lifted B) f g (Generic.lifted Weight.pure) := by
+  rol_vcg
+```
+
+[Parallel sampling](RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Proof.lean)
+uses both proof styles. `accounting_derivation` verifies the two loops as
+commands. `run_quad` uses a ranked observation to relate the entire output
+laws. The [walkthrough](docs/walkthrough.md#parallel-sampling) explains where
+the two facts meet.
 
 ### Loop exits
 
@@ -161,6 +217,7 @@ writes and keeps facts about untouched variables. For instance, each program
 updates a different counter and preserves its owner.
 
 ```lean
+import RelationalOutcomeLogic.Tactics
 open RelOL
 
 example : Generic.Derives ⌈x = y' ∧ owner = owner'⌉
@@ -217,11 +274,46 @@ proves that these certificates are complete under the following hypotheses.
 
 For commands with finite state spaces and probability outputs on related inputs,
 [`not_derives_couple_iff_bugCert`](RelationalOutcomeLogic/Expressivity.lean)
-adds a related input pair to the certificate. The proofs establish existence.
-They provide no executable search procedure. The
+adds a related input pair to the certificate. The
 [examples](RelationalOutcomeLogic/Examples/Expressivity.lean) show why
 divergence can require a reverse certificate and why infinitely many
 zero-weight neighbors can defeat an unrestricted finite cover.
+
+## Running finite programs and checking witnesses
+
+[`Prob.Finite.Program`](RelationalOutcomeLogic/Prob/Finite.lean) uses finite
+state spaces, Boolean guards and exact nonnegative rational weights. `run`
+computes a row from one state. `executes` derives the action of `toCmd` on
+every input weight. Choice adds rows. `truncate` counts guard tests and drops
+unfinished paths, so its result describes only the bounded unfolding.
+
+In the [three-token example](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Structured.lean)
+the grammar forbids token 2. Accepting token 0 already fills its target
+probability of 1/2. Redrawing from the target on a forbidden proposal leaves
+token 1 with only 1/4. Both outputs still have unit mass and the same support.
+This models one branch of [vLLM issue 60451](https://github.com/vllm-project/vllm/issues/60451).
+The general theorem `guard_correct_iff` assumes that the target gives forbidden
+tokens zero mass and the draft gives each allowed token at most its target
+mass. In this case, any positive chance of rejection forces the fallback to
+be the normalized residual. With zero rejection mass the fallback is irrelevant.
+
+```lean
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Structured
+open RelOL.Prob.Speculative.Structured
+
+#eval compareOutputs faulty
+-- deficit — left [1] has mass 1/2, right [1] has mass 1/4
+#eval compareOutputs corrected
+-- joint [(0, 0) ↦ 1/2, (1, 1) ↦ 1/2]
+```
+
+[`search R μ ν xs ys`](RelationalOutcomeLogic/Prob/CertificateSearch.lean)
+tries a greedy joint in the supplied order, then searches subsets of the
+first eight entries per list by default for a deficit in either direction.
+It checks both marginals, support and event covers against the full state
+spaces. A poor order or a small search budget can give `unknown`.
+Use `Result.coupled` or `Result.refutes` with `by decide +kernel` to turn a
+verdict into a proof. The search is incomplete even on finite inputs.
 
 ## Expressivity
 
@@ -257,6 +349,7 @@ assign at least half their mass to false. The additive assertion
 | [Rejection sampling](RelationalOutcomeLogic/Examples/Probability/RejectionSampling.lean) | Derive the joint law of retry counts and accepted values once, then reuse it for two cost budgets. |
 | [Prefetching](RelationalOutcomeLogic/Examples/Probability/Prefetching.lean) | Reconstruct the reference law through silent steps and retries. |
 | [Speculative decoding](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Case.lean) | Verify the output law and work budget, then see how packet sizes can reveal the draft model. |
+| [Grammar masks](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Structured.lean) | Find a biased fallback and certify the corrected sampler. |
 | [Parallel sampling](RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Case.lean) | Prove the population law and expected work for launch-order collection. Committing in completion order can bias the answer. |
 
 In the two larger studies, `Case.lean` summarizes the results and assumptions.
@@ -279,8 +372,9 @@ Algebra/      Outcome      outcome and iteration models, countable sums
 Generic/      Assertions   relational assertions, ⊕
               Rules        the judgment, structural rules, finite cases
               Loops        loop semantics, the outcome-family rule, bounded recursion
-              Language     commands and their rules
+              Language     commands and their rules, shared `symexec` tactic
               ProofSystem  inductive derivations, soundness and derived rules
+              Execution    exact kernels derived by syntax-directed rules
               Completeness exact runs, relative completeness and derivable counterexamples
               Coupling     couplings as assertions, pRHL
               Refutation   falsification, denial, mass-deficit and bug certificates
@@ -288,7 +382,7 @@ Generic/      Assertions   relational assertions, ⊕
               Asynchronous    asynchronous and synchronous loop couplings
 Set/          Model        powerset outcomes, sets as Boolean weights, exceptions
               Assertions   atoms and couplings
-              Language     commands, the judgment notation, `symexec`
+              Language     commands, the judgment notation and store syntax
               Rules        Set instances of derived rules, coupling rules, asynchronous loops
               Frame        write sets, stable predicates and paired assignment substitution
               Metatheory   failure modes, certificates, completeness of sequencing
@@ -296,6 +390,8 @@ Prob/         Model        probability weights, expectation, restriction
               Assertions   mass and expectation, couplings, limit closure
               FiniteCoupling  weighted Hall theorem and complete finite-support certificates
               Language     sampling, normalization, synchronized and ranked loop rules
+              Finite       executable rational programs and their interpretation
+              CertificateSearch  checked joints and finite event deficits
               Sampling     shared draws, bijections and independent sample reordering
               Approximate  additive couplings, failure events and probability gaps
               Cost         expected cost, potential bounds and equalities, termination, CostQuad

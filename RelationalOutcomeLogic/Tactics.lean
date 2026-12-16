@@ -1,4 +1,6 @@
+import RelationalOutcomeLogic.Generic.Execution
 import RelationalOutcomeLogic.Prob.Sampling
+import RelationalOutcomeLogic.Prob.Cost
 import RelationalOutcomeLogic.Prob.Approximate
 import RelationalOutcomeLogic.Set.Frame
 
@@ -10,6 +12,11 @@ steps and tries to discharge simple entailments. Give a missing intermediate
 assertion with `rol_seq`, or supply the two loop families with `rol_while`.
 The other tactics simplify the resulting mathematical obligations. The default
 simplification sets contain no command semantics or completeness theorem.
+
+`rol_vcg` falls back to exact execution for loop-free fragments that do not
+align structurally. An explicit coupling invariant or two indexed families
+let it continue through a loop. For kernels and outcome transformers it uses
+`rol_quad` to expose local obligations. It never guesses an invariant or a joint.
 -/
 
 namespace RelOL
@@ -84,13 +91,14 @@ macro_rules
   | `(tactic| rol_support [$ts,*]) =>
     `(tactic| (try refine Generic.exactly_entail_iff.mpr ?_);
       simp only [$ts,*, Generic.entail, Generic.onSupport, Generic.exactly,
-        set_supportedIn_iff, Algebra.Weighted.supportedIn_iff, Algebra.Weighted.pushforward,
+        set_supportedIn_iff, set_pure_eq, Weight.outcome_pure, Algebra.Weighted.supportedIn_iff,
+        Algebra.Weighted.pushforward,
         Weight.forall_support_smul, Weight.forall_support_add, Weight.forall_support_bind,
         Weight.mem_support_restrict_iff, Weight.support_zero, Weight.support_pure,
         Set.mem_singleton_iff, Set.notMem_empty,
         and_imp, forall_eq, forall_eq', true_and, and_true, implies_true, forall_const,
         false_implies, not_false_eq_true, not_true_eq_false, Bool.false_eq_true,
-        Bool.true_eq_false, reduceCtorEq])
+        Bool.true_eq_false, reduceCtorEq, if_true, if_false])
 
 /-- Normalize local outcome algebra without expanding a kernel into scalar sums. -/
 syntax "rol_normalize" (" [" (simpStar <|> simpErase <|> simpLemma),* "]")? : tactic
@@ -178,8 +186,10 @@ macro "rol_step" : tactic =>
     | apply Generic.Derives.skip_of_entail
     | with_reducible refine Generic.Derives.both_post ?_ ?_
     | apply Generic.Derives.couple_while
+    | apply Generic.Derives.while_support
     | apply Generic.Derives.couple_ite
     | apply Generic.Derives.ite
+    | apply Generic.Derives.couple_set_choice
     | apply Generic.Derives.couple_choice
     | apply Generic.Derives.choice
     | apply Generic.Derives.split
@@ -193,6 +203,7 @@ macro "rol_step" : tactic =>
     | apply Generic.Derives.couple_assign
     | apply Generic.Derives.assign_atom
     | apply Generic.Derives.assign_atomW
+    | apply Generic.Derives.couple_set_assign
     | apply Generic.Derives.couple_set_act
     | exact Generic.Derives.sample_id _
     | apply Generic.Derives.couple_act
@@ -217,6 +228,92 @@ macro "rol" : tactic =>
     | rol_entail
     | solve | rol_support
     | solve | rol_normalize
-    | solve | simp_all)
+    | solve | simp_all
+    | solve | simp [Algebra.Weighted.coupled_eq_iff])
+
+/-- Synthesize the kernel in an `Executes` goal by traversing the command.
+An opaque command needs a certificate in the local context. -/
+syntax "rol_exec" : tactic
+
+macro_rules
+  | `(tactic| rol_exec) =>
+    `(tactic| first
+      | assumption
+      | exact Generic.Executes.skip
+      | exact Generic.Executes.act
+      | apply Generic.Executes.seq <;> rol_exec
+      | apply Generic.Executes.choice <;> rol_exec
+      | classical
+        apply Generic.Executes.ite <;> rol_exec)
+
+/-- Compute the two kernels independently. Exact inputs and coupling
+assertions give smaller obligations than the general implication. -/
+macro "rol_compute" : tactic =>
+  `(tactic| (
+    first
+      | apply Generic.Executes.from_exact
+      | apply Generic.Executes.coupling
+      | apply Generic.Executes.derive
+    case left => rol_exec
+    case right => rol_exec
+    try rol_normalize [ite_self, Bool.not_true, Bool.not_false, Algebra.Weighted.coupled_eq_iff]))
+
+/-- Apply one outcome rule. Fixed inputs yield an output assertion. Coupling
+and reconstruction yield local obligations, including for changing state types.
+Cost contracts produce an outcome judgment and two pointwise budgets. -/
+macro "rol_quad" : tactic =>
+  `(tactic| focus
+    first
+      | refine Prob.CostQuad.of_pointwise ?_ ?_ ?_
+      | refine Generic.quad_guardedInput_iff.mpr ?_
+      | refine Generic.quad_pure_iff.mpr ?_
+      | refine Generic.quad_exactly_iff.mpr ?_
+      | refine (Generic.quadSem_exactly_iff ..).mpr ?_
+      | refine quadSem_couple_lift_iff.mpr ?_
+      | refine quadSem_coupleL_lift_iff.mpr ?_
+      | refine quadSem_atom_iff.mpr ?_
+      | refine Prob.quad_sample_map ?_
+      | refine Generic.quad_lifted ?_
+      | refine Generic.quad_couple ?_
+      | with_reducible refine Generic.quad_both ?_ ?_
+      | with_reducible refine Generic.quad_split ?_ ?_
+    all_goals try rol_normalize [Algebra.Weighted.coupled_eq_iff])
+
+/-- Generate verification conditions, falling back to independent execution
+when the structural rules stop. Supply a relation for a synchronized loop
+or active and exit families for the general loop rule. -/
+syntax "rol_vcg" : tactic
+syntax "rol_vcg" " (" &"invariant" " := " term ")" : tactic
+syntax "rol_vcg" " (" &"active" " := " term ")" " (" &"exits" " := " term ")" : tactic
+
+macro_rules
+  | `(tactic| rol_vcg) => `(tactic| repeat1' first | rol_quad | rol | rol_compute)
+  | `(tactic| rol_vcg (invariant := $r)) =>
+    `(tactic| (first
+      | refine Generic.Derives.couple_while_inv $r ?_ ?_ ?_ ?_
+      | refine Generic.Derives.seq ?_
+          (Generic.Derives.couple_while_inv $r (fun _ _ h => h) ?_ ?_ ?_)
+      | refine Generic.Derives.seq (Generic.Derives.pre (Generic.couple_mono ?_)
+          (Generic.Derives.couple_while (R := $r) ?_ ?_)) ?_
+      | refine Generic.Derives.seq ?_ (Generic.Derives.seq
+          (Generic.Derives.couple_while (R := $r) ?_ ?_) ?_)
+      | refine Generic.Derives.seq (Generic.Derives.seq ?_
+          (Generic.Derives.couple_while (R := $r) ?_ ?_)) ?_) <;> try rol_vcg)
+  | `(tactic| rol_vcg (active := $a) (exits := $e)) =>
+    `(tactic| rol_while ($a) ($e) <;> (try intro) <;>
+      first | exact fun _ _ h => h.2 | rol_vcg | skip)
+
+/-- Long spelling of `rol_step`. -/
+macro "relol_step" : tactic => `(tactic| rol_step)
+
+/-- Enter proof mode using the structural rules. -/
+macro "relol" : tactic => `(tactic| rol)
+
+/-- Long spelling of `rol_vcg`, including its optional loop annotations. -/
+macro "relol_vcg" : tactic => `(tactic| rol_vcg)
+macro "relol_vcg" " (" &"invariant" " := " r:term ")" : tactic =>
+  `(tactic| rol_vcg (invariant := $r))
+macro "relol_vcg" " (" &"active" " := " a:term ")" " (" &"exits" " := " e:term ")" : tactic =>
+  `(tactic| rol_vcg (active := $a) (exits := $e))
 
 end RelOL

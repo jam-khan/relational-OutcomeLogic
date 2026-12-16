@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Set.Metatheory
+import RelationalOutcomeLogic.Tactics
 
 /-!
 # Noninterference
@@ -149,13 +150,13 @@ theorem not_NI_secProg : ¬ NI secProg := by
   have hbad := atom_pair_elim hpost h0 h1
   simp [L] at hbad
 
-/-- Coupling-NI accepts it, by C-Choice over C-Assign: branch `i` pairs with branch `i`. -/
-theorem CNI_secProg : CNI secProg :=
-  quad_choice_couple
-    (quad_consequence (couple_mono fun _ _ _ => by simp [L]) (quad_assign_couple "low" "low" _ _)
-      fun _ _ h => h)
-    (quad_consequence (couple_mono fun _ _ _ => by simp [L]) (quad_assign_couple "low" "low" _ _)
-      fun _ _ h => h)
+/-- Pair the branches by their public result and substitute the two assignments. -/
+theorem secProg_derivation :
+    Generic.Derives (couple L) secProg secProg (couple L) := by
+  rol_vcg <;> simp [L]
+
+/-- Coupling-NI accepts the program by soundness of the command proof. -/
+theorem CNI_secProg : CNI secProg := secProg_derivation.sound
 
 /-- Coupling-NI still rejects the leaky `prog`. -/
 theorem not_CNI_prog : ¬ CNI prog := by

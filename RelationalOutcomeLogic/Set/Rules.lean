@@ -128,6 +128,12 @@ theorem Generic.Derives.couple_set_act {R S : α → β → Prop}
     Generic.Derives (RelOL.couple R) (.act k) (.act l) (RelOL.couple S) :=
   .act (fun _ _ hp => couple_bind hp step)
 
+/-- Bitotal coupling of deterministic updates follows by substitution. -/
+theorem Generic.Derives.couple_set_assign {R S : α → β → Prop} {f : α → α} {g : β → β}
+    (step : ∀ a b, R a b → S (f a) (g b)) :
+    Generic.Derives (RelOL.couple R) (.assign f) (.assign g) (RelOL.couple S) :=
+  couple_set_act fun a b h => couple_singleton_iff.mpr (step a b h)
+
 /-- C-Lift: over Kleisli lifts a coupling quadruple is exactly its singleton instances. -/
 theorem quadSem_couple_lift_iff {r : α → β → Prop} {r' : γ → δ → Prop}
     {k : α → Set γ} {k' : β → Set δ} :
@@ -161,6 +167,14 @@ theorem quadSem_atom_iff {r : α → β → Prop} {r' : γ → δ → Prop}
     obtain ⟨y, hy, hv⟩ := mem_kleisli.mp hv
     exact (h x y (hall x hx y hy)).2.2 u hu v hv
 
+/-- A strong product judgment on singleton inputs provides a matching
+partner for every outcome. Lift the result to all bitotally coupled inputs. -/
+theorem quadSem_couple_of_atom {r : α → β → Prop} {s : γ → δ → Prop}
+    {k : α → Set γ} {l : β → Set δ}
+    (h : quadSem (kleisli k) (kleisli l) (atom r) (atom s)) :
+    quadSem (kleisli k) (kleisli l) (couple r) (couple s) :=
+  quadSem_couple_lift_iff.mpr fun x y hr => couple_of_atom _ _ (quadSem_atom_iff.mp h x y hr)
+
 /-- Two deterministic updates reduce a product atom to a statewise implication. -/
 theorem Generic.Derives.assign_atom {R S : α → β → Prop} {f : α → α} {g : β → β}
     (step : ∀ a b, R a b → S (f a) (g b)) :
@@ -176,7 +190,7 @@ theorem Generic.Derives.seq_assign_atom {P : RelOL.RAssn α β} {S : α → β �
 
 section Coupling
 
-variable {r r' : State → State → Prop} {c c' c₁ c₂ c₁' c₂' : Cmd} {b b' : State → Prop}
+variable {r r' : State → State → Prop} {c c' c₁ c₂ c₁' c₂' : RelOL.Cmd} {b b' : State → Prop}
 
 /-- A coupling quadruple holds iff it holds from every related pair of states. -/
 theorem quad_couple_lift_iff :
@@ -215,6 +229,14 @@ theorem quad_assign_couple (x x' : String) (e e' : State → Int) :
 private theorem oplus_couple_self (r : α → β → Prop) : couple r ⊕ₒ couple r ⟹ₒ couple r := by
   rw [oplus_couple_eq]
   exact couple_mono fun _ _ h => h.elim id id
+
+/-- Pair the branches of a set choice and merge the two bitotal couplings. -/
+theorem Generic.Derives.couple_set_choice {R S : α → β → Prop}
+    {a b : Generic.Cmd Set α} {a' b' : Generic.Cmd Set β}
+    (left : Generic.Derives (RelOL.couple R) a a' (RelOL.couple S))
+    (right : Generic.Derives (RelOL.couple R) b b' (RelOL.couple S)) :
+    Generic.Derives (RelOL.couple R) (.choice a b) (.choice a' b') (RelOL.couple S) :=
+  (choice left right).post (oplus_couple_self S)
 
 /-- C-Choice: Choice followed by the `⊕`-collapse; the post needs no `⊕`. -/
 theorem quad_choice_couple (h₁ : ⦃couple r⦄ c₁ ~ c₁' ⦃couple r'⦄)

@@ -1,4 +1,4 @@
-import RelationalOutcomeLogic.Generic.ProofSystem
+import RelationalOutcomeLogic.Generic.Execution
 import RelationalOutcomeLogic.Generic.Refutation
 
 /-!
@@ -23,25 +23,6 @@ variable {M : Type u → Type v} [OutcomeModel M] [∀ α, CompleteLattice (M α
 variable [IterationModel M] {α β : Type u}
 
 namespace Derives
-
-omit [IterationModel M] in
-private theorem exact_ite (g : α → Prop) (c d : Cmd M α) (x : M α)
-    (yes : ∀ z, Derives (exactly z z) c c (exactly (bind z (sem c)) (bind z (sem c))))
-    (no : ∀ z, Derives (exactly z z) d d (exactly (bind z (sem d)) (bind z (sem d)))) :
-    Derives (exactly x x) (.ite g c d) (.ite g c d)
-      (exactly (bind x (sem (.ite g c d))) (bind x (sem (.ite g c d)))) := by
-  let t := filter g x
-  let f := filter (fun a => ¬ g a) x
-  have ht : SupportedIn g t := supportedIn_filter _ _
-  have hf : SupportedIn (fun a => ¬ g a) f := supportedIn_filter _ _
-  have partition : add t f = x := filter_partition g x
-  have pos : entail (exactly t t) (onSupport g g) := exactly_entail_iff.mpr ⟨ht, ht⟩
-  have neg : entail (exactly f f) (onSupport (fun a => ¬ g a) (fun a => ¬ g a)) :=
-    exactly_entail_iff.mpr ⟨hf, hf⟩
-  have proof := Derives.ite (g := g) (h := g) pos neg (yes t) (no f)
-  rw [oplus_exactly, oplus_exactly, partition, ← bind_sem_ite_pos ht c d,
-    ← bind_sem_ite_neg hf c d, ← add_bind, partition] at proof
-  exact proof
 
 /-- All outcomes reaching the guard test in round `n`, before splitting. -/
 private noncomputable def rounds (g : α → Prop) (k : α → M α) (x : M α) : ℕ → M α
@@ -71,20 +52,13 @@ private theorem exact_while (g : α → Prop) (c : Cmd M α) (x : M α)
 /-- Structural induction derives the exact result on an arbitrary input outcome. -/
 theorem exact_run (c : Cmd M α) (x : M α) :
     Derives (exactly x x) c c (exactly (bind x (sem c)) (bind x (sem c))) := by
+  classical
   induction c generalizing x with
-  | skip =>
-    rw [sem_skip, OutcomeModel.bind_pure]
-    exact skip _
-  | act k => exact act_exact x x k k
-  | seq c d ih jh =>
-    have proof := seq (ih x) (jh (bind x (sem c)))
-    rw [OutcomeModel.bind_assoc] at proof
-    exact proof
-  | choice c d ih jh =>
-    have proof := choice (ih x) (jh x)
-    rw [oplus_exactly, ← bind_add] at proof
-    exact proof
-  | ite g c d ih jh => exact exact_ite g c d x ih jh
+  | skip => exact Executes.skip x
+  | act k => exact Executes.act x
+  | seq c d ih jh => exact Executes.seq (k := sem c) (l := sem d) ih jh x
+  | choice c d ih jh => exact Executes.choice (k := sem c) (l := sem d) ih jh x
+  | ite g c d ih jh => exact Executes.ite (g := g) (k := sem c) (l := sem d) ih jh x
   | «while» g c ih => exact exact_while g c x ih
 
 /-- Relative completeness for arbitrary predicates on outcomes. The final

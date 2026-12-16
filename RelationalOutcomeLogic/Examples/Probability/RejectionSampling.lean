@@ -186,19 +186,17 @@ theorem loop_contract (q : ℝ≥0∞) (accepted : Weight α) :
       (exactly (jointLeft q accepted) (jointRight q accepted)) :=
   (loop_derivation q accepted).sound
 
+private theorem initial_split (q : ℝ≥0∞) (accepted : Weight α) :
+    oplus (active q 0) (exited q accepted 0)
+      (Weight.pure (0, none)) (Weight.pure (.inl 0)) := by
+  simp only [active, exited, activeLeft, activeRight, exitLeft, exitRight,
+    Generic.oplus_exactly, Weight.outcome_add, pow_zero, one_smul, add_zero, exactly_self]
+
 /-- The actual loops produce the full geometric/accepted-value joint law. -/
 theorem runs_eq_joint (q : ℝ≥0∞) (accepted : Weight α) :
     leftRun q accepted = jointLeft q accepted ∧
-      rightRun q accepted = jointRight q accepted := by
-  have hinit : oplus (active q 0) (exited q accepted 0)
-      (Weight.pure (0, none)) (Weight.pure (.inl 0)) := by
-    have h := oplus_intro
-      (exactly_self (activeLeft (α := α) q 0) (activeRight (α := α) q 0))
-      (exactly_self (exitLeft q accepted 0) (exitRight q accepted 0))
-    simpa only [active, exited, activeLeft, activeRight, exitLeft, exitRight,
-      pow_zero, one_smul, add_zero] using h
-  exact (by simpa only [Weight.pure_bind, leftRun, rightRun, exactly] using
-    loop_contract q accepted _ _ hinit)
+      rightRun q accepted = jointRight q accepted :=
+  (loop_derivation q accepted).sound_at (a := (0, none)) (b := .inl 0) (initial_split q accepted)
 
 theorem leftRun_return (q : ℝ≥0∞) (accepted : Weight α) (n : Nat) (a : α) :
     leftRun q accepted (n, some a) = q ^ n * accepted a :=
@@ -376,24 +374,10 @@ theorem costed_loop_with_fee (q : ℝ≥0∞) (accepted : Weight α)
       (exactly (jointLeft q accepted) (jointRight q accepted))
       (fun s => leftPotential accepted s + fee) (fun s => rightPotential accepted s + fee)
       (fun _ => fee) (fun _ => fee) := by
-  apply CostQuad.while_of_quad leftGuard rightGuard (leftTrial q accepted) (rightTrial q accepted)
-    (fun s => leftPotential accepted s + fee) (fun s => rightPotential accepted s + fee)
-    (fun _ => fee) (fun _ => fee)
-    (loop_contract q accepted)
-  · intro s hs
-    change 1 + Weight.expectation (leftStep q accepted s)
-      (fun t => leftPotential accepted t + fee) ≤ leftPotential accepted s + fee
-    rw [Weight.expectation_add_cost, Weight.expectation_const,
-      (steps_probability q accepted hnorm).1 s, one_mul, ← add_assoc,
-      left_trial_potential q accepted hnorm hpos s hs]
-  · intro s hs
-    change 1 + Weight.expectation (rightStep q accepted s)
-      (fun t => rightPotential accepted t + fee) ≤ rightPotential accepted s + fee
-    rw [Weight.expectation_add_cost, Weight.expectation_const,
-      (steps_probability q accepted hnorm).2 s, one_mul, ← add_assoc,
-      right_trial_potential q accepted hnorm hpos s hs]
-  · exact fun _ _ => le_add_self
-  · exact fun _ _ => le_add_self
+  obtain ⟨hl, hr⟩ := steps_probability q accepted hnorm
+  simpa only [zero_add] using (costed_loop_contract q accepted hnorm hpos).reserve fee fee
+    (loopSem_isSubprob leftGuard (leftStep q accepted) (fun s => (hl s).isSubprob))
+    (loopSem_isSubprob rightGuard (rightStep q accepted) (fun s => (hr s).isSubprob))
 
 /-- An abstract reporting operation which preserves the returned state and
 charges a fixed modeled fee. -/
@@ -436,15 +420,11 @@ theorem expected_steps_le (q : ℝ≥0∞) (accepted : Weight α)
     (hnorm : q + Weight.mass accepted = 1) (hpos : 0 < Weight.mass accepted) :
     leftExpectedSteps q accepted ≤ (Weight.mass accepted)⁻¹ ∧
       rightExpectedSteps q accepted ≤ (Weight.mass accepted)⁻¹ := by
-  constructor
-  · exact costSem_le_of_potential leftGuard (leftStep q accepted)
-      (fun _ => 1) (fun _ => 0) (leftPotential accepted)
-      (fun s hs => (left_trial_potential q accepted hnorm hpos s hs).le)
-      (fun _ _ => zero_le) (0, none)
-  · exact costSem_le_of_potential rightGuard (rightStep q accepted)
-      (fun _ => 1) (fun _ => 0) (rightPotential accepted)
-      (fun s hs => (right_trial_potential q accepted hnorm hpos s hs).le)
-      (fun _ _ => zero_le) (.inl 0)
+  have contract := (costed_loop_contract q accepted hnorm hpos).at_pure
+    (a := (0, none)) (b := .inl 0) (initial_split q accepted)
+  simpa only [CostedKernel.wp, CostedKernel.loop, leftTrial, rightTrial,
+    Weight.expectation_const, mul_zero, add_zero, leftExpectedSteps, rightExpectedSteps,
+    leftPotential, rightPotential] using contract.2
 
 /-- Normalized trials and finite potentials establish termination through the
 expected-cost rule, independently of the geometric joint-law calculation. -/
@@ -471,24 +451,9 @@ theorem quantitative_rejection_contract (q : ℝ≥0∞) (accepted : Weight α)
         (leftRun q accepted) (rightRun q accepted) ∧
       massEq 1 1 (leftRun q accepted) (rightRun q accepted) ∧
       leftExpectedSteps q accepted ≤ (Weight.mass accepted)⁻¹ ∧
-      rightExpectedSteps q accepted ≤ (Weight.mass accepted)⁻¹ := by
-  have hinit : oplus (active q 0) (exited q accepted 0)
-      (Weight.pure (0, none)) (Weight.pure (.inl 0)) := by
-    have h := oplus_intro
-      (exactly_self (activeLeft (α := α) q 0) (activeRight (α := α) q 0))
-      (exactly_self (exitLeft q accepted 0) (exitRight q accepted 0))
-    simpa only [active, exited, activeLeft, activeRight, exitLeft, exitRight,
-      pow_zero, one_smul, add_zero] using h
-  have hloop := costed_loop_contract q accepted hnorm hpos
-  refine ⟨?_, runs_probability_of_potential q accepted hnorm hpos, ?_, ?_⟩
-  · simpa only [CostedKernel.loop, leftTrial, rightTrial, Weight.outcome_bind, Weight.pure_bind,
-      leftRun, rightRun] using hloop.outcome _ _ hinit
-  · simpa only [Weight.expectation_pure, CostedKernel.wp, CostedKernel.loop, leftTrial,
-      Weight.expectation_const, mul_zero, add_zero, leftExpectedSteps, leftPotential]
-      using hloop.left _ _ hinit
-  · simpa only [Weight.expectation_pure, CostedKernel.wp, CostedKernel.loop, rightTrial,
-      Weight.expectation_const, mul_zero, add_zero, rightExpectedSteps, rightPotential]
-      using hloop.right _ _ hinit
+      rightExpectedSteps q accepted ≤ (Weight.mass accepted)⁻¹ :=
+  ⟨runs_eq_joint q accepted, runs_probability_of_potential q accepted hnorm hpos,
+    expected_steps_le q accepted hnorm hpos⟩
 
 private theorem zero_acceptance_costIter (fuel count : ℕ) :
     costIter leftGuard (leftStep 1 (0 : Weight α)) (fun _ => 1) (fun _ => 0)

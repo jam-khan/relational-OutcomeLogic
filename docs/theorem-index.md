@@ -1,6 +1,7 @@
 # Theorem index
 
-Follow a module link to read its statements and proofs. Names use the namespace
+The [walkthrough](walkthrough.md) follows the rules into the case studies.
+Follow a module link here to read its statements and proofs. Names use the namespace
 where Lean defines each declaration, even when a model re-exports it.
 
 [Algebra](#algebra) · [Generic](#generic) · [Set](#set) · [Prob](#prob) ·
@@ -45,6 +46,8 @@ The check looks up only the targets of those arrows.
   `RelOL.Generic.existsA_entail`, `RelOL.Generic.onSupport_mono`, `RelOL.Generic.oplus_onSupport`
 - [Rules](../RelationalOutcomeLogic/Generic/Rules.lean)
   `RelOL.Generic.quad`, `RelOL.Generic.quadSem`, `RelOL.Generic.quad_skip`,
+  `RelOL.Generic.quad_exactly_iff`, `RelOL.Generic.quad_pure_iff`, `RelOL.Generic.quad_both`,
+  `RelOL.Generic.guardedInput`, `RelOL.Generic.quad_guardedInput_iff`,
   `RelOL.Generic.quad_seq`, `RelOL.Generic.quad_choice`, `RelOL.Generic.quad_split`,
   `RelOL.Generic.quadSem_split`, `RelOL.Generic.quadSem_splitFam`,
   `RelOL.Generic.quadSem_conj`, `RelOL.Generic.quadSem_disj`,
@@ -61,6 +64,7 @@ The check looks up only the targets of those arrows.
   `RelOL.Generic.SumConverges.and`,
   `RelOL.Generic.bind_loopSem_eq_osum`, `RelOL.Generic.quad_while_fam`,
   `RelOL.Generic.quad_boundedRec`, `RelOL.Generic.quad_recursion_family`,
+  `RelOL.Generic.quad_recursion_guarded`,
   `RelOL.Algebra.Weighted.loopSem_support_invariant`
 - [Language](../RelationalOutcomeLogic/Generic/Language.lean)
   `RelOL.Generic.Cmd`, `RelOL.Generic.Cmd.assign`, `RelOL.Generic.sem`,
@@ -71,7 +75,8 @@ The check looks up only the targets of those arrows.
   `RelOL.Generic.Cmd.quad_while_fam`, `RelOL.Generic.Cmd.quad_while_inv`
 - [Proof system](../RelationalOutcomeLogic/Generic/ProofSystem.lean)
   - The inductive judgment and soundness theorem are `RelOL.Generic.Derives`
-    and `RelOL.Generic.Derives.sound`.
+    and `RelOL.Generic.Derives.sound`. Read a proof at fixed states with
+    `RelOL.Generic.Derives.sound_at`.
   - Structural constructors include `RelOL.Generic.Derives.consequence`,
     `RelOL.Generic.Derives.symm`, `RelOL.Generic.Derives.seq`, `RelOL.Generic.Derives.split`,
     `RelOL.Generic.Derives.splitFam`, `RelOL.Generic.Derives.ex`, `RelOL.Generic.Derives.conj`,
@@ -89,11 +94,16 @@ The check looks up only the targets of those arrows.
     `RelOL.Generic.Derives.act_support`, `RelOL.Generic.Derives.act_left`,
     `RelOL.Generic.Derives.act_right`, `RelOL.Generic.Derives.choice_left_exact`,
     `RelOL.Generic.Derives.ite`, `RelOL.Generic.Derives.lifted_act`,
-    `RelOL.Generic.Derives.while_split`, `RelOL.Generic.Derives.while_closed`
-    and `RelOL.Generic.Derives.while_exact`.
+    `RelOL.Generic.Derives.while_split`, `RelOL.Generic.Derives.while_closed`,
+    `RelOL.Generic.Derives.while_support` and `RelOL.Generic.Derives.while_exact`.
   - Weighted rules include `RelOL.Generic.Derives.split_weights`,
     `RelOL.Generic.Derives.couple_act`, `RelOL.Generic.Derives.couple_assign`,
     `RelOL.Generic.Derives.seq_couple_assign` and `RelOL.Generic.Derives.couple_choice`.
+- [Execution by derivation](../RelationalOutcomeLogic/Generic/Execution.lean)
+  `RelOL.Generic.Executes`, `RelOL.Generic.Executes.skip`, `RelOL.Generic.Executes.act`,
+  `RelOL.Generic.Executes.seq`, `RelOL.Generic.Executes.ite`, `RelOL.Generic.Executes.choice`,
+  `RelOL.Generic.Executes.derive`, `RelOL.Generic.Executes.from_exact`,
+  `RelOL.Generic.Executes.coupling`, `RelOL.Generic.Executes.sem_eq`
 - [Relative completeness](../RelationalOutcomeLogic/Generic/Completeness.lean)
   `RelOL.Generic.Derives.exact_run`, `RelOL.Generic.Derives.complete`,
   `RelOL.Generic.Derives.seq_iff`, `RelOL.Generic.derives_iff_quad`,
@@ -110,6 +120,7 @@ The check looks up only the targets of those arrows.
   `RelOL.Generic.BugCert.refutes_of_observation`
 - [Reconstruction](../RelationalOutcomeLogic/Generic/Reconstruction.lean)
   `RelOL.Generic.quad_lifted`, `RelOL.Algebra.Weighted.bind_loopSem_ranked`,
+  `RelOL.Generic.quad_lifted_pure_iff`, `RelOL.Generic.quad_reconstruction_at`,
   `RelOL.Algebra.Weighted.pushforward_loopSem`,
   `RelOL.Algebra.Weighted.bind_loopSem_reconstruction`, `RelOL.Generic.quad_lifted_while`,
   `RelOL.Generic.RankedObservation`, `RelOL.Generic.reconstructionPair`,
@@ -127,6 +138,8 @@ The structural and command rules are the generic ones, exported into `RelOL`.
 - [Model](../RelationalOutcomeLogic/Set/Model.lean)
   `RelOL.setOutcomeModel`, `RelOL.setIterationModel`, `RelOL.set_bind_eq`,
   `RelOL.set_supportedIn_iff`, `RelOL.set_suboutcome_iff`, `RelOL.set_osum_eq`,
+  `RelOL.kleisli_subsingleton`, `RelOL.loopSem_subsingleton`, `RelOL.errGuard`,
+  `RelOL.errLoopSem_eq_loopSem`,
   `RelOL.loopSem_unfold`, `RelOL.SetEncoding.decode`, `RelOL.SetEncoding.encode_loopSem`
 - [Assertions](../RelationalOutcomeLogic/Set/Assertions.lean)
   `RelOL.RAssn`, `RelOL.atom`, `RelOL.atomW`, `RelOL.oplusFam`,
@@ -140,6 +153,8 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.sem_nonempty`, `RelOL.quad_of`, `RelOL.quad_apply`
 - [Rules](../RelationalOutcomeLogic/Set/Rules.lean)
   `RelOL.Generic.Derives.split_set`, `RelOL.Generic.Derives.couple_set_act`,
+  `RelOL.Generic.Derives.couple_set_assign`, `RelOL.Generic.Derives.couple_set_choice`,
+  `RelOL.quadSem_couple_of_atom`,
   `RelOL.Generic.Derives.assign_atom`, `RelOL.Generic.Derives.seq_assign_atom`,
   `RelOL.quadSem_splitFam`, `RelOL.quad_splitFam`, `RelOL.quad_assign_any`,
   `RelOL.quad_assign`, `RelOL.quad_choice_left`, `RelOL.quad_choice_right`,
@@ -169,7 +184,7 @@ The structural and command rules are the generic ones, exported into `RelOL`.
 
 - [Model](../RelationalOutcomeLogic/Prob/Model.lean)
   `RelOL.Weight`, `RelOL.Weight.IsProbability`, `RelOL.Weight.IsSubprob`,
-  `RelOL.Weight.bind_const_of_isProbability`, `RelOL.Weight.restrict`,
+  `RelOL.Weight.bind_const_of_isProbability`, `RelOL.Weight.restrict`, `RelOL.Weight.bind_ite`,
   `RelOL.Weight.mem_support_restrict_iff`, `RelOL.Weight.forall_support_bind`,
   `RelOL.Weight.forall_support_add`, `RelOL.Weight.forall_support_smul`
 - [Assertions](../RelationalOutcomeLogic/Prob/Assertions.lean)
@@ -196,12 +211,26 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Generic.Derives.sample_mass`, `RelOL.Generic.Derives.sample_expectation`,
   `RelOL.Generic.Derives.sample_left`, `RelOL.Generic.Derives.sample_right`,
   `RelOL.Generic.Derives.couple_ite`, `RelOL.Generic.Derives.couple_while`,
+  `RelOL.Generic.Derives.couple_while_inv`,
   `RelOL.Generic.Derives.while_ranked`, `RelOL.Generic.Derives.scale`,
   `RelOL.Prob.semLift`, `RelOL.Prob.sem_isSubprob`, `RelOL.Prob.sem_isProbability`,
   `RelOL.Prob.loopSem_isSubprob`, `RelOL.Prob.quad_scale`, `RelOL.Prob.LosslessOn`,
   `RelOL.Prob.prhl_assign`, `RelOL.Prob.prhl_sample`, `RelOL.Prob.prhl_sample_left`,
   `RelOL.Prob.prhl_sample_right`, `RelOL.Prob.prhl_while_left`, `RelOL.Prob.prhl_while_right`
+- [Finite execution](../RelationalOutcomeLogic/Prob/Finite.lean)
+  `RelOL.Prob.Finite.Row`, `RelOL.Prob.Finite.toWeight`, `RelOL.Prob.Finite.isProbability`,
+  `RelOL.Prob.Finite.eventMass_toWeight`, `RelOL.Prob.Finite.Program`,
+  `RelOL.Prob.Finite.Program.toCmd`, `RelOL.Prob.Finite.Program.run`,
+  `RelOL.Prob.Finite.Program.toCmd_truncate`, `RelOL.Prob.Finite.Program.executes`,
+  `RelOL.Prob.Finite.Program.sem_toCmd`, `RelOL.Prob.Finite.Program.derive`
+- [Certificate search](../RelationalOutcomeLogic/Prob/CertificateSearch.lean)
+  `RelOL.Prob.Finite.IsJoint`, `RelOL.Prob.Finite.IsJoint.sound`,
+  `RelOL.Prob.Finite.IsDeficit`, `RelOL.Prob.Finite.Cut.certificate`,
+  `RelOL.Prob.Finite.Result`, `RelOL.Prob.Finite.search`,
+  `RelOL.Prob.Finite.Result.coupled`, `RelOL.Prob.Finite.Result.refutes`,
+  `RelOL.Prob.Finite.Program.refute`
 - [Sampling](../RelationalOutcomeLogic/Prob/Sampling.lean)
+  `RelOL.Prob.quad_sample_map`,
   `RelOL.Prob.Cmd.draw`, `RelOL.Prob.Cmd.normalized_draw`,
   `RelOL.Prob.pushforward_equiv`, `RelOL.Prob.coupled_bijection`,
   `RelOL.Prob.coupled_identity`, `RelOL.Prob.coupled_same_draw`,
@@ -226,6 +255,7 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Prob.CostedKernel`, `RelOL.Prob.CostedKernel.run`,
   `RelOL.Prob.CostedKernel.loop_wp_eq_costSem`, `RelOL.Prob.CostQuad`,
   `RelOL.Prob.CostQuad.of_pointwise`, `RelOL.Prob.CostQuad.of_derivation`,
+  `RelOL.Prob.CostQuad.at_pure`, `RelOL.Prob.CostQuad.reserve`,
   `RelOL.Prob.CostQuad.seq`, `RelOL.Prob.CostQuad.while_of_quad`, `RelOL.Prob.CostQuad.while_fam`
 - [Reconstruction](../RelationalOutcomeLogic/Prob/Reconstruction.lean)
   `RelOL.Prob.bind_loopSem_of_silent_probability`,
@@ -235,10 +265,13 @@ The structural and command rules are the generic ones, exported into `RelOL`.
 ## Tactics
 
 [Tactics](../RelationalOutcomeLogic/Tactics.lean) provides `rol`, `rol_step`,
+`rol_vcg`, `rol_quad`, `rol_compute`, `rol_exec`, `relol`, `relol_step`, `relol_vcg`,
 `rol_seq`, `rol_sample`, `rol_rnd`, `rol_assign`, `rol_frame`, `rol_modifies`,
 `rol_stable`, `rol_while`, `rol_fuel`, `rol_entail`, `rol_support`,
 `rol_normalize` and `rol_converges`. See the [usage guide](../README.md#building-proofs-with-the-rules)
 and [regression checks](../scripts/DerivationGate.lean).
+[`symexec`](../RelationalOutcomeLogic/Generic/Language.lean) simplifies semantic
+goals with rules from the imported Set and Prob language modules.
 
 ## Subsumption
 
@@ -295,6 +328,7 @@ define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
   `RelOL.Generic.WeightedPrograms.countdown_sem`,
   `RelOL.Generic.AsyncExamples.observed_equal`, `RelOL.Generic.AsyncExamples.slow_mass`,
   `RelOL.Generic.InstanceExamples.routes_sem`,
+  `RelOL.Generic.InstanceExamples.routes_derivation`,
   `RelOL.Generic.InstanceExamples.counting_routes`,
   `RelOL.Generic.InstanceExamples.tropical_routes`,
   `RelOL.Generic.InstanceExamples.counting_drop_route_certificate`,
@@ -310,13 +344,16 @@ define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
   `RelOL.SetAsyncExamples.countdown_different_strides`, `OL.malloc_spec`
 - [Noninterference](../RelationalOutcomeLogic/Examples/Set/Noninterference.lean)
   `RelOL.insecure`, `RelOL.not_NI`, `RelOL.leak_insecure`,
+  `RelOL.secProg_derivation`,
   `RelOL.not_NI_leakLoop`, `RelOL.CNI_secProg`, `RelOL.not_CNI_prog`, `RelOL.gni_cert`,
   `RelOL.not_GNI`
 - [Translation](../RelationalOutcomeLogic/Examples/Set/Translation.lean)
   `RelOL.correct_translation`, `RelOL.not_refines`,
+  `RelOL.loopSem_errLoopSem_couple`, `RelOL.quadH_while_couple`,
   `RelOL.translation_bug_exhaustive`, `RelOL.translation_loop_bug`, `RelOL.refines_iff_quadH`
 - [Compiler](../RelationalOutcomeLogic/Examples/Set/Compiler.lean)
   `RelOL.lower_correct`, `RelOL.lower_correct_couple`, `RelOL.lower_terminates`,
+  `RelOL.lower_couple`, `RelOL.lower_sim`,
   `RelOL.miscompiled`, `RelOL.lowerBug_not_correct`
 
 ### Probability
@@ -334,6 +371,7 @@ define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
 - [Loops](../RelationalOutcomeLogic/Examples/Probability/Loops.lean)
   `RelOL.Prob.AsyncExamples.sampling_async_spec`,
   `RelOL.Prob.AsyncExamples.unranked_starvation_is_unsound`,
+  `RelOL.Prob.UnrollExamples.source_derivation`,
   `RelOL.Prob.UnrollExamples.faulty_spec_refuted`
 - [RejectionSampling](../RelationalOutcomeLogic/Examples/Probability/RejectionSampling.lean)
   `RelOL.Prob.OutcomeLoops.Rejection.loop_derivation`,
@@ -350,6 +388,9 @@ define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
 - [Boundaries](../RelationalOutcomeLogic/Examples/Probability/Boundaries.lean)
   `RelOL.Prob.OutcomeLoops.Boundary.unit_mass_limit_only`,
   `RelOL.Prob.OutcomeLoops.Boundary.sup_exits_ne_sum`,
+  `RelOL.Prob.OutcomeLoops.Boundary.overlapping_derivation`,
+  `RelOL.Prob.OutcomeLoops.Boundary.self_loop_derivation`,
+  `RelOL.Prob.OutcomeLoops.Boundary.unequal_termination_derivation`,
   `RelOL.Prob.OutcomeLoops.CostBoundary.partial_return_seq_contract`,
   `RelOL.Prob.AsyncReconstruction.Boundary.unbounded_observation_lost`
 - [Search](../RelationalOutcomeLogic/Examples/Probability/Search.lean)
@@ -372,6 +413,14 @@ The postcondition allows a continuation to charge for the tokens that it receive
   `RelOL.Prob.Speculative.stepWith`, `RelOL.Prob.Speculative.step_output`,
   `RelOL.Prob.Speculative.step_outcome_contract`,
   `RelOL.Prob.Speculative.step_outcome_quad`
+- [Grammar masks](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Structured.lean)
+  `RelOL.Prob.Speculative.Structured.guard_correct`,
+  `RelOL.Prob.Speculative.Structured.guard_correct_iff`,
+  `RelOL.Prob.Speculative.Structured.compareOutputs`,
+  `RelOL.Prob.Speculative.Structured.faulty_passes_support_checks`,
+  `RelOL.Prob.Speculative.Structured.second_token_bias`,
+  `RelOL.Prob.Speculative.Structured.faulty_refuted`,
+  `RelOL.Prob.Speculative.Structured.corrected_derivation`
 - [Programs](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Programs.lean)
   `RelOL.Prob.Speculative.run`, `RelOL.Prob.Speculative.decode`,
   `RelOL.Prob.Speculative.draftBlock`, `RelOL.Prob.Speculative.verifyBuffer`,
@@ -438,6 +487,7 @@ applies to the uncapped collector.
 - [Proof](../RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Proof.lean)
   `RelOL.Prob.ParallelSampling.observation`, `RelOL.Prob.ParallelSampling.run_view`,
   `RelOL.Prob.ParallelSampling.run_quad`, `RelOL.Prob.ParallelSampling.collector_tally`,
+  `RelOL.Prob.ParallelSampling.accounting_derivation`,
   `RelOL.Prob.ParallelSampling.collector_coupled`, `RelOL.Prob.ParallelSampling.collector_work`,
   `RelOL.Prob.ParallelSampling.collector_probability`,
   `RelOL.Prob.ParallelSampling.collector_expected_committed`,

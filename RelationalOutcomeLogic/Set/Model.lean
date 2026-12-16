@@ -68,6 +68,15 @@ theorem kleisli_nonempty {k : α → Set β} {m : Set α} (hm : m.Nonempty)
   obtain ⟨y, hy⟩ := h x hx
   exact ⟨y, mem_kleisli.mpr ⟨x, hx, hy⟩⟩
 
+/-- Sequencing preserves uniqueness even when one stage has no result. -/
+theorem kleisli_subsingleton {m : Set α} {k : α → Set β} (hm : m.Subsingleton)
+    (hk : ∀ a, (k a).Subsingleton) : (kleisli k m).Subsingleton := by
+  intro x hx y hy
+  obtain ⟨a, ha, hx⟩ := mem_kleisli.mp hx
+  obtain ⟨b, hb, hy⟩ := mem_kleisli.mp hy
+  obtain rfl := hm ha hb
+  exact hk a hx hy
+
 theorem kleisli_mono {k : α → Set β} {m₁ m₂ : Set α} (h : m₁ ⊆ m₂) :
     kleisli k m₁ ⊆ kleisli k m₂ :=
   Set.biUnion_mono h fun _ _ => subset_rfl
@@ -198,6 +207,28 @@ theorem mem_loopSem {b : α → Prop} {step : α → Set α} {s t : α} :
 theorem loopSem_unfold (b : α → Prop) (step : α → Set α) (s : α) :
     loopSem b step s = if b s then kleisli (loopSem b step) (step s) else {s} :=
   Generic.loopSem_unfold b step s
+
+/-- A deterministic loop body gives at most one final state. A finite
+witness on one side suffices for comparison to the full loop on the other. -/
+theorem loopSem_subsingleton {b : α → Prop} {step : α → Set α}
+    (det : ∀ s, (step s).Subsingleton) (s : α) : (loopSem b step s).Subsingleton := by
+  intro t ht u hu
+  rw [mem_loopSem] at ht
+  obtain ⟨n, ht⟩ := ht
+  induction n generalizing s with
+  | zero => exact absurd ht (Set.notMem_empty _)
+  | succ n ih =>
+    rw [loopSem_unfold] at hu
+    by_cases h : b s
+    · rw [loopIter_succ_pos h] at ht
+      rw [if_pos h] at hu
+      obtain ⟨x, hx, ht⟩ := mem_kleisli.mp ht
+      obtain ⟨y, hy, hu⟩ := mem_kleisli.mp hu
+      obtain rfl := det s hx hy
+      exact ih x hu ht
+    · rw [loopIter_succ_neg h] at ht
+      rw [if_neg h] at hu
+      exact Set.subsingleton_singleton ht hu
 
 end Loops
 
@@ -405,5 +436,38 @@ theorem errLoopSem_neg {ε σ : Type*} {b : σ → Prop} {s : σ} (h : ¬ b s)
     (step : σ → Set (Except ε σ)) :
     errLoopSem b step s = {.ok s} := by
   rw [errLoopSem_unfold, if_neg h]
+
+/-- An exception exits a loop immediately. Ordinary states test the original guard. -/
+def errGuard {ε σ : Type*} (b : σ → Prop) : Except ε σ → Prop
+  | .error _ => False
+  | .ok s => b s
+
+/-- Error-propagating loops are ordinary loops over an extended state space.
+The two fuel counters may differ when the last step raises an exception. -/
+theorem errLoopSem_eq_loopSem {ε σ : Type*} (b : σ → Prop)
+    (step : σ → Set (Except ε σ)) (s : σ) :
+    errLoopSem b step s = loopSem (errGuard b) (errK step) (.ok s) := by
+  apply Set.Subset.antisymm
+  · refine Set.iUnion_subset fun n => ?_
+    induction n generalizing s with
+    | zero => exact Set.empty_subset _
+    | succ n ih =>
+      rw [loopSem_unfold]
+      by_cases h : b s
+      · rw [errLoopIter_succ_pos h, if_pos (show errGuard b (.ok s : Except ε σ) from h)]
+        apply kleisli_mono_fun
+        intro a
+        cases a with
+        | ok t => exact ih t
+        | error e => simp [errGuard]
+      · simp [errLoopIter_succ_neg h, errGuard, h]
+  · suffices loopSem (errGuard b) (errK step) ≤ errK (errLoopSem b step) from this (.ok s)
+    apply loopSem_le
+    intro a
+    cases a with
+    | error e => simp [loopHom_apply, errGuard]
+    | ok t =>
+      rw [loopHom_apply, errK_ok, errK_ok, errLoopSem_unfold b step t]
+      exact le_rfl
 
 end RelOL

@@ -88,6 +88,58 @@ theorem failure_add_success (T : Trial) (n : ℕ) :
   | succ n ih =>
       rw [pow_succ', successMass_succ, ← add_assoc, ← mul_add, ih, mul_one, T.normalized]
 
+/-- Every supported trial outcome records exactly one saturating decrement. -/
+theorem draw_remaining {T : Trial} {s t : State} (ht : t ∈ Weight.support (draw T s)) :
+    t.1 = s.1 - 1 := by
+  simp only [draw, Weight.support_add, Set.mem_union, Weight.mem_support_smul_iff,
+    Weight.support_pure, Set.mem_singleton_iff] at ht
+  rcases ht with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> rfl
+
+/-! ### A derivation from trial probabilities and the countdown
+
+The early search can return with any remaining budget. Its successful outputs
+split into a hit on this trial and a later hit following a miss. The full
+search puts all of that weight at remaining budget zero.
+-/
+
+private def earlyHits (T : Trial) : ℕ → Weight State
+  | 0 => 0
+  | n + 1 => T.miss • earlyHits T n + T.hit • Weight.pure (n, true)
+
+private def scanLaw (T : Trial) (stop : Bool) (s : State) : Weight State :=
+  if s.2 then Weight.pure (if stop then s.1 else 0, true)
+  else T.miss ^ s.1 • Weight.pure (0, false) +
+    if stop then earlyHits T s.1 else successMass T s.1 • Weight.pure (0, true)
+
+private theorem scan_derivation (T : Trial) (stop : Bool) (s : State) :
+    Generic.Derives (exactly (Weight.pure s) (Weight.pure s))
+      (.while (if stop then earlyGuard else fullGuard) (body T))
+      (.while (if stop then earlyGuard else fullGuard) (body T))
+      (exactly (scanLaw T stop s) (scanLaw T stop s)) := by
+  refine Generic.Derives.while_ranked _ (draw T) (scanLaw T stop) Prod.fst
+    (fun μ => .act_exact μ μ _ _) ?_ ?_ ?_ s
+  · rintro ⟨_ | n, b⟩ hg
+    · cases stop <;> simp [fullGuard, earlyGuard] at hg
+    · cases b
+      · cases stop <;>
+          simp [draw, Weight.add_bind, Weight.smul_bind, scanLaw, earlyHits, successMass_succ,
+            smul_add, smul_smul, add_assoc, pow_succ', add_smul]
+      · cases stop
+        · simp only [draw, Weight.pure_bind, ← add_smul, T.normalized, one_smul]
+          simp [scanLaw]
+        · simp [earlyGuard] at hg
+  · rintro ⟨_ | n, b⟩ hg
+    · cases b <;> cases stop <;> simp [scanLaw, earlyHits]
+    · cases stop <;> cases b <;> simp_all [fullGuard, earlyGuard, scanLaw]
+  · intro a ha b hb
+    rw [draw_remaining hb]
+    cases stop <;> simp [fullGuard, earlyGuard] at ha <;> omega
+
+/-- Read the full scan's output law from the ranked proof at a concrete start. -/
+private theorem full_scan_law (T : Trial) (s : State) :
+    sem (full T) s = scanLaw T false s :=
+  ((scan_derivation T false s).sound_at (a := s) (b := s) (exactly_self _ _)).1
+
 @[simp] theorem full_sem_zero (T : Trial) (b : Bool) :
     sem (full T) (0, b) = Weight.pure (0, b) := by
   rw [full, sem_while_neg (g := fullGuard) (by simp [fullGuard])]
@@ -104,20 +156,13 @@ theorem full_sem_succ (T : Trial) (n : ℕ) (b : Bool) :
 /-- Once success is found, the full scan only drains its budget. -/
 theorem full_sem_true (T : Trial) (n : ℕ) :
     sem (full T) (n, true) = Weight.pure (0, true) := by
-  induction n with
-  | zero => exact full_sem_zero T true
-  | succ n ih =>
-      rw [full_sem_succ, ih, ← add_smul, T.normalized, one_smul]
+  exact full_scan_law T (n, true)
 
 /-- Exact output weights of a fresh full scan, including all deterministic boundary trials. -/
 theorem full_sem_false (T : Trial) (n : ℕ) :
     sem (full T) (n, false) =
       T.miss ^ n • Weight.pure (0, false) + successMass T n • Weight.pure (0, true) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      rw [full_sem_succ, ih, full_sem_true, smul_add, smul_smul, smul_smul,
-        add_assoc, ← add_smul, successMass_succ, pow_succ']
+  exact full_scan_law T (n, false)
 
 /-- A finite full scan always returns a normalized distribution. -/
 theorem full_isProbability (T : Trial) (s : State) : Weight.IsProbability (sem (full T) s) := by
@@ -299,13 +344,6 @@ theorem observed_seed_equal (T : Trial) (n : ℕ) :
   simp only [observed_seed]
   exact observed_equal T (n, false)
 
-/-- Every supported trial outcome records exactly one saturating decrement. -/
-theorem draw_remaining {T : Trial} {s t : State} (ht : t ∈ Weight.support (draw T s)) :
-    t.1 = s.1 - 1 := by
-  simp only [draw, Weight.support_add, Set.mem_union, Weight.mem_support_smul_iff,
-    Weight.support_pure, Set.mem_singleton_iff] at ht
-  rcases ht with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> rfl
-
 /-- Early exit cannot invent budget; its state really records a consumed prefix. -/
 theorem early_remaining_le (T : Trial) (s : State) {t : State}
     (ht : t ∈ Weight.support (sem (early T) s)) : t.1 ≤ s.1 := by
@@ -364,46 +402,6 @@ def resultSpec (T : Trial) (n : ℕ) : RAssn State State :=
   oplus
     (Generic.both (couple (failureResult n)) (massEq (T.miss ^ n) (T.miss ^ n)))
     (Generic.both (couple (successResult n)) (massEq (successMass T n) (successMass T n)))
-
-/-! ### A derivation from trial probabilities and the countdown
-
-The early search can return with any remaining budget. Its successful outputs
-split into a hit on this trial and a later hit following a miss. The full
-search puts all of that weight at remaining budget zero.
--/
-
-private def earlyHits (T : Trial) : ℕ → Weight State
-  | 0 => 0
-  | n + 1 => T.miss • earlyHits T n + T.hit • Weight.pure (n, true)
-
-private def scanLaw (T : Trial) (stop : Bool) (s : State) : Weight State :=
-  if s.2 then Weight.pure (if stop then s.1 else 0, true)
-  else T.miss ^ s.1 • Weight.pure (0, false) +
-    if stop then earlyHits T s.1 else successMass T s.1 • Weight.pure (0, true)
-
-private theorem scan_derivation (T : Trial) (stop : Bool) (s : State) :
-    Generic.Derives (exactly (Weight.pure s) (Weight.pure s))
-      (.while (if stop then earlyGuard else fullGuard) (body T))
-      (.while (if stop then earlyGuard else fullGuard) (body T))
-      (exactly (scanLaw T stop s) (scanLaw T stop s)) := by
-  refine Generic.Derives.while_ranked _ (draw T) (scanLaw T stop) Prod.fst
-    (fun μ => .act_exact μ μ _ _) ?_ ?_ ?_ s
-  · rintro ⟨_ | n, b⟩ hg
-    · cases stop <;> simp [fullGuard, earlyGuard] at hg
-    · cases b
-      · cases stop <;>
-          simp [draw, Weight.add_bind, Weight.smul_bind, scanLaw, earlyHits, successMass_succ,
-            smul_add, smul_smul, add_assoc, pow_succ', add_smul]
-      · cases stop
-        · simp only [draw, Weight.pure_bind, ← add_smul, T.normalized, one_smul]
-          simp [scanLaw]
-        · simp [earlyGuard] at hg
-  · rintro ⟨_ | n, b⟩ hg
-    · cases b <;> cases stop <;> simp [scanLaw, earlyHits]
-    · cases stop <;> cases b <;> simp_all [fullGuard, earlyGuard, scanLaw]
-  · intro a ha b hb
-    rw [draw_remaining hb]
-    cases stop <;> simp [fullGuard, earlyGuard] at ha <;> omega
 
 private theorem hits_coupled (T : Trial) (n i : ℕ) :
     Coupled (successResult n) (successMass T i • Weight.pure (0, true)) (earlyHits T i) := by
@@ -794,8 +792,8 @@ theorem cached_outcome_spec_refuted (T : Trial) (hzero : 0 < T.miss) (hone : T.m
       (fun _ _ h => coupled_eq_iff.mpr (resultSpec_observed_eq T n h).symm)
   intro h
   apply href
-  rintro μ ν ⟨rfl, rfl⟩
-  exact h _ _ (exactly_self _ _)
+  rol_vcg
+  exact Generic.quad_pure_iff.mp h
 
 end
 

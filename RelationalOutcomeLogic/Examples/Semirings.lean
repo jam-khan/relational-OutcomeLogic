@@ -1,6 +1,7 @@
 import RelationalOutcomeLogic.Algebra.Instances
 import RelationalOutcomeLogic.Generic.Refutation
 import RelationalOutcomeLogic.Generic.Asynchronous
+import RelationalOutcomeLogic.Tactics
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -261,6 +262,17 @@ theorem routes_sem (direct first second : K) :
 theorem routes_coupled (direct first second : K) :
     Coupled Eq (routes direct first second) (scale (direct + first * second) (pure 2)) :=
   coupled_eq_iff.mpr (routes_sem direct first second)
+
+/-- A direct route or two edges in sequence can be compiled to one action.
+The computation rule compares the two command trees. The scalar calculation
+works without commuting the two edge weights. -/
+theorem routes_derivation [CompleteLattice K] (direct first second : K) :
+    Derives (couple Eq)
+      (.choice (.act fun _ : ℕ => scale direct (pure 2))
+        (.seq (.act fun _ => scale first (pure 1)) (.act fun _ => scale second (pure 2))))
+      (.act fun _ => scale (direct + first * second) (pure 2)) (couple Eq) := by
+  rol_vcg
+  exact fun _ _ _ => routes_sem direct first second
 
 theorem routes_mass (direct first second : K) :
     mass (routes direct first second) = direct + first * second := by

@@ -572,11 +572,8 @@ theorem copy_second_gap (μ : Weight (Bool × Bool)) (A : Bool × Bool → Prop)
   apply Generic.Derives.up_to_bad (fun p => p.1 ≠ p.2) (R := fun a b => b = (a.1, a.1))
   · apply Generic.Derives.pre (P := couple Eq)
     · exact Generic.exactly_entail_iff.mpr (Coupled.refl μ)
-    · apply Generic.Derives.couple_assign
-      rintro s _ rfl
-      rfl
-  · apply Generic.Derives.act_from_exact
-    simp [Weight.outcome_bind, Weight.outcome_pure, Weight.bind_pure]
+    · rol_vcg
+  · rol_vcg
   · rintro ⟨a, b⟩ _ rfl ok
     simp_all
 

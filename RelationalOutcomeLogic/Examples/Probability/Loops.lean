@@ -360,16 +360,15 @@ def guarded : Cmd State := .while running (.seq body (.ite running body .skip))
 /-- The incorrect optimization executes the second sample even after the count reaches zero. -/
 def faulty : Cmd State := .while running (.seq body body)
 
-/-- The source proof uses the sampling and synchronous while rules. -/
+/-- The synchronized loop rule reduces the proof to one shared coin toss. -/
+theorem source_derivation :
+    Generic.Derives (couple Eq) source source
+      (couple fun s t => s = t ∧ ¬ running s ∧ ¬ running t) := by
+  rol_vcg
+
 theorem source_self_prhl :
-    prhl Eq (sem source) (sem source) (fun s t => s = t ∧ ¬ running s ∧ ¬ running t) := by
-  apply prhl_while
-  · intro s t h
-    subst t
-    rfl
-  · apply prhl_sample
-    intro s t h
-    exact coupled_eq_iff.mpr (congrArg tossStep h.1)
+    prhl Eq (sem source) (sem source) (fun s t => s = t ∧ ¬ running s ∧ ¬ running t) :=
+  prhl_iff_quad.mpr source_derivation.sound
 
 /-- Semantic replacement transports the rule-derived source proof to the guarded program. -/
 theorem guarded_prhl : prhl Eq (sem source) (sem guarded) Eq := by

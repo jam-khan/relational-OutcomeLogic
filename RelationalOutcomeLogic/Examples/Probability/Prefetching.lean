@@ -222,10 +222,9 @@ theorem run_eq_reference (p : Model α) (n : Nat) (h : List α) :
     run p n h = Weight.bind (referenceRun p n h) emptyView := by
   let s : Latent α := ⟨n, h, false⟩
   have hs : latentInvariant s := fun _ => rfl
-  have hh := prefetch_quad p (referenceView s) (concreteView p s)
-    (reconstructionPair_pure latentInvariant referenceView (concreteView p) s hs)
-  simpa only [Generic.lifted, Weight.outcome_bind, referenceView, concreteView,
-    s, Bool.false_eq_true, ↓reduceIte, Weight.pure_bind, run, referenceRun] using hh
+  have hh := Generic.quad_reconstruction_at (prefetch_quad p) s hs
+  simpa only [referenceView, concreteView, s, Bool.false_eq_true, ↓reduceIte,
+    Weight.pure_bind, run, referenceRun] using hh
 
 /-- Token observations agree, independently of the different numbers of launch
 and commit iterations. -/
@@ -465,10 +464,9 @@ theorem run_eq_reference (p : Model α) (θ : List α → ℝ≥0∞)
     run p θ n h = Weight.bind (referenceRun p n h) emptyView := by
   let s : Latent α := ⟨n, h, false⟩
   have hs : latentInvariant s := fun _ => rfl
-  have hh := retry_quad p θ hp hpos hθ (referenceView s) (concreteView p s)
-    (reconstructionPair_pure latentInvariant referenceView (concreteView p) s hs)
-  simpa only [Generic.lifted, Weight.outcome_bind, referenceView, concreteView,
-    s, Bool.false_eq_true, ↓reduceIte, Weight.pure_bind, run, referenceRun] using hh
+  have hh := Generic.quad_reconstruction_at (retry_quad p θ hp hpos hθ) s hs
+  simpa only [referenceView, concreteView, s, Bool.false_eq_true, ↓reduceIte,
+    Weight.pure_bind, run, referenceRun] using hh
 
 theorem run_probability (p : Model α) (θ : List α → ℝ≥0∞)
     (hp : ∀ h, Weight.IsProbability (p h))

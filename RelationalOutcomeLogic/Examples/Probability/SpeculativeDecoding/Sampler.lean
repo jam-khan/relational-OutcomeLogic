@@ -1,4 +1,4 @@
-import RelationalOutcomeLogic.Prob.Language
+import RelationalOutcomeLogic.Tactics
 
 /-!
 # Speculative decoding: one sampling step
@@ -10,7 +10,7 @@ normalized residual of `p` as fallback (`step`), the output is exactly `p`
 
 `step_outcome_contract` keeps more than the output law: it splits the output
 into the accepted overlap and the corrected residual, each with its own mass.
-It is derived by the sequencing and choice rules. Zero proposal weights and
+It follows from the mapped draw and choice rules. Zero proposal weights and
 zero rejection mass need no special assumptions.
 -/
 
@@ -264,59 +264,26 @@ theorem step_decomposition (p q : Distribution α) :
 
 /-- Agreement on the token, a fixed verification outcome, and a mass. -/
 def branchSpec (accepted : Bool) (mass : ℝ≥0∞) : RAssn α (Bool × α) :=
-  fun μ ν => couple (fun x v => x = v.2 ∧ v.1 = accepted) μ ν ∧ massEq mass mass μ ν
+  Generic.both (couple (fun x v => x = v.2 ∧ v.1 = accepted)) (massEq mass mass)
 
 /-- The accepted overlap and the corrected residual, each with its own mass. -/
 def stepSpec (p q : Distribution α) : RAssn α (Bool × α) :=
   oplus (branchSpec true (acceptanceMass p q)) (branchSpec false (rejectionMass p q))
 
-private def coupledMass {σ : Type} (r : ℝ≥0∞) : RAssn σ σ :=
-  fun μ ν => couple Eq μ ν ∧ massEq r r μ ν
-
-/-- Sampling `w` on both sides keeps agreement and scales mass by `mass w`. -/
-private theorem sample_mass_quad {σ : Type} (w : Weight α) (r : ℝ≥0∞) :
-    Generic.quad (coupledMass (σ := σ) r) (fun _ => w) (fun _ => w)
-      (coupledMass (r * Weight.mass w)) := by
-  rintro μ ν ⟨hc, hμ, hν⟩
-  refine ⟨hc.bind (fun _ => w) (fun _ => w)
-    (fun _ _ _ => coupled_eq_iff.mpr rfl), ?_, ?_⟩
-  · change Weight.mass (Weight.bind μ (fun _ => w)) = r * Weight.mass w
-    rw [Weight.mass_bind, Algebra.ennreal_sum_eq_tsum, ENNReal.tsum_mul_right]
-    change Weight.mass μ * Weight.mass w = r * Weight.mass w
-    rw [hμ]
-  · change Weight.mass (Weight.bind ν (fun _ => w)) = r * Weight.mass w
-    rw [Weight.mass_bind, Algebra.ennreal_sum_eq_tsum, ENNReal.tsum_mul_right]
-    change Weight.mass ν * Weight.mass w = r * Weight.mass w
-    rw [hν]
-
-/-- Tagging with a verification outcome keeps mass. -/
-private theorem tag_mass_quad (b : Bool) (r : ℝ≥0∞) :
-    Generic.quad (coupledMass (σ := α) r) Weight.pure
-      (fun x => Weight.pure (b, x)) (branchSpec b r) := by
-  rintro μ ν ⟨hc, hμ, hν⟩
-  refine ⟨hc.bind Weight.pure (fun x => Weight.pure (b, x))
-    (fun a c hac => Coupled.pure (show a = c ∧ b = b from ⟨hac, rfl⟩)), ?_, ?_⟩
-  · simpa only [Weight.outcome_bind, Weight.bind_pure] using hμ
-  · change Weight.mass (pushforward (fun x => (b, x)) ν) = r
-    rw [mass_pushforward, hν]
-
 private theorem tagged_sampler_quad {σ : Type} (w : Weight α) (b : Bool)
     (r : ℝ≥0∞) :
-    Generic.quad (coupledMass (σ := σ) r) (fun _ => w)
-      (fun _ => pushforward (fun x => (b, x)) w)
+    Generic.quad (Generic.both (couple (Eq : σ → σ → Prop)) (massEq r r))
+      (fun _ => w) (fun _ => pushforward (fun x => (b, x)) w)
       (branchSpec b (r * Weight.mass w)) := by
-  simpa only [Weight.outcome_bind, Weight.bind_pure, pushforward] using
-    Generic.quad_seq (sample_mass_quad (σ := σ) w r)
-      (tag_mass_quad b (r * Weight.mass w))
+  rol_vcg
 
 /-- The choice rule joins the accepted and corrected branches, for any coupled
 inputs of mass `r`. -/
 theorem step_outcome_quad_mass {σ : Type} (p q : Distribution α) (r : ℝ≥0∞) :
-    Generic.quad (fun μ ν : Weight σ => couple Eq μ ν ∧ massEq r r μ ν)
+    Generic.quad (Generic.both (couple (Eq : σ → σ → Prop)) (massEq r r))
       (fun _ => p.weight) (fun _ => step p q)
       (oplus (branchSpec true (r * acceptanceMass p q))
         (branchSpec false (r * rejectionMass p q))) := by
-  change Generic.quad (coupledMass r) _ _ _
   simpa only [Weight.outcome_add,
     overlap_add_residual, ← step_decomposition, acceptanceMass, rejectionMass] using
     Generic.quad_choice (tagged_sampler_quad (σ := σ) (overlap p q) true r)
@@ -358,8 +325,8 @@ theorem step_outcome_quad (p q : Distribution α) :
     quadSem (fun μ : Weight Unit => Weight.bind μ (fun _ => p.weight))
       (fun μ : Weight Unit => Weight.bind μ (fun _ => step p q))
       (exactly (Weight.pure ()) (Weight.pure ())) (stepSpec p q) := by
-  rintro _ _ ⟨rfl, rfl⟩
-  simpa only [Weight.pure_bind] using step_outcome_contract p q
+  rol_vcg
+  exact step_outcome_contract p q
 
 end
 

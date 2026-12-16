@@ -46,8 +46,8 @@ theorem collector_contract {law : Weight (Job α)} (hlaw : Weight.IsProbability 
     quadSem (sampler (reference law (Ref.init quota cap)))
       (sampler (collector law workers window quota cap))
       (exactly (Weight.pure ()) (Weight.pure ())) (Contract law quota window) := by
-  rw [quadSem_exactly_iff]
-  simp only [sampler, Weight.pure_bind]
+  unfold sampler
+  rol_vcg
   exact ⟨(collector_tally hlaw hw hv).symm,
     ⟨reference_probability hlaw ha _, collector_probability hlaw ha hw hv⟩,
     collector_work hw hv, collector_expected_started hlaw ha hw hv⟩
@@ -59,8 +59,8 @@ theorem collector_capped_contract {law : Weight (Job α)} (hlaw : Weight.IsProba
     quadSem (sampler (reference law (Ref.init quota (some cap))))
       (sampler (collector law workers window quota (some cap)))
       (exactly (Weight.pure ()) (Weight.pure ())) (CappedContract window) := by
-  rw [quadSem_exactly_iff]
-  simp only [sampler, Weight.pure_bind]
+  unfold sampler
+  rol_vcg
   have h := collector_coupled (quota := quota) (cap := some cap) hlaw hw hv
   have hm := reference_capped_probability hlaw quota cap
   exact ⟨⟨hm, h.mass_eq.symm.trans hm⟩, h.split_mass (fun r => r.tally.quota = 0)
@@ -123,11 +123,9 @@ theorem generation_quad {law : History α → Weight (Job α)}
     (hv : 0 < window) :
     quad (lifted Weight.pure) (referenceGeneration law quota cap)
       (collectorGeneration law quota cap workers window) (lifted Weight.pure) := by
-  apply quad_lifted
+  rol_vcg
   intro h
-  change Weight.bind (Weight.pure h) _ = Weight.bind _ Weight.pure
-  rw [Weight.pure_bind, Weight.bind_pure, collectorGeneration, referenceGeneration,
-    ← collector_tally (hlaw h) hw hv]
+  rw [collectorGeneration, referenceGeneration, ← collector_tally (hlaw h) hw hv]
   simp only [pushforward, Weight.bind_assoc, Weight.pure_bind]
 
 /-- Any number of adaptive generations: the collector's history law is the reference's. -/
@@ -168,11 +166,9 @@ theorem validate_quad {law : ι → Weight α} (hlaw : ∀ v, Weight.IsProbabili
     {valid : ι → ι → Bool} (hsound : ∀ old new, valid old new = true → law old = law new) :
     quad (lifted (versionBuffer law)) (fun c => law c.required) (validate law valid)
       (lifted Weight.pure) := by
-  apply quad_lifted
+  rol_vcg
   intro c
-  change Weight.bind (versionBuffer law c) (validate law valid) =
-    Weight.bind (law c.required) Weight.pure
-  rw [Weight.bind_pure, versionBuffer, bind_pushforward]
+  rw [versionBuffer, bind_pushforward]
   unfold validate
   by_cases hv : valid c.generated c.required = true
   · simp only [hv, if_true]
@@ -190,11 +186,8 @@ theorem validated_generation {law : ι → Weight (Job α)}
         (collector (Weight.bind (versionBuffer law c) (validate law valid)) workers window
           quota cap) =
       referenceTally (law c.required) quota cap := by
-  have h := quad_lifted_iff.mp (validate_quad hlaw hsound) c
-  change Weight.bind (versionBuffer law c) (validate law valid) =
-    Weight.bind (law c.required) Weight.pure at h
-  rw [Weight.bind_pure] at h
-  rw [h]
+  rw [show Weight.bind (versionBuffer law c) (validate law valid) = law c.required from
+    Generic.quad_lifted_pure_iff.mp (validate_quad hlaw hsound) c]
   exact collector_tally (hlaw _) hw hv
 
 end

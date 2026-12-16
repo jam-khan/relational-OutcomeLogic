@@ -12,6 +12,7 @@ import RelationalOutcomeLogic.Generic.Refutation
 import RelationalOutcomeLogic.Generic.Reconstruction
 import RelationalOutcomeLogic.Generic.Asynchronous
 import RelationalOutcomeLogic.Generic.ProofSystem
+import RelationalOutcomeLogic.Generic.Execution
 import RelationalOutcomeLogic.Generic.Completeness
 import RelationalOutcomeLogic.Set.Model
 import RelationalOutcomeLogic.Set.Assertions
@@ -23,6 +24,8 @@ import RelationalOutcomeLogic.Prob.Model
 import RelationalOutcomeLogic.Prob.Assertions
 import RelationalOutcomeLogic.Prob.FiniteCoupling
 import RelationalOutcomeLogic.Prob.Language
+import RelationalOutcomeLogic.Prob.Finite
+import RelationalOutcomeLogic.Prob.CertificateSearch
 import RelationalOutcomeLogic.Prob.Sampling
 import RelationalOutcomeLogic.Prob.Approximate
 import RelationalOutcomeLogic.Prob.Cost
@@ -43,6 +46,7 @@ import RelationalOutcomeLogic.Examples.Probability.Prefetching
 import RelationalOutcomeLogic.Examples.Probability.Boundaries
 import RelationalOutcomeLogic.Examples.Probability.Search
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Sampler
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Structured
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Programs
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Spec
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Proof

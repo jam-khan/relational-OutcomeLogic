@@ -559,6 +559,24 @@ theorem quad_recursion_family {ι : Sort*}
     rw [hF n, hG n]
     exact hlayer n _ _ ih i
 
+/-- Indexed recursion from a shared starting state. Each recursive call supplies
+its own evidence for the input condition. The recursive hypothesis gives the
+postcondition directly at that state, even when the result types differ. -/
+theorem quad_recursion_guarded (ok : Nat → α → Prop) (Q : Nat → α → RAssn M γ δ)
+    (F : Nat → α → M γ) (G : Nat → α → M δ)
+    (layerF : Nat → (α → M γ) → α → M γ)
+    (layerG : Nat → (α → M δ) → α → M δ)
+    (hF : ∀ n, F (n + 1) = layerF n (F n))
+    (hG : ∀ n, G (n + 1) = layerG n (G n))
+    (base : ∀ s, ok 0 s → Q 0 s (F 0 s) (G 0 s))
+    (step : ∀ n k l, (∀ t, ok n t → Q n t (k t) (l t)) →
+      ∀ s, ok (n + 1) s → Q (n + 1) s (layerF n k s) (layerG n l s))
+    (n : Nat) (s : α) : quad (guardedInput (ok n s) s) (F n) (G n) (Q n s) :=
+  quad_recursion_family (fun i t => guardedInput (ok i t) t) Q F G layerF layerG hF hG
+    (fun t => quad_guardedInput_iff.mpr (base t))
+    (fun i k l ih t => quad_guardedInput_iff.mpr
+      (step i k l (fun u => quad_guardedInput_iff.mp (ih u)) t)) n s
+
 end RelOL.Generic
 
 /-!

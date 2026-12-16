@@ -340,6 +340,19 @@ theorem restrict_add_compl (μ : Weight α) (P : α → Prop) :
   funext a
   by_cases ha : P a <;> simp [restrict, ha]
 
+/-- Split a conditional continuation on a mixed input. The two restrictions
+retain their original mass, including any zero-probability branches. -/
+theorem bind_ite {β : Type u} (μ : Weight α) (g : α → Prop) [DecidablePred g]
+    (k l : α → Weight β) :
+    bind μ (fun a => if g a then k a else l a) =
+      bind (restrict μ g) k + bind (restrict μ (fun a => ¬ g a)) l := by
+  conv_lhs => rw [← restrict_add_compl μ g, add_bind]
+  refine congrArg₂ (· + ·) (bind_congr_on_support _ ?_) (bind_congr_on_support _ ?_)
+  · intro a ha
+    exact if_pos ((mem_support_restrict_iff _ _ _).mp ha).2
+  · intro a ha
+    exact if_neg ((mem_support_restrict_iff _ _ _).mp ha).2
+
 theorem restrict_add (μ ν : Weight α) (P : α → Prop) :
     restrict (μ + ν) P = restrict μ P + restrict ν P := by
   classical

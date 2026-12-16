@@ -493,11 +493,43 @@ theorem of_derivation {P Q : RAssn α β} {c : Cmd α} {d : Cmd β}
 theorem skip (P : RAssn α β) (V : α → ℝ≥0∞) (W : β → ℝ≥0∞) :
     CostQuad P .skip .skip P V W V W := by
   apply of_pointwise
-  · intro μ ν h
-    simpa only [quad, Generic.quadSem, Weight.outcome_bind, CostedKernel.skip,
-      Weight.bind_pure] using h
+  · exact Generic.quad_skip P
   · intro a; exact le_of_eq (congrFun (CostedKernel.wp_skip V) a)
   · intro b; exact le_of_eq (congrFun (CostedKernel.wp_skip W) b)
+
+/-- Specialize an outcome and potential proof to two starting states. -/
+theorem at_pure {P : RAssn α β} {F : CostedKernel α γ} {G : CostedKernel β δ}
+    {Q : RAssn γ δ} {preL : α → ℝ≥0∞} {preR : β → ℝ≥0∞}
+    {postL : γ → ℝ≥0∞} {postR : δ → ℝ≥0∞}
+    (proof : CostQuad P F G Q preL preR postL postR) {a : α} {b : β}
+    (start : P (Weight.pure a) (Weight.pure b)) :
+    Q (F.run a) (G.run b) ∧ F.wp postL a ≤ preL a ∧ G.wp postR b ≤ preR b := by
+  simpa only [Weight.outcome_bind, Weight.pure_bind, Weight.expectation_pure] using
+    And.intro (proof.outcome _ _ start) (And.intro (proof.left _ _ start) (proof.right _ _ start))
+
+private theorem reserve_bound {F : CostedKernel α γ} {pre : α → ℝ≥0∞}
+    {post : γ → ℝ≥0∞} {μ : Weight α} (fee : ℝ≥0∞)
+    (sub : ∀ a, Weight.IsSubprob (F.run a))
+    (bound : Weight.expectation μ (F.wp post) ≤ Weight.expectation μ pre) :
+    Weight.expectation μ (F.wp (fun x => post x + fee)) ≤
+      Weight.expectation μ (fun x => pre x + fee) := by
+  rw [CostedKernel.expectation_wp] at bound ⊢
+  rw [Weight.expectation_add_cost, Weight.expectation_add_cost, ← add_assoc,
+    Weight.expectation_const, Weight.expectation_const]
+  exact add_le_add bound
+    (mul_le_mul_left (Weight.mass_bind_le_mass μ _ (fun a _ => sub a)) _)
+
+/-- Reserve a fixed fee for each returning execution. A subprobability
+kernel can lose mass, so the input reserve covers every returned unit. -/
+theorem reserve {P : RAssn α β} {F : CostedKernel α γ} {G : CostedKernel β δ}
+    {Q : RAssn γ δ} {preL : α → ℝ≥0∞} {preR : β → ℝ≥0∞}
+    {postL : γ → ℝ≥0∞} {postR : δ → ℝ≥0∞}
+    (proof : CostQuad P F G Q preL preR postL postR) (feeL feeR : ℝ≥0∞)
+    (left : ∀ a, Weight.IsSubprob (F.run a)) (right : ∀ b, Weight.IsSubprob (G.run b)) :
+    CostQuad P F G Q (fun a => preL a + feeL) (fun b => preR b + feeR)
+      (fun x => postL x + feeL) (fun y => postR y + feeR) :=
+  ⟨proof.outcome, fun μ ν h => reserve_bound feeL left (proof.left μ ν h),
+    fun μ ν h => reserve_bound feeR right (proof.right μ ν h)⟩
 
 /-- Thread an intermediate assertion and its remaining potential through two
 proofs. Neither proof needs to inspect the other computation's implementation. -/
@@ -511,9 +543,7 @@ theorem seq {P : RAssn α β} {Q : RAssn γ δ} {R : RAssn ε ζ}
     (h₂ : CostQuad Q F' G' R midL midR postL postR) :
     CostQuad P (F.seq F') (G.seq G') R preL preR postL postR := by
   constructor
-  · intro μ ν h
-    simpa only [Weight.outcome_bind, CostedKernel.seq, Weight.bind_assoc] using
-      h₂.outcome _ _ (h₁.outcome μ ν h)
+  · exact Generic.quad_seq h₁.outcome h₂.outcome
   · intro μ ν h
     rw [CostedKernel.wp_seq, CostedKernel.expectation_wp]
     calc

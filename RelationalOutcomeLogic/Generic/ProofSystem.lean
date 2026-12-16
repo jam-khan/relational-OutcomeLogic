@@ -112,12 +112,11 @@ theorem sound [IterationModel M] (proof : Derives P c d Q) : quad P (sem c) (sem
   | split _ _ ih ih' => exact quad_split ih ih'
   | splitFam left right _ ih => exact quadSem_splitFam (left _) (right _) ih
   | ex _ ih => exact quadSem_exists ih
-  | conj _ _ ih ih' => exact quadSem_conj ih ih'
+  | conj _ _ ih ih' => exact quad_both ih ih'
   | top P _ _ => exact quad_rtop P _ _
   | bot _ _ _ => exact quadSem_rbot _ _ _
   | pair _ _ ih ih' =>
-    rintro _ _ ⟨rfl, rfl⟩
-    exact ⟨(ih _ _ (exactly_self _ _)).1, (ih' _ _ (exactly_self _ _)).2⟩
+    exact quad_exactly_iff.mpr ⟨(quad_exactly_iff.mp ih).1, (quad_exactly_iff.mp ih').2⟩
   | skip P => exact Cmd.quad_skip P
   | act step => exact step
   | choice _ _ ih ih' => exact Cmd.quad_choice ih ih'
@@ -127,6 +126,11 @@ theorem sound [IterationModel M] (proof : Derives P c d Q) : quad P (sem c) (sem
   | fuel n m _ ih =>
     apply Cmd.quad_while_fuel n m
     rwa [sem_truncate, sem_truncate] at ih
+
+/-- Read a command proof at two concrete starting states. -/
+theorem sound_at [IterationModel M] (proof : Derives P c d Q) {a : α} {b : β}
+    (start : P (pure a) (pure b)) : Q (sem c a) (sem d b) := by
+  simpa only [OutcomeModel.pure_bind] using proof.sound _ _ start
 
 /-! ## Derived rules -/
 
@@ -273,6 +277,29 @@ theorem while_closed {g : α → Prop} {h : β → Prop} {I A E : RAssn M α β}
     (exits : entail E (onSupport (fun a => ¬ g a) (fun b => ¬ h b)))
     (body : Derives A c d I) : Derives I (.while g c) (.while h d) E :=
   while_split partition active exits body SumClosed.converges
+
+omit [∀ α, CompleteLattice (M α)] in
+private theorem supported_filter {A : α → Prop} {x : M α} (hx : SupportedIn A x)
+    (g : α → Prop) : SupportedIn (fun a => A a ∧ g a) (filter g x) := by
+  classical
+  apply supported_bind hx
+  intro a ha
+  by_cases hg : g a <;> simp [SupportedIn, filter, ha, hg]
+
+/-- Independent support invariants need no agreement of the two loop guards.
+Filtering splits each side into active and exiting pieces. Sum closure keeps
+the invariant and the negated guards on every terminating outcome. -/
+theorem while_support [IterationModel M] {A g : α → Prop} {B h : β → Prop}
+    (body : Derives (onSupport (fun a => A a ∧ g a) (fun b => B b ∧ h b))
+      c d (onSupport A B)) :
+    Derives (onSupport A B) (.while g c) (.while h d)
+      (onSupport (fun a => A a ∧ ¬ g a) (fun b => B b ∧ ¬ h b)) := by
+  refine while_closed ?_ (onSupport_mono (fun _ x => x.2) (fun _ y => y.2))
+    (onSupport_mono (fun _ x => x.2) (fun _ y => y.2)) body
+  intro x y hin
+  exact ⟨_, _, _, _, (filter_partition g x).symm, (filter_partition h y).symm,
+    ⟨supported_filter hin.1 g, supported_filter hin.2 h⟩,
+    ⟨supported_filter hin.1 _, supported_filter hin.2 _⟩⟩
 
 /-- A loop with known active and exit layers returns the sums of the exits.
 Each premise about the programs concerns just the bodies. -/

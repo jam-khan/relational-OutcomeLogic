@@ -1,11 +1,13 @@
 import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Faults
+import RelationalOutcomeLogic.Examples.Probability.SpeculativeDecoding.Structured
 
 /-!
 # Speculative decoding
 
 A cheap draft model proposes a block of tokens and the target model verifies
 the block in one call. Read `Sampler` and `Programs`, then `Spec` and `Proof`,
-then `RoundLaw` and `Faults`.
+then `RoundLaw` and `Faults`. For an executable three-token example with a
+grammar mask, see `Structured`.
 
 For every draft model and every width policy that sees only the emitted history
 and remaining budget, `decoder_outcome_quad` gives the target's token law, unit

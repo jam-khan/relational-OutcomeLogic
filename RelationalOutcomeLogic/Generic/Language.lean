@@ -282,3 +282,26 @@ theorem quad_while_inv {g : α → Prop} {h : β → Prop} {c : Cmd M α} {d : C
 end Cmd
 
 end RelOL.Generic
+
+/-- Semantic simplifications for `symexec`. Each model contributes its own laws. -/
+register_simp_attr relol_symexec
+
+namespace RelOL
+
+open Lean.Parser.Tactic in
+/-- Evaluate concrete outcomes using the imported models. Extra definitions
+or hypotheses can be supplied in brackets. -/
+syntax "symexec" (" [" (simpStar <|> simpErase <|> simpLemma),* "]")? (location)? : tactic
+
+macro_rules
+  | `(tactic| symexec $[$loc:location]?) => `(tactic| symexec [and_true] $[$loc]?)
+  | `(tactic| symexec [$ts,*] $[$loc:location]?) =>
+    `(tactic| simp only [$ts,*, relol_symexec, Generic.sem_ite_pos, Generic.sem_ite_neg,
+        Function.update_self, Function.update_of_ne, ne_eq, String.reduceEq,
+        Int.reduceLT, Int.reduceLE, Int.reduceGT, Int.reduceGE, Int.reduceAdd, Int.reduceSub,
+        Int.reduceMul, Int.reduceEq, Int.reduceNeg, Int.reduceMod,
+        gt_iff_lt, ge_iff_le, not_lt, not_le, true_and, and_true, and_self,
+        not_true_eq_false, not_false_eq_true, if_true, if_false, ite_true, ite_false,
+        forall_eq, reduceCtorEq] $[$loc]?)
+
+end RelOL

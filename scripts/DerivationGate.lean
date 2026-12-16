@@ -128,10 +128,7 @@ example (g : Bool → Prop) (h : ℕ → Prop) (R : Bool → ℕ → Prop)
       (Generic.onSupport (fun a => ¬ g a) (fun b => ¬ h b))
     Derives (Generic.oplus A E) (.while g c) (.while h d) E := by
   intro E
-  rol_while (fun _ => A) (fun _ => E)
-  · exact fun _ => active
-  · exact fun _ _ _ hp => hp.2
-  · exact fun _ => step
+  rol_vcg (active := fun _ => A) (exits := fun _ => E)
 
 example (k : Bool → Weight Bool) :
     Derives (Generic.couple Eq) (.act k) (.act k) (Generic.couple Eq) := by rol
@@ -164,6 +161,156 @@ example (h : State.Stable {"x"} {"y"} (fun s t => s "x" = t "y")) :
 
 end Tactics
 
+section VCG
+
+-- A synchronized loop may start with a stronger relation than its invariant.
+example :
+    Derives (Generic.couple (fun a b : ℕ => a = b ∧ a ≤ 10) : Prob.RAssn ℕ ℕ)
+      (.while (· > 0) (.assign (· - 1))) (.while (· > 0) (.assign (· - 1)))
+      (Generic.couple fun a b => a = 0 ∧ b = 0) := by
+  fail_if_success rol_compute
+  relol_vcg (invariant := Eq)
+
+example (k : Bool → Weight Bool) :
+    Derives (Generic.couple Eq) (.seq (.act k) (.ite (· = true) .skip .skip))
+      (.act k) (Generic.couple Eq) := by
+  rol_vcg
+
+-- The two programs have different shapes. The remaining fact is about
+-- a Boolean expression, with no command semantics to unfold.
+example (k : Bool → Weight Bool) :
+    Derives (Generic.couple Eq) (.seq (.act k) (.ite (· = true) (.assign (!·)) .skip))
+      (.seq (.act k) (.assign (fun _ => false))) (Generic.couple Eq) := by
+  rol_compute
+  rintro a _ rfl
+  congr 1
+  funext b
+  cases b <;> simp
+
+example : Derives (Generic.exactly (Weight.pure true) (Weight.pure false) : Prob.RAssn Bool Bool)
+    (.seq .skip (.ite (· = true) (.assign (!·)) .skip)) .skip
+    (Generic.exactly (Weight.pure false) (Weight.pure false)) := by
+  rol_vcg
+
+example (p q : ℝ≥0∞) :
+    Prob.semLift (.seq (.act (fun _ => p • Weight.pure true + q • Weight.pure false))
+      (.ite (· = true) (.assign (!·)) .skip)) (Weight.pure true) =
+      p • Weight.pure false + q • Weight.pure false := by symexec
+
+example (k : Bool → Weight Bool) :
+    Derives (Generic.couple Eq) (.seq (.act k) (.assign id)) (.seq (.act k) (.assign id))
+      (Generic.couple Eq) := by
+  relol_step
+  relol
+
+example (k : Bool → Weight Bool) (x : Bool) :
+    Derives (Generic.exactly (Weight.pure x) (Weight.pure x)) (.choice (.act k) .skip)
+      (.act k) (Generic.exactly (k x + Weight.pure x) (k x)) := by rol_vcg
+
+example (x : Bool) :
+    Derives (Generic.exactly ({x} : Set Bool) ({x} : Set Bool))
+      (.choice .skip .skip) .skip (Generic.exactly ({x} : Set Bool) ({x} : Set Bool)) := by
+  rol_vcg
+
+example (k : ℕ → Weight ℕ) :
+    Derives (Generic.couple Eq)
+      (.seq (.act k) (.seq (.while (· > 0) (.assign (· - 1))) (.assign (· + 1))))
+      (.seq (.act k) (.seq (.while (· > 0) (.assign (· - 1))) (.assign (· + 1))))
+      (Generic.couple (fun a b => a = b)) := by
+  rol_vcg (invariant := Eq)
+
+-- After substituting the assignments, equality coupling is enough.
+example (k : ℕ → Weight ℕ) :
+    Derives (Generic.couple Eq)
+      (.seq (.act k) (.assign (· + 1)))
+      (.seq (.act k) (.assign (· + 1))) (Generic.couple Eq) := by
+  rol_vcg
+
+-- Exact inputs, heterogeneous kernels and guards should leave only the local fact.
+example (f : Bool → Weight ℕ) (g : Bool → Weight Unit)
+    (Q : Prob.RAssn ℕ Unit) (ok : Prop) (s : Bool) (localStep : ok → Q (f s) (g s)) :
+    Generic.quad (Generic.guardedInput ok s) f g Q := by
+  rol_vcg
+
+example (f : Bool → Weight ℕ) (g : Bool → Weight Unit) (μ ν : Weight Bool)
+    (Q : Prob.RAssn ℕ Unit) (localStep : Q (Weight.bind μ f) (Weight.bind ν g)) :
+    Generic.quad (Generic.exactly μ ν) f g Q := by
+  rol_vcg
+
+example (f : Bool → Weight ℕ) (g : Unit → Weight ℕ)
+    (B : Bool → Weight Unit) (step : ∀ b, Weight.bind (B b) g = f b) :
+    Generic.quad (Generic.lifted B) f g (Generic.lifted Weight.pure) := by
+  rol_vcg
+
+example (k : ℕ → Weight Bool) (l : Unit → Weight Bool) (eq : ∀ n u, k n = l u) :
+    Generic.quad (Generic.couple fun _ _ => True) k l (Generic.couple Eq) := by
+  rol_vcg
+  exact fun a b _ => eq a b
+
+-- The two guard tests disagree. Each loop still preserves its own support.
+example : Derives (Generic.onSupport (fun _ => True) (fun _ => True))
+    (.while (fun _ : Bool => True) (.skip : Generic.Cmd Set Bool))
+    (.while (fun _ : Bool => False) .skip)
+    (Generic.onSupport (fun _ => True ∧ ¬ True) (fun _ => True ∧ ¬ False)) := by
+  rol_vcg
+
+-- Normalization in a single step must leave sibling goals untouched.
+example (k l : Bool → Weight ℕ) (Q : Prob.RAssn ℕ ℕ) (h : Q (k true) (l true)) :
+    Generic.quad (Generic.exactly (Weight.pure true) (Weight.pure true)) k l Q ∧
+    Weight.bind (Weight.pure true) k = k true := by
+  constructor
+  rol_quad
+  exact h
+  exact Weight.pure_bind _ _
+
+-- The kernel tactic must leave plain assertion applications alone.
+example (P : Prob.RAssn Bool Bool) (μ : Weight Bool) (h : P μ μ) : P μ μ := by
+  fail_if_success rol_quad
+  exact h
+
+end VCG
+
+section FiniteChecks
+
+open Prob.Finite
+open scoped NNRat
+
+private def half : Row Bool := fun _ => 1/2
+private def bits := [false, true]
+
+-- A joint needs both marginals and support. This one splits one row in two.
+example : IsJoint (fun _ _ => True) (point true) half
+    (fun p => if p.1 then 1/2 else 0) := by decide +kernel
+example : ¬ IsJoint Eq half half (fun _ => 1/4) := by decide +kernel
+example : ¬ IsJoint (fun _ _ => True) half half
+    (fun p => if p.2 then 1/2 else 0) := by decide +kernel
+example : ¬ IsDeficit Eq half half {true} ∅ := by decide +kernel
+example : (search (· ≠ ·) half half bits bits).verdict = some true := by decide +kernel
+
+-- Missing outcomes and exhausted cut budgets must never manufacture evidence.
+example : (search Eq half half [true] [true]).verdict = none := by decide +kernel
+example : (search Eq half (point true) bits bits 0).verdict = none := by decide +kernel
+
+-- In this order greedy matching strands the second row, despite a feasible joint.
+private def edge (a b : Bool) : Prop := a = false ∨ b = false
+private instance : DecidableRel edge := fun a b =>
+  inferInstanceAs (Decidable (a = false ∨ b = false))
+example : (search edge half half bits bits).verdict = none := by decide +kernel
+example : (search edge half half bits bits.reverse).verdict = some true := by decide +kernel
+
+-- One test enters the body but leaves no fuel for an exit. Only a reverse
+-- cut witnesses the missing mass. With two tests the finite run completes.
+private def trial (n : ℕ) := Program.truncate id (Program.assign (!·)) n
+example : (search Eq ((trial 1).run true) (point false) bits bits).verdict = some false := by
+  decide +kernel
+example : (search Eq ((trial 2).run true) (point false) bits bits).verdict = some true := by
+  decide +kernel
+
+-- Additive choice sums both rows without normalizing them.
+example : (Program.choice (.act fun _ => half) .skip).run true true = 3/2 := by decide +kernel
+
+end FiniteChecks
+
 open Lean
 
 -- Traverse library declarations, including local helper proofs and their types.
@@ -177,6 +324,8 @@ run_cmd Elab.Command.liftCoreM do
     ``RelOL.Prob.PRHLExamples.opposite_by_bijection,
     ``RelOL.Prob.PRHLExamples.swap_independent_writes,
     ``RelOL.Prob.PRHLExamples.copy_second_gap,
+    ``RelOL.Prob.Speculative.Structured.guard_correct,
+    ``RelOL.Prob.Speculative.Structured.corrected_derivation,
     ``RelOL.choice_copy_derivation,
     ``RelOL.retry_exit_derivation,
     ``RelOL.Prob.Examples.fair_choice_left_derivation,
@@ -184,7 +333,14 @@ run_cmd Elab.Command.liftCoreM do
     ``RelOL.Prob.LoopExamples.retry_opposite_derivation,
     ``RelOL.Prob.OutcomeLoops.Rejection.trial_derivation,
     ``RelOL.Prob.OutcomeLoops.Rejection.loop_derivation,
-    ``RelOL.Prob.Search.search_derivation]
+    ``RelOL.Prob.Search.search_derivation,
+    ``RelOL.secProg_derivation,
+    ``RelOL.Generic.InstanceExamples.routes_derivation,
+    ``RelOL.Prob.UnrollExamples.source_derivation,
+    ``RelOL.Prob.OutcomeLoops.Boundary.overlapping_derivation,
+    ``RelOL.Prob.OutcomeLoops.Boundary.self_loop_derivation,
+    ``RelOL.Prob.OutcomeLoops.Boundary.unequal_termination_derivation,
+    ``RelOL.Prob.ParallelSampling.accounting_derivation]
   let banned := [``Generic.sem, ``Generic.loopSem, ``Generic.loopIter,
     ``Derives.sound, ``Derives.complete, ``Generic.derives_iff_quad]
   for proof in proofs do

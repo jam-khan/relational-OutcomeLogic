@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Set.Metatheory
+import RelationalOutcomeLogic.Tactics
 
 /-!
 # Compiler correctness
@@ -72,12 +73,12 @@ def lowRel : Except State State → State → Prop
 store `s`. -/
 def lowered (comp : CmdS → Cmd) (c : CmdS) (s : State) : Prop :=
   quadSem (semLiftS c) (semLift (comp c))
-    (fun m m' => m = {Except.ok s} ∧ m' = {s}) (atom lowRel)
+    (exactly {Except.ok s} {s}) (atom lowRel)
 
 /-- Divergence-tolerant variant of `lowered`. -/
 def loweredW (comp : CmdS → Cmd) (c : CmdS) (s : State) : Prop :=
   quadSem (semLiftS c) (semLift (comp c))
-    (fun m m' => m = {Except.ok s} ∧ m' = {s}) (atomW lowRel)
+    (exactly {Except.ok s} {s}) (atomW lowRel)
 
 /-! ### The verified pass -/
 
@@ -98,271 +99,75 @@ theorem lowRel_of_lowInv : ∀ a t', lowInv a t' → lowRel a t'
   | .ok _, _, h => h.1
   | .error _, _, h => h.1
 
-/-- The simulation. -/
+/-- The pass preserves a bitotal coupling. An exception stops the source
+loop and the flag makes the lowered loop stop at the same point. -/
+theorem lower_couple (c : CmdS) (hwf : Wf c) (s : State) (hs : s "err" = 0) :
+    couple lowInv (semS c s) (sem (lower c) s) := by
+  induction c generalizing s with
+  | skip | throw => exact couple_singleton_iff.mpr ⟨rfl, hs⟩
+  | assign x e =>
+    refine couple_singleton_iff.mpr ⟨rfl, ?_⟩
+    rwa [Function.update_apply, if_neg (Ne.symm hwf)]
+  | seq c₁ c₂ ih₁ ih₂ =>
+    rw [semS_seq, lower, sem_seq]
+    apply couple_bind (ih₁ hwf.1 s hs)
+    intro a t h
+    cases a with
+    | ok u =>
+      obtain ⟨rfl, hu⟩ := h
+      rw [errK_ok, sem_ite_pos (g := fun t => t "err" = 0) (a := t) hu]
+      exact ih₂ hwf.2 _ hu
+    | error u =>
+      obtain ⟨rfl, hu⟩ := h
+      rw [errK_error, sem_ite_neg (g := fun t => t "err" = 0)
+        (a := Function.update u "err" 1) (by simp)]
+      exact couple_singleton_iff.mpr ⟨rfl, hu⟩
+  | «while» b body ih =>
+    rw [semS_while, errLoopSem_eq_loopSem, lower, sem_while]
+    have sync : ∀ a t, lowInv a t → (errGuard b a ↔ b t ∧ t "err" = 0) := by
+      rintro (_ | u) t ⟨rfl, hu⟩ <;> simp [errGuard, hu]
+    have step : ∀ a t, lowInv a t → errGuard b a → (b t ∧ t "err" = 0) →
+        couple lowInv (errK (semS body) a) (sem (lower body) t) := by
+      rintro (_ | u) t ⟨rfl, hu⟩ active _
+      · exact False.elim active
+      · exact ih hwf _ hu
+    exact couple_mono (fun _ _ h => h.1) _ _
+      (loopSem_couple sync step (.ok s) s ⟨rfl, hs⟩)
+
+/-- The target uses deterministic updates, sequencing, guards and loops. -/
+private theorem lower_deterministic (c : CmdS) (s : State) :
+    (sem (lower c) s).Subsingleton := by
+  induction c generalizing s with
+  | skip | assign | throw => exact Set.subsingleton_singleton
+  | seq c₁ c₂ ih₁ ih₂ =>
+    rw [lower, sem_seq]
+    apply kleisli_subsingleton (ih₁ s)
+    intro t
+    by_cases h : t "err" = 0
+    · rw [sem_ite_pos (g := fun t => t "err" = 0) (a := t) h]
+      exact ih₂ t
+    · rw [sem_ite_neg (g := fun t => t "err" = 0) (a := t) h]
+      exact Set.subsingleton_singleton
+  | «while» b body ih => exact loopSem_subsingleton ih s
+
+/-- Each source result is related to every target result by uniqueness on the right. -/
 theorem lower_sim (c : CmdS) (hwf : Wf c) : ∀ s : State, s "err" = 0 →
     ∀ a ∈ semS c s, ∀ u' ∈ sem (lower c) s, lowInv a u' := by
-  induction c with
-  | skip =>
-    intro s hs a ha u' hu'
-    simp only [semS_skip, Set.mem_singleton_iff] at ha
-    simp only [lower, sem_skip, Set.mem_singleton_iff] at hu'
-    subst ha hu'
-    exact ⟨rfl, hs⟩
-  | assign x e =>
-    intro s hs a ha u' hu'
-    simp only [semS_assign, Set.mem_singleton_iff] at ha
-    simp only [lower, sem_assign, Set.mem_singleton_iff] at hu'
-    subst ha hu'
-    refine ⟨rfl, ?_⟩
-    rw [Function.update_apply, if_neg (Ne.symm hwf)]
-    exact hs
-  | seq c₁ c₂ ih₁ ih₂ =>
-    intro s hs a ha u' hu'
-    rw [semS_seq] at ha
-    obtain ⟨a₁, ha₁, ha⟩ := mem_kleisli.mp ha
-    simp only [lower] at hu'
-    rw [sem_seq] at hu'
-    obtain ⟨v, hv, hu'⟩ := mem_kleisli.mp hu'
-    have hinv₁ := ih₁ hwf.1 s hs a₁ ha₁ v hv
-    cases a₁ with
-    | ok u =>
-      obtain ⟨rfl, hu⟩ := hinv₁
-      rw [errK_ok] at ha
-      rw [sem_ite_pos (g := fun t => t "err" = 0) (a := v) hu] at hu'
-      exact ih₂ hwf.2 v hu a ha u' hu'
-    | error te =>
-      obtain ⟨rfl, hte⟩ := hinv₁
-      rw [errK_error, Set.mem_singleton_iff] at ha
-      subst ha
-      rw [sem_ite_neg (g := fun t => t "err" = 0)
-        (a := Function.update te "err" 1) (by simp)] at hu'
-      rw [sem_skip, Set.mem_singleton_iff] at hu'
-      subst hu'
-      exact ⟨rfl, hte⟩
-  | throw =>
-    intro s hs a ha u' hu'
-    simp only [semS_throw, Set.mem_singleton_iff] at ha
-    simp only [lower, sem_assign, Set.mem_singleton_iff] at hu'
-    subst ha hu'
-    exact ⟨rfl, hs⟩
-  | «while» b c ih =>
-    have aux : ∀ n k (s : State), s "err" = 0 →
-        ∀ a ∈ errLoopIter b (semS c) n s,
-        ∀ u' ∈ loopIter (fun t => b t ∧ t "err" = 0) (sem (lower c)) k s,
-          lowInv a u' := by
-      intro n
-      induction n with
-      | zero => intro k s _ a ha; simp at ha
-      | succ n ihn =>
-        intro k s hs a ha u' hu'
-        by_cases hb : b s
-        · rw [errLoopIter_succ_pos hb] at ha
-          obtain ⟨a₁, ha₁, ha⟩ := mem_kleisli.mp ha
-          cases k with
-          | zero => simp at hu'
-          | succ k =>
-            rw [loopIter_succ_pos (b := fun t => b t ∧ t "err" = 0) (s := s)
-              ⟨hb, hs⟩] at hu'
-            obtain ⟨v, hv, hu'⟩ := mem_kleisli.mp hu'
-            have hinv₁ := ih hwf s hs a₁ ha₁ v hv
-            cases a₁ with
-            | ok u =>
-              obtain ⟨rfl, hu⟩ := hinv₁
-              rw [errK_ok] at ha
-              exact ihn k v hu a ha u' hu'
-            | error te =>
-              obtain ⟨rfl, hte⟩ := hinv₁
-              rw [errK_error, Set.mem_singleton_iff] at ha
-              subst ha
-              cases k with
-              | zero => simp at hu'
-              | succ k =>
-                rw [loopIter_succ_neg (b := fun t => b t ∧ t "err" = 0)
-                  (s := Function.update te "err" 1) (by simp)] at hu'
-                rw [Set.mem_singleton_iff] at hu'
-                subst hu'
-                exact ⟨rfl, hte⟩
-        · rw [errLoopIter_succ_neg hb, Set.mem_singleton_iff] at ha
-          subst ha
-          cases k with
-          | zero => simp at hu'
-          | succ k =>
-            rw [loopIter_succ_neg (b := fun t => b t ∧ t "err" = 0) (s := s)
-              (fun h => hb h.1)] at hu'
-            rw [Set.mem_singleton_iff] at hu'
-            subst hu'
-            exact ⟨rfl, hs⟩
-    intro s hs a ha u' hu'
-    rw [semS_while] at ha
-    obtain ⟨n, ha⟩ := Set.mem_iUnion.mp ha
-    simp only [lower] at hu'
-    rw [sem_while] at hu'
-    obtain ⟨k, hu'⟩ := Set.mem_iUnion.mp hu'
-    exact aux n k s hs a ha u' hu'
+  intro s hs a ha u hu
+  obtain ⟨v, hv, h⟩ := (lower_couple c hwf s hs).1 a ha
+  exact lower_deterministic c s hv hu ▸ h
 
 /-- The verified pass. -/
 theorem lower_correct (c : CmdS) (hc : Wf c) (s : State) (hs : s "err" = 0) :
     loweredW lower c s := by
-  rintro m m' ⟨rfl, rfl⟩
-  rw [semLiftS_singleton, errK_ok, semLift_singleton]
-  intro a ha u' hu'
-  exact lowRel_of_lowInv a u' (lower_sim c hc s hs a ha u' hu')
+  unfold loweredW
+  rol_vcg
+  exact atomW_mono lowRel_of_lowInv _ _ (lower_sim c hc s hs)
 
-/-! ### The bitotal pass (coupling model) -/
-
-/-- Equi-termination. -/
+/-- Equi-termination follows from bitotality, including the case of two empty sets. -/
 theorem lower_terminates (c : CmdS) (hwf : Wf c) : ∀ s : State, s "err" = 0 →
-    ((semS c s).Nonempty ↔ (sem (lower c) s).Nonempty) := by
-  induction c with
-  | skip => exact fun s _ => ⟨fun _ => ⟨s, rfl⟩, fun _ => ⟨.ok s, rfl⟩⟩
-  | assign x e =>
-    exact fun s _ => ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩
-  | throw =>
-    exact fun s _ => ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩
-  | seq c₁ c₂ ih₁ ih₂ =>
-    intro s hs
-    constructor
-    · rintro ⟨a, ha⟩
-      rw [semS_seq] at ha
-      obtain ⟨a₁, ha₁, ha⟩ := mem_kleisli.mp ha
-      obtain ⟨v, hv⟩ := (ih₁ hwf.1 s hs).mp ⟨a₁, ha₁⟩
-      have hinv₁ := lower_sim c₁ hwf.1 s hs a₁ ha₁ v hv
-      cases a₁ with
-      | ok u =>
-        obtain ⟨rfl, hu⟩ := hinv₁
-        rw [errK_ok] at ha
-        obtain ⟨u₂, hu₂⟩ := (ih₂ hwf.2 v hu).mp ⟨a, ha⟩
-        refine ⟨u₂, ?_⟩
-        simp only [lower]
-        rw [sem_seq]
-        refine mem_kleisli.mpr ⟨v, hv, ?_⟩
-        rw [sem_ite_pos (g := fun t => t "err" = 0) (a := v) hu]
-        exact hu₂
-      | error te =>
-        obtain ⟨rfl, hte⟩ := hinv₁
-        refine ⟨Function.update te "err" 1, ?_⟩
-        simp only [lower]
-        rw [sem_seq]
-        refine mem_kleisli.mpr ⟨_, hv, ?_⟩
-        rw [sem_ite_neg (g := fun t => t "err" = 0)
-          (a := Function.update te "err" 1) (by simp)]
-        rw [sem_skip]
-        exact rfl
-    · rintro ⟨u', hu'⟩
-      simp only [lower] at hu'
-      rw [sem_seq] at hu'
-      obtain ⟨v, hv, hu'⟩ := mem_kleisli.mp hu'
-      obtain ⟨a₁, ha₁⟩ := (ih₁ hwf.1 s hs).mpr ⟨v, hv⟩
-      have hinv₁ := lower_sim c₁ hwf.1 s hs a₁ ha₁ v hv
-      cases a₁ with
-      | ok u =>
-        obtain ⟨rfl, hu⟩ := hinv₁
-        rw [sem_ite_pos (g := fun t => t "err" = 0) (a := v) hu] at hu'
-        obtain ⟨a₂, ha₂⟩ := (ih₂ hwf.2 v hu).mpr ⟨u', hu'⟩
-        refine ⟨a₂, ?_⟩
-        rw [semS_seq]
-        exact mem_kleisli.mpr ⟨.ok v, ha₁, by rwa [errK_ok]⟩
-      | error te =>
-        refine ⟨.error te, ?_⟩
-        rw [semS_seq]
-        exact mem_kleisli.mpr ⟨.error te, ha₁, by rw [errK_error]; exact rfl⟩
-  | «while» b c ih =>
-    have auxA : ∀ n (s : State), s "err" = 0 →
-        (errLoopIter b (semS c) n s).Nonempty →
-        (loopSem (fun t => b t ∧ t "err" = 0) (sem (lower c)) s).Nonempty := by
-      intro n
-      induction n with
-      | zero =>
-        intro s _ h
-        rw [errLoopIter_zero] at h
-        exact absurd h Set.not_nonempty_empty
-      | succ n ihn =>
-        intro s hs h
-        by_cases hb : b s
-        · rw [errLoopIter_succ_pos hb] at h
-          obtain ⟨a, ha⟩ := h
-          obtain ⟨a₁, ha₁, ha⟩ := mem_kleisli.mp ha
-          obtain ⟨v, hv⟩ := (ih hwf s hs).mp ⟨a₁, ha₁⟩
-          have hinv₁ := lower_sim c hwf s hs a₁ ha₁ v hv
-          cases a₁ with
-          | ok u =>
-            obtain ⟨rfl, hu⟩ := hinv₁
-            rw [errK_ok] at ha
-            obtain ⟨w, hw⟩ := ihn v hu ⟨a, ha⟩
-            refine ⟨w, ?_⟩
-            rw [loopSem_unfold, if_pos ⟨hb, hs⟩]
-            exact mem_kleisli.mpr ⟨v, hv, hw⟩
-          | error te =>
-            obtain ⟨rfl, hte⟩ := hinv₁
-            refine ⟨Function.update te "err" 1, ?_⟩
-            rw [loopSem_unfold, if_pos ⟨hb, hs⟩]
-            refine mem_kleisli.mpr ⟨_, hv, ?_⟩
-            rw [loopSem_unfold, if_neg (by simp)]
-            exact rfl
-        · refine ⟨s, ?_⟩
-          rw [loopSem_unfold, if_neg (fun hcon => hb hcon.1)]
-          exact rfl
-    have auxB : ∀ k (s : State), s "err" = 0 →
-        (loopIter (fun t => b t ∧ t "err" = 0) (sem (lower c)) k s).Nonempty →
-        (errLoopSem b (semS c) s).Nonempty := by
-      intro k
-      induction k with
-      | zero =>
-        intro s _ h
-        rw [loopIter_zero] at h
-        exact absurd h Set.not_nonempty_empty
-      | succ k ihk =>
-        intro s hs h
-        by_cases hb : b s
-        · rw [loopIter_succ_pos (b := fun t => b t ∧ t "err" = 0) (s := s)
-            ⟨hb, hs⟩] at h
-          obtain ⟨w, hw⟩ := h
-          obtain ⟨v, hv, hw⟩ := mem_kleisli.mp hw
-          obtain ⟨a₁, ha₁⟩ := (ih hwf s hs).mpr ⟨v, hv⟩
-          have hinv₁ := lower_sim c hwf s hs a₁ ha₁ v hv
-          cases a₁ with
-          | ok u =>
-            obtain ⟨rfl, hu⟩ := hinv₁
-            obtain ⟨a, ha⟩ := ihk v hu ⟨w, hw⟩
-            refine ⟨a, ?_⟩
-            rw [errLoopSem_pos hb]
-            exact mem_kleisli.mpr ⟨.ok v, ha₁, by rwa [errK_ok]⟩
-          | error te =>
-            refine ⟨.error te, ?_⟩
-            rw [errLoopSem_pos hb]
-            exact mem_kleisli.mpr ⟨.error te, ha₁, by rw [errK_error]; exact rfl⟩
-        · refine ⟨.ok s, ?_⟩
-          rw [errLoopSem_neg hb]
-          exact rfl
-    intro s hs
-    constructor
-    · rintro ⟨a, ha⟩
-      rw [semS_while] at ha
-      obtain ⟨n, ha⟩ := Set.mem_iUnion.mp ha
-      have hres := auxA n s hs ⟨a, ha⟩
-      simpa only [lower, sem_while] using hres
-    · rintro ⟨u', hu'⟩
-      simp only [lower] at hu'
-      rw [sem_while] at hu'
-      obtain ⟨k, hu'⟩ := Set.mem_iUnion.mp hu'
-      have hres := auxB k s hs ⟨u', hu'⟩
-      rwa [semS_while]
-
-/-- Bitotal correspondence per initial store. -/
-theorem lower_couple (c : CmdS) (hwf : Wf c) (s : State) (hs : s "err" = 0) :
-    couple lowInv (semS c s) (sem (lower c) s) := by
-  rcases Set.eq_empty_or_nonempty (semS c s) with hemp | hne
-  · have hemp' : sem (lower c) s = ∅ := by
-      rw [← Set.not_nonempty_iff_eq_empty]
-      intro hne'
-      have hcon := (lower_terminates c hwf s hs).mpr hne'
-      rw [hemp] at hcon
-      exact Set.not_nonempty_empty hcon
-    rw [hemp, hemp']
-    exact couple_empty _
-  · exact couple_of_atomW_nonempty
-      (fun a ha u' hu' => lower_sim c hwf s hs a ha u' hu')
-      ⟨fun _ => (lower_terminates c hwf s hs).mp hne, fun _ => hne⟩
+    ((semS c s).Nonempty ↔ (sem (lower c) s).Nonempty) :=
+  fun s hs => couple_nonempty_iff (lower_couple c hwf s hs)
 
 /-- Coupling-strength compilation correctness, with a general precondition. -/
 def loweredC (comp : CmdS → Cmd) (c : CmdS) : Prop :=
@@ -370,11 +175,11 @@ def loweredC (comp : CmdS → Cmd) (c : CmdS) : Prop :=
     (couple fun a t' => a = .ok t' ∧ t' "err" = 0) (couple lowRel)
 
 /-- The bitotal verified pass. -/
-theorem lower_correct_couple (c : CmdS) (hwf : Wf c) : loweredC lower c :=
-  fun _ _ hm => couple_bind hm fun a t' ⟨ha, ht'⟩ => by
-    subst ha
-    rw [errK_ok]
-    exact couple_mono lowRel_of_lowInv _ _ (lower_couple c hwf t' ht')
+theorem lower_correct_couple (c : CmdS) (hwf : Wf c) : loweredC lower c := by
+  unfold loweredC semLiftS semLift
+  rol_vcg
+  rintro _ t ⟨rfl, ht⟩
+  exact couple_mono lowRel_of_lowInv _ _ (lower_couple c hwf t ht)
 
 end RelOL
 
@@ -418,14 +223,16 @@ theorem sem_lowerBug_thrProg :
 
 /-- The ok path. -/
 theorem lower_ok_correct : lowered lower okProg zSt := by
-  rintro m m' ⟨rfl, rfl⟩
-  rw [semLiftS_singleton, errK_ok, semS_okProg, semLift_singleton, sem_lower_okProg]
+  unfold lowered
+  rol_vcg
+  rw [errK_ok, semS_okProg, sem_lower_okProg]
   exact atom_singleton_iff.mpr rfl
 
 /-- The exceptional path. -/
 theorem lower_thr_correct : lowered lower thrProg zSt := by
-  rintro m m' ⟨rfl, rfl⟩
-  rw [semLiftS_singleton, errK_ok, semS_thrProg, semLift_singleton, sem_lower_thrProg]
+  unfold lowered
+  rol_vcg
+  rw [errK_ok, semS_thrProg, sem_lower_thrProg]
   exact atom_singleton_iff.mpr rfl
 
 /-! ### The certified miscompilation -/
@@ -433,10 +240,10 @@ theorem lower_thr_correct : lowered lower thrProg zSt := by
 /-- The miscompilation certificate. -/
 theorem miscompiled :
     quadSem (semLiftS thrProg) (semLift (lowerBug thrProg))
-      (fun m m' => m = {Except.ok zSt} ∧ m' = {zSt})
+      (exactly {Except.ok zSt} {zSt})
       (atom fun a t' => a = Except.error sX ∧ t' "y" = 2 ∧ sX "y" = 0) := by
-  rintro m m' ⟨rfl, rfl⟩
-  rw [semLiftS_singleton, errK_ok, semS_thrProg, semLift_singleton, sem_lowerBug_thrProg]
+  rol_vcg
+  rw [errK_ok, semS_thrProg, sem_lowerBug_thrProg]
   refine atom_singleton_iff.mpr ⟨rfl, ?_, ?_⟩
   · simp
   · simp [sX, zSt]
@@ -485,11 +292,10 @@ theorem sem_lowerBug_thrLoop :
 /-- The loop miscompilation certificate. -/
 theorem miscompiled_loop :
     quadSem (semLiftS thrLoop) (semLift (lowerBug thrLoop))
-      (fun m m' => m = {Except.ok zSt} ∧ m' = {zSt})
+      (exactly {Except.ok zSt} {zSt})
       (atom fun a t' => a = Except.error zSt ∧ t' "i" = 1 ∧ zSt "i" = 0) := by
-  rintro m m' ⟨rfl, rfl⟩
-  rw [semLiftS_singleton, errK_ok, semS_thrLoop, semLift_singleton,
-    sem_lowerBug_thrLoop]
+  rol_vcg
+  rw [errK_ok, semS_thrLoop, sem_lowerBug_thrLoop]
   refine atom_singleton_iff.mpr ⟨rfl, ?_, rfl⟩
   simp
 

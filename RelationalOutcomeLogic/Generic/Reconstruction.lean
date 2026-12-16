@@ -67,6 +67,12 @@ theorem quad_lifted_iff {B : α → M β} {B' : γ → M δ}
     simpa only [lifted, OutcomeModel.pure_bind] using ha
   · exact quad_lifted
 
+/-- When the final states agree, a reconstruction judgment gives the abstract
+result directly, without a final bind against the identity kernel. -/
+theorem quad_lifted_pure_iff {B : α → M β} {k : α → M γ} {l : β → M γ} :
+    quad (lifted B) k l (lifted OutcomeModel.pure) ↔ ∀ a, bind (B a) l = k a := by
+  simp only [quad_lifted_iff, OutcomeModel.bind_pure]
+
 /-- The same invariant with the concrete program on the left. -/
 theorem quad_lifted_swap {B : α → M β} {B' : γ → M δ}
     {k : α → M γ} {l : β → M δ}
@@ -300,6 +306,15 @@ theorem reconstructionPair_pure (P : σ → Prop) (C : σ → Weight κ α) (D :
     (s : σ) (hs : P s) : reconstructionPair P C D (C s) (D s) :=
   ⟨pure s, fun _ ht => eq_of_mem_support_pure ht ▸ hs,
     (pure_bind s C).symm, (pure_bind s D).symm⟩
+
+omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
+/-- Specialize a reconstruction proof to the two views of one valid control state. -/
+theorem quad_reconstruction_at {γ δ : Type u} {P : σ → Prop}
+    {C : σ → Weight κ α} {D : σ → Weight κ β}
+    {k : α → Weight κ γ} {l : β → Weight κ δ} {B : γ → Weight κ δ}
+    (h : quad (reconstructionPair P C D) k l (lifted B)) (s : σ) (hs : P s) :
+    bind (D s) l = bind (bind (C s) k) B :=
+  h _ _ (reconstructionPair_pure P C D s hs)
 
 omit [OmegaSummationSemiring κ] in
 /-- Full-loop observations and a reconstruction kernel at exit give the rule. -/

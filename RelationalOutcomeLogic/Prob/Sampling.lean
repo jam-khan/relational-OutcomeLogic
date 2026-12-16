@@ -52,6 +52,24 @@ theorem coupled_same_draw {μ : Weight α} {f : α → σ} {g : α → τ} {R : 
     Coupled R (pushforward f μ) (pushforward g μ) :=
   (coupled_identity μ).pushforward f g (by rintro a _ ⟨rfl, ha⟩; exact rel _ ha)
 
+open scoped ENNReal
+
+/-- Draw a fixed weight and retain a deterministic observation on the right.
+The result preserves a coupling and records the mass of the branch, even for
+unnormalized inputs and draws of zero mass. -/
+theorem quad_sample_map {R : σ → τ → Prop} {S : α → β → Prop}
+    {r : ℝ≥0∞} {μ : Weight α} {f : α → β}
+    (rel : ∀ a ∈ Weight.support μ, S a (f a)) :
+    Generic.quad (Generic.both (couple R) (massEq r r))
+      (fun _ => μ) (fun _ => pushforward f μ)
+      (Generic.both (couple S) (massEq (r * Weight.mass μ) (r * Weight.mass μ))) := by
+  apply Generic.quad_both
+  · exact Generic.quad_couple fun _ _ _ =>
+      (Coupled.of_pushforward (R := flip S) f rfl rel).swap
+  · rintro x y ⟨hx, hy⟩
+    simp only [massEq, Weight.outcome_bind, Weight.bind_const, Weight.mass_smul,
+      mass_pushforward, hx, hy, and_self]
+
 /-- Couple two draws in opposite orders, feeding both continuations the
 same pair of values. Independence is expressed by the two fixed laws. -/
 theorem coupled_swap_samples (μ : Weight α) (ν : Weight β)

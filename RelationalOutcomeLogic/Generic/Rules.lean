@@ -55,6 +55,30 @@ omit [OutcomeModel M] in
   · rintro h _ _ ⟨rfl, rfl⟩
     exact h
 
+/-- An exact pair of input outcomes reduces verification to their two binds. -/
+theorem quad_exactly_iff {x : M α} {y : M β} {k : α → M γ} {l : β → M δ}
+    {Q : RAssn M γ δ} :
+    quad (exactly x y) k l Q ↔ Q (bind x k) (bind y l) :=
+  quadSem_exactly_iff _ _ _ _ _
+
+/-- A pair of fixed starting states only requires checking the two kernel results. -/
+theorem quad_pure_iff {a : α} {b : β} {k : α → M γ} {l : β → M δ}
+    {Q : RAssn M γ δ} :
+    quad (exactly (OutcomeModel.pure a) (OutcomeModel.pure b)) k l Q ↔ Q (k a) (l b) := by
+  rw [quad_exactly_iff, OutcomeModel.pure_bind, OutcomeModel.pure_bind]
+
+/-- A shared starting state with an input condition, such as a fuel bound. -/
+def guardedInput (ok : Prop) (s : α) : RAssn M α α :=
+  fun μ ν => ok ∧ exactly (OutcomeModel.pure s) (OutcomeModel.pure s) μ ν
+
+/-- Expose the input condition and evaluate both kernels at the shared state. -/
+theorem quad_guardedInput_iff {ok : Prop} {s : α} {k : α → M γ} {l : α → M δ}
+    {Q : RAssn M γ δ} :
+    quad (guardedInput ok s) k l Q ↔ (ok → Q (k s) (l s)) := by
+  constructor
+  · exact fun h hok => quad_pure_iff.mp (fun μ ν heq => h μ ν ⟨hok, heq⟩)
+  · exact fun h μ ν ⟨hok, heq⟩ => quad_pure_iff.mpr (h hok) μ ν heq
+
 omit [OutcomeModel M] in
 /-- Consequence rule. -/
 theorem quadSem_consequence {F : M α → M γ} {G : M β → M δ}
@@ -185,6 +209,13 @@ theorem quad_abort (P : RAssn M α β) :
     quad P (fun _ => (empty : M γ)) (fun _ => (empty : M δ)) emp := by
   intro x y _
   simp [emp]
+
+/-- Prove two properties of the same run using the respective input assumptions. -/
+theorem quad_both {k : α → M γ} {l : β → M δ}
+    {P P' : RAssn M α β} {Q Q' : RAssn M γ δ}
+    (h : quad P k l Q) (h' : quad P' k l Q') :
+    quad (both P P') k l (both Q Q') :=
+  quadSem_conj h h'
 
 /-- Combining kernels adds output pieces without duplicating the input assertion. -/
 theorem quad_choice {k k' : α → M γ} {l l' : β → M δ}
