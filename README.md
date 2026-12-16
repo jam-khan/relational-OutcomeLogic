@@ -1,66 +1,208 @@
-# Relational Outcome Logic
+# Probabilistic Relational Outcome Logic
 
-A Lean 4 mechanization of Relational Outcome Logic: judgments over pairs of outcome
-sets or discrete weighted outcomes. The Set development includes programs in different
-languages; the probabilistic development uses a shared command language with possibly
-different state types.
+This Lean 4 library formalizes probabilistic Relational Outcome Logic (pRelOL).
+The judgment `quad P k l Q` says that running two programs from any pair of
+input outcomes satisfying `P` produces outcomes satisfying `Q`. In the `Set`
+model, outcomes are sets of reachable states. In `Prob`, they are discrete
+weights, so assertions can distinguish programs with the same possible results
+but different probabilities.
 
+The [theorem index](docs/theorem-index.md) links to the rules, examples and
+[renames](docs/theorem-index.md#renames). The package is `RelationalOutcomeLogic`.
+Most declarations live in `RelOL`, with unary Outcome Logic in `OL`.
+
+## Build and check
+
+With Lean managed by Elan, run these commands from the repository root.
+The [toolchain](lean-toolchain) and [Lake manifest](lake-manifest.json) pin the
+versions. Fetch the Mathlib cache on a fresh checkout.
+
+```sh
+lake exe cache get
+./scripts/check.sh
 ```
-./scripts/check.sh    # build, no sorry, standard axioms only
+
+`./scripts/check.sh` runs the same checks as CI. It verifies the import graph,
+runs `lake build`, rejects `sorry` and `admit`, and allows only `propext`,
+`Classical.choice` and `Quot.sound` as axioms. It also checks the proof
+dependencies of selected derivations, exercises the tactics, verifies public
+docstrings and resolves indexed names and rename targets.
+
+## A first proof
+
+Import a single module for a focused development, or use
+`import RelationalOutcomeLogic` for the whole library including examples.
+Here both programs sample from the same Boolean kernel and the left program
+negates its result. Starting from equal input weights, we couple each output
+on the right with its negation on the left.
+
+```lean
+import RelationalOutcomeLogic.Tactics
+
+namespace RelOL.Prob
+
+theorem negate_sample (k : Bool → Weight Bool) :
+    Generic.Derives (couple Eq)
+      (.seq (.act k) (.assign Bool.not))
+      (.seq (.act k) (.assign id))
+      (couple (fun x y => x = !y)) := by
+  rol_step
+  rol_sample fun a b hab => by
+    subst b
+    exact (Coupled.refl (k a)).mono fun _ _ h => congrArg Bool.not h
+
+example (k : Bool → Weight Bool) :
+    quad (couple Eq)
+      (sem (.seq (.act k) (.assign Bool.not)))
+      (sem (.seq (.act k) (.assign id)))
+      (couple (fun x y => x = !y)) :=
+  (negate_sample k).sound
+
+end RelOL.Prob
 ```
 
-| File | Content |
+`rol_step` works backward through the two final assignments. It infers that
+the sampled values must have equal negations. `rol_sample` supplies the joint
+that draws the same value on both sides. The last line uses soundness to
+obtain the semantic contract.
+
+## Proof system
+
+[`Generic.Derives P c d Q`](RelationalOutcomeLogic/Generic/ProofSystem.lean)
+is an inductive judgment over two commands. For any outcome model with an
+iteration model, [`Generic.derives_iff_quad`](RelationalOutcomeLogic/Generic/Completeness.lean)
+establishes
+
+```text
+Derives P c d Q ↔ quad P (sem c) (sem d) Q
+```
+
+`Derives.sound` proves the forward direction. `Derives.complete` proves the
+reverse by deriving exact runs, pairing them and weakening the result.
+Completeness is **relative to semantic assertions**. Assertions may be arbitrary
+Lean predicates on outcomes. The final entailment can carry the full mathematical
+difficulty of the specification. The theorem gives no bound on proof search.
+
+`Derives.seq_iff` guarantees an intermediate assertion at each paired sequence.
+The [Set counterexample](RelationalOutcomeLogic/Set/Metatheory.lean)
+`derives_seq_couple_incomplete` shows that requiring a single coupling as the
+intermediate assertion can prevent such a decomposition.
+
+| Kind | How to use it |
 | --- | --- |
-| `Algebra/Alignment.lean` | Shared left/right/joint/exit modes |
-| `Algebra/Weight.lean` | Raw nonnegative weights; sequencing, support, scaling, mass bounds |
-| `Algebra/WeightOrder.lean` | Increasing-limit laws and omega-continuity of weighted sequencing |
-| `Algebra/WeightBoundary.lean` | Counterexamples to set-specific algebraic and arbitrary-supremum laws |
-| `Prob/Assertions.lean` | Weighted assertions, additive splitting, scaling, and mass constraints |
-| `Prob/Coupling.lean` | Joint weights with exact marginals; equality, addition, scaling, and sequencing |
-| `Prob/CouplingAssertions.lean` | Coupling assertions and additive structural rules |
-| `Prob/Support.lean` | Exact weighted couplings imply the existing Set support coupling |
-| `Prob/Examples.lean` | Fair/biased coins, termination mass, splitting, and coupling composition |
-| `Prob/EventMass.lean` | Finite-event mass and the necessary mass bound for exact couplings |
-| `Prob/Quadruple.lean` | Language-independent judgments over weighted outcome transformers |
-| `Prob/BugCert.lean` | Quantitative deficit certificates and sound refutation of coupling specifications |
-| `Prob/CertificateExamples.lean` | Coin-bias certificates, additive specifications, and sampling counterexamples |
-| `Prob/Loop.lean` | Increasing loop approximations, least fixed points, and subprobability preservation |
-| `Prob/Lang.lean` | Probabilistic commands with normalized sampling and weighted semantics |
-| `Prob/LoopCoupling.lean` | Coherent product-loop construction with exact marginal limits |
-| `Prob/Rules.lean` | Structural, sampling, conditional, and synchronous coupling loop rules |
-| `Prob/OneSided.lean` | Coupling against point masses, losslessness, and one-sided loop rules |
-| `Prob/Unroll.lean`, `Prob/UnrollExamples.lean` | Guarded block unrolling, probabilistic correctness, and a certified extra-sample bug |
-| `Prob/AsyncLoop.lean` | Ranked mixed scheduling with proved exact terminal marginals |
-| `Prob/AsyncExamples.lean` | Unequal strides, aligned random draws with control catch-up, and progress/mass boundaries |
-| `Prob/Geometric.lean`, `Prob/LoopExamples.lean` | Unbounded coin-retry loops, almost-sure termination, relational correctness, and divergence |
-| `Subsumption/PRHL.lean` | Exact-coupling pRHL equivalence, core rules, and certificate refutation |
-| `Subsumption/PRHLOneSided.lean` | One-sided assignment, sampling, conditionals, loops, and symmetry |
-| `Subsumption/PRHLAsync.lean` | Weighted and pRHL mixed while rules and scheduler symmetry |
-| `Subsumption/PRHLExamples.lean` | Synchronous and one-sided unbounded-loop proofs and a certified probability mismatch |
-| `Kleisli.lean` | Kleisli extension over the powerset monad; Kleene iteration for loops |
-| `Lang.lean` | the while-language, its semantics, program notation |
-| `Assertions.lean` | `atom`, `atomW`, `⊕`, infinitary `⊕`, entailment |
-| `Coupling.lean` | `couple`, `coupleL`, `coupleNE`; the `⊕`-collapse; lifting through bind and loops |
-| `Quadruple.lean` | `quadSem`, `quad`, assertion notation |
-| `Rules.lean` | the proof rules: structural, product tier, While-Fam, coupling tier |
-| `Async.lean`, `Examples/Async.lean` | Ranked mixed Set coupling and a countdown client with different strides |
-| `Metatheory.lean` | falsification, denial, failure modes, strongest posts, Seq (in)completeness |
-| `BugCert.lean`, `Tactic/Symexec.lean` | certificate objects; the `symexec` tactic |
-| `Unary/`, `Subsumption/OL.lean`, `Subsumption/RHL.lean` | unary OL and Set RHL as fragments |
-| `Hetero/` | a C-like and a Rust-like language under one judgment; refinement |
-| `Compiler/` | a verified exceptions-to-error-codes pass |
-| `Examples/` | NI, GNI, coupling NI, translation bugs, miscompilation certificates |
+| Core rules | Use the constructors of `Derives`. For example, `seq` threads an intermediate assertion, `while_fam` checks each round and the sum of its exits, and `fuel` transfers an `oplus Q rtop` witness from bounded unfoldings. |
+| Derived rules | Build another `Derives` proof. Examples include `ite`, `act_left`, `choice_left_exact`, `couple_act`, `couple_set_act`, `lifted_act`, `split_set` and `split_weights`. |
+| Semantic extensions | Use a separate validity theorem. Examples include `quad_couple_while_async` for schedules, `quad_reconstruct_while_ranked` and `quad_reconstruct_while_probabilistic` for observers, and `prhl_while_left` for lossless loops. `CostQuad.of_derivation` adds potential bounds to a derivation. |
 
-Branches `prototype` and `prototype-2` are frozen references.
+When commands have different shapes, `pair` combines two independent proofs
+from exact inputs to exact outputs. For example, `choice_left_exact` adds the
+two left outputs while keeping one copy of the right input. Duplicating that
+input would change its mass in the weighted model.
 
-The concrete weighted foundation, assertions, exact-marginal couplings, quantitative
-refutation certificates, and probabilistic while-language are implemented alongside
-the Set logic. Their mass and nontermination conventions are fixed in the
-[semantic contract](docs/weighted-semantics.md).
-Synchronous loop coupling is proved using one coherent product execution. The
-[pRHL embedding](docs/prhl-subsumption.md) identifies exact-coupling pRHL with the
-coupling-assertion fragment of weighted RelOL, exposes core and one-sided rules,
-and lets quantitative certificates refute pRHL specifications. One-sided loops require
-explicit whole-loop losslessness. [Loop alignment](docs/loop-alignment.md) adds guarded
-unrolling and ranked mixed scheduling with proved marginal preservation. Shared algebra
-and semiring parametricity are next in the [current roadmap](typeclass-plan.md).
+## Building proofs with the rules
+
+Import [`RelationalOutcomeLogic.Tactics`](RelationalOutcomeLogic/Tactics.lean)
+for both models. Use the `RelOL.Prob` namespace for weighted examples to keep
+the two meanings of `couple` distinct. The tactics do not import completeness.
+
+| Tactic | Role |
+| --- | --- |
+| `rol_step` | Apply one rule based on the commands and assertions. |
+| `rol` | Repeat rule applications and try to solve the resulting side conditions. |
+| `rol_seq I` | Supply an intermediate assertion when the suffix needs a hint. |
+| `rol_sample proof` | Supply a statewise coupling for a pair of samples. |
+| `rol_while active exits` | Give the two indexed assertion families. Prove the two guard conditions, body and exit sum. |
+| `rol_fuel n m` | Transfer an underapproximation from two finite unfoldings. |
+| `rol_entail` | Solve structural implications between assertions. |
+| `rol_support [defs]` | Simplify guards on restricted, scaled, summed or mapped inputs. |
+| `rol_normalize [defs]` | Simplify local outcome algebra, masses and expectations. |
+| `rol_converges` | Use a known closure rule or reduce exact exit sums to two equalities. |
+
+Use `both P Q` for two facts about the same outcomes and `oplus P Q` for two
+additive pieces. `existsA` hides a shared witness. `onSupport` bounds every
+reachable state. `Prob.expectationLe` bounds terminal expectations separately
+on each side. Its bounds scale with the weights.
+
+For a synchronized probability loop, `Derives.couple_while` needs guard
+agreement and a derivation for the body. For loops with different stopping
+times, `Derives.while_ranked` verifies a proposed output law using a local
+recurrence and a strictly decreasing natural number. The family rule also
+works for unbounded retries.
+
+[The derivation check](scripts/DerivationGate.lean) follows the Lean dependencies
+of eight proofs in the examples below, including their helper lemmas. It rejects
+dependencies on the completeness module, `Derives.sound`, `sem`, `loopSem` and
+`loopIter`. The examples use soundness afterwards to expose semantic contracts.
+
+## Worked examples
+
+| Start here | What the proof shows |
+| --- | --- |
+| [Set basics](RelationalOutcomeLogic/Examples/Set/Basics.lean) | Derive an early loop exit with two guard tests and align countdowns with different strides. |
+| [Probability basics](RelationalOutcomeLogic/Examples/Probability/Basics.lean) | Derive equality after negating a fair coin and exclude an equality derivation for coins with different biases. |
+| [Search](RelationalOutcomeLogic/Examples/Probability/Search.lean) | Derive the exact success and failure weights for full and early-exit scans. Reusing one draw can change the answer law. |
+| [Rejection sampling](RelationalOutcomeLogic/Examples/Probability/RejectionSampling.lean) | Derive the joint law of retry counts and accepted values once, then reuse it for two cost budgets. |
+| [Prefetching](RelationalOutcomeLogic/Examples/Probability/Prefetching.lean) | Reconstruct the reference law through silent steps and retries. |
+| [Speculative decoding](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Case.lean) | Verify the output law and work budget, then see how packet sizes can reveal the draft model. |
+| [Parallel sampling](RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Case.lean) | Prove the population law and expected work for launch-order collection. Committing in completion order can bias the answer. |
+
+In the two larger studies, `Case.lean` summarizes the results and assumptions.
+Read `Programs`, `Spec` and `Proof` for the derivation, then `Faults` for checked
+counterexamples. Speculative decoding starts with `Sampler` and develops
+the acceptance and emission laws in `RoundLaw`.
+
+## Layout
+
+`Algebra` supports the generic rules. `Set` and `Prob` each instantiate those
+rules without importing one another. `Subsumption` connects the models to
+other logics. Only examples and the root module can import examples.
+
+```text
+Algebra/      Outcome      outcome and iteration models, countable sums
+              Semiring     summation semirings
+              Weighted     semiring weights, monad laws, mass, limits, events, pushforward
+              Coupling     couplings of weights
+              Instances    reachability, probability, counting, tropical, languages
+Generic/      Assertions   relational assertions, ⊕
+              Rules        the judgment, structural rules, finite cases
+              Loops        loop semantics, the outcome-family rule, bounded recursion
+              Language     commands and their rules
+              ProofSystem  inductive derivations, soundness and derived rules
+              Completeness exact runs and relative completeness
+              Coupling     couplings as assertions, pRHL
+              Refutation   falsification, denial, mass-deficit and bug certificates
+              Reconstruction  lifted assertions, ranked observation
+              Asynchronous    asynchronous and synchronous loop couplings
+Set/          Model        powerset outcomes, sets as Boolean weights, exceptions
+              Assertions   atoms and couplings
+              Language     commands, the judgment notation, `symexec`
+              Rules        Set instances of derived rules, coupling rules, asynchronous loops
+              Metatheory   failure modes, certificates, completeness of sequencing
+Prob/         Model        probability weights, expectation, restriction
+              Assertions   mass and expectation, couplings, limit closure
+              Language     sampling, normalization, synchronized and ranked loop rules
+              Cost         expected cost, potential bounds and equalities, termination, CostQuad
+              Reconstruction  almost-sure silent phases
+Subsumption   OL, RHL and pRHL embeddings
+Tactics       syntax-directed rules, entailment, support and outcome algebra
+Examples/     Semirings, Set/{Basics, Noninterference, Translation, Compiler},
+              Probability/{Basics, Loops, RejectionSampling, Prefetching, Boundaries, Search,
+              SpeculativeDecoding/, ParallelSampling/}
+```
+
+## Scope
+
+- Scalar models use total semirings with a chosen summation. Loop rules need
+  complete lattices and increasing sequential limits. They do not require
+  preservation of arbitrary directed suprema.
+- A weight is a function with no countable-support field. Probability uses
+  `ℝ≥0∞`. Normalized commands preserve subprobability. Generic addition can
+  exceed mass one.
+- Asynchronous couplings decrease a natural-number rank on unilateral steps.
+  For probabilistic reconstruction, `quad_reconstruct_while_probabilistic`
+  allows silent phases that terminate almost surely.
+- `CostQuad` accounts for modeled operations. Loop costs include work on
+  nonterminating executions. Physical runtime requires a separate model.
+- Finite-event refutation certificates need a strict gap in the scalar order.
+- The library omits partial addition, mixed probabilistic and demonic choice,
+  continuous distributions and infinite traces.
