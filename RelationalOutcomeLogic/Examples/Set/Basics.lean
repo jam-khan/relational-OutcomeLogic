@@ -12,6 +12,32 @@ and the allocation example of Outcome Logic.
 
 namespace RelOL
 
+/-- Increment different counters while preserving an unrelated ownership
+check across both stores. -/
+theorem framed_increment :
+    Generic.Derives ⌈x = y' ∧ owner = owner'⌉ (x ::= x + 1) (y ::= y + 1)
+      ⌈x = y' ∧ owner = owner'⌉ := by
+  rol_frame {"x"} {"y"}
+  rol_assign
+
+/-- A loop and a conditional update different variables. Neither can
+change the relationship between the owner fields, even if a run diverges. -/
+theorem framed_control_flow :
+    Generic.Derives ⌈owner = owner'⌉ʷ
+      (WHILE x > 0 DO x ::= x - 1 END)
+      (IF y = 0 THEN y ::= 2 ELSE SKIP END) ⌈owner = owner'⌉ʷ := by
+  refine Generic.Derives.preserve (L := {"x"}) (R := {"y"}) ?_ ?_ ?_
+  · rol_modifies
+  · rol_modifies
+  · rol_stable
+
+/-- Both right-hand sides read the old stores, including the overwritten
+variables. The postcondition uses a primed name for the right result. -/
+theorem simultaneous_updates :
+    Generic.Derives ⌈x = y'⌉[x ↦ x + 1 | y ↦ y + 2]
+      (x ::= x + 1) (y ::= y + 2) ⌈x = y'⌉ := by
+  rol_assign
+
 /-- Keep the branch identity through a second assignment on both sides. -/
 theorem choice_copy_derivation :
     Generic.Derives ⌈True⌉ ((x ::= 1) + (x ::= 2) ;; y ::= x)

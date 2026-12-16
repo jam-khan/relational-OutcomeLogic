@@ -85,6 +85,83 @@ example (R : Bool → ℕ → Prop) (k : Bool → Weight Bool)
     (pres : ∀ a b, R a b → ∀ t ∈ Weight.support (k a), R t b) :
     Derives (Generic.couple R) (.act k) .skip (Generic.couple R) := by rol
 
+-- A fixed budget is limit-closed, but repeating it at every exit cannot
+-- be justified by an instance of sum closure.
+example (p q : ℝ≥0∞) :
+    Generic.Admissible (Prob.massEq p q : Prob.RAssn Bool Bool) := by
+  fail_if_success
+    have : Generic.SumClosed (Prob.massEq p q : Prob.RAssn Bool Bool) := by infer_instance
+  infer_instance
+
+example (R : Bool → ℕ → Prop) (p q : ℕ → ℝ≥0∞) (f : Bool → ℝ≥0∞) (g : ℕ → ℝ≥0∞) :
+    Generic.SumConverges
+      (fun n => Generic.both (Generic.couple R)
+        (Generic.both (Prob.massEq (p n) (q n)) (Prob.expectationLe f g (p n) (q n))))
+      (Generic.both (Generic.couple R)
+        (Generic.both (Prob.massEq (∑' n, p n) (∑' n, q n))
+          (Prob.expectationLe f g (∑' n, p n) (∑' n, q n)))) := by
+  rol_converges
+
+example (R : Bool → ℕ → Prop) (p : ℕ → ℝ≥0∞) (ε : ℝ≥0∞) (h : (∑' n, p n) ≤ ε) :
+    Generic.SumConverges (fun n => Prob.approxCouple (p n) R) (Prob.approxCouple ε R) := by
+  rol_converges
+  exact h
+
+example (R : Bool → ℕ → Prop) :
+    Generic.SumClosed (Generic.both (Prob.approxCouple 0 R) (Prob.massEq 0 0)) := by
+  infer_instance
+
+example (R : Bool → ℕ → Prop) (B : Bool → Weight ℕ) :
+    Generic.SumClosed (Generic.both (Generic.couple R) (Generic.lifted B)) := by
+  infer_instance
+
+example (R : Bool → ℕ → Prop) :
+    Generic.SumConverges (fun _ => RelOL.coupleL R) (RelOL.coupleL R) := by
+  rol_converges
+
+example (g : Bool → Prop) (h : ℕ → Prop) (R : Bool → ℕ → Prop)
+    (c : Prob.Cmd Bool) (d : Prob.Cmd ℕ) (A : Prob.RAssn Bool ℕ)
+    (active : Generic.entail A (Generic.onSupport g h))
+    (step : Derives A c d (Generic.oplus A (Generic.both (Generic.couple R)
+      (Generic.onSupport (fun a => ¬ g a) (fun b => ¬ h b))))) :
+    let E : Prob.RAssn Bool ℕ := Generic.both (Generic.couple R)
+      (Generic.onSupport (fun a => ¬ g a) (fun b => ¬ h b))
+    Derives (Generic.oplus A E) (.while g c) (.while h d) E := by
+  intro E
+  rol_while (fun _ => A) (fun _ => E)
+  · exact fun _ => active
+  · exact fun _ _ _ hp => hp.2
+  · exact fun _ => step
+
+example (k : Bool → Weight Bool) :
+    Derives (Generic.couple Eq) (.act k) (.act k) (Generic.couple Eq) := by rol
+
+example (law : Weight Bool) :
+    Derives (Generic.couple Eq)
+      (Prob.Cmd.draw (fun _ : ℕ => law) (fun n b => if b then n + 1 else n))
+      (Prob.Cmd.draw (fun _ : ℕ => law) (fun n b => if b then n + 1 else n))
+      (Generic.couple Eq) := by
+  rol_rnd fun _ _ _ => Equiv.refl Bool
+  · intros; rfl
+  · rintro a _ rfl _ _
+    rfl
+
+example : Derives ⌈x = y' ∧ z = z'⌉ʷ (x ::= x + 1) (y ::= y + 1) ⌈x = y' ∧ z = z'⌉ʷ := by
+  rol_frame {"x"} {"y"}
+  rol_assign
+
+-- Neither a write to the frame nor an opaque store predicate can be
+-- silently treated as independent.
+example (F : State → State → Prop) (h : State.Stable {"x"} {"y"} F) :
+    State.Stable {"x"} {"y"} F := by
+  fail_if_success rol_stable
+  exact h
+
+example (h : State.Stable {"x"} {"y"} (fun s t => s "x" = t "y")) :
+    State.Stable {"x"} {"y"} (fun s t => s "x" = t "y") := by
+  fail_if_success rol_stable
+  exact h
+
 end Tactics
 
 open Lean
@@ -94,6 +171,12 @@ open Lean
 run_cmd Elab.Command.liftCoreM do
   let env ← getEnv
   let proofs := [
+    ``RelOL.framed_increment,
+    ``RelOL.framed_control_flow,
+    ``RelOL.simultaneous_updates,
+    ``RelOL.Prob.PRHLExamples.opposite_by_bijection,
+    ``RelOL.Prob.PRHLExamples.swap_independent_writes,
+    ``RelOL.Prob.PRHLExamples.copy_second_gap,
     ``RelOL.choice_copy_derivation,
     ``RelOL.retry_exit_derivation,
     ``RelOL.Prob.Examples.fair_choice_left_derivation,

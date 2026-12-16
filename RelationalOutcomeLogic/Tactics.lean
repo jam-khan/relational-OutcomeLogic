@@ -1,5 +1,6 @@
-import RelationalOutcomeLogic.Prob.Language
-import RelationalOutcomeLogic.Set.Rules
+import RelationalOutcomeLogic.Prob.Sampling
+import RelationalOutcomeLogic.Prob.Approximate
+import RelationalOutcomeLogic.Set.Frame
 
 /-!
 # Constructing relational derivations
@@ -19,14 +20,56 @@ open Lean.Parser.Tactic
 macro "rol_seq " mid:term : tactic =>
   `(tactic| refine Generic.Derives.seq (Q := $mid) ?_ ?_)
 
-/-- Give the active and exit families. The four goals are the two guard
-obligations, the body derivation for each round, and convergence of the exits. -/
-macro "rol_while " active:term:max exits:term:max : tactic =>
-  `(tactic| refine Generic.Derives.while_fam (φ := $active) (ψ := $exits) ?_ ?_ ?_ ?_)
-
 /-- Supply a statewise coupling for two primitive samples. -/
 macro "rol_sample " witness:term : tactic =>
   `(tactic| exact Generic.Derives.couple_act $witness)
+
+/-- Choose a bijection for a pair of samples. Check weight preservation
+and then the desired postrelation on supported draws. -/
+macro "rol_rnd " bij:term : tactic =>
+  `(tactic| first
+    | refine Generic.Derives.rnd_map $bij ?_ ?_
+    | refine Generic.Derives.rnd $bij ?_ ?_)
+
+/-- Check a finite write bound by decomposing commands. An opaque action
+requires a supplied bound or a proof about its kernel. -/
+syntax "rol_modifies" : tactic
+
+macro_rules
+  | `(tactic| rol_modifies) =>
+    `(tactic| first
+      | assumption
+      | exact Cmd.Modifies.skip
+      | solve | apply Cmd.Modifies.assign; decide
+      | apply Cmd.Modifies.seq <;> rol_modifies
+      | apply Cmd.Modifies.choice <;> rol_modifies
+      | apply Cmd.Modifies.ite <;> rol_modifies
+      | apply Cmd.Modifies.loop; rol_modifies
+      | apply Cmd.Modifies.act)
+
+/-- Check that the framed relation reads no variable in the write sets. -/
+macro "rol_stable" : tactic =>
+  `(tactic| (intro s t u v left right h
+             unfold State.AgreeOutside at left right
+             simpa (disch := decide) only [left, right] using h))
+
+/-- Remove a shared final conjunct from the two assertions. Supply one
+finite set of writable variable names per side. -/
+macro "rol_frame " left:term:max right:term:max : tactic =>
+  `(tactic| (first
+    | refine Generic.Derives.frame_atom (L := $left) (R := $right) ?_ ?_ ?_ ?_
+    | refine Generic.Derives.frame_atomW (L := $left) (R := $right) ?_ ?_ ?_ ?_
+    | refine Generic.Derives.frame (L := $left) (R := $right) ?_ ?_ ?_ ?_) <;>
+      try solve | rol_modifies | rol_stable)
+
+/-- Substitute two assignments into a strong or weak postcondition and
+simplify the resulting reads. Any arithmetic implication remains visible. -/
+macro "rol_assign" : tactic =>
+  `(tactic| first
+    | exact Generic.Derives.assign_subst
+    | exact Generic.Derives.assign_substW
+    | (first | apply Generic.Derives.assign_atom | apply Generic.Derives.assign_atomW)
+      <;> (intro s t; simp [State.subst, Function.update]))
 
 /-- A finite witness for loops with independent fuel budgets. -/
 macro "rol_fuel " left:term:max right:term:max : tactic =>
@@ -70,16 +113,31 @@ macro_rules
         Bool.false_eq_true, Bool.true_eq_false, if_true, if_false] <;>
       try exact Generic.exactly_self _ _)
 
-/-- Apply the relevant closure law for a family of exits. Exact outputs
-with named sums leave two equalities to prove. -/
-macro "rol_converges" : tactic =>
-  `(tactic| first
-    | exact Generic.SumConverges.couple _
-    | exact Generic.SumConverges.lifted _
-    | exact Generic.SumConverges.massEq _ _
-    | exact Generic.SumConverges.expectation_le _ _ _ _
-    | exact Generic.SumConverges.exactly _ _
-    | refine Generic.SumConverges.exactly_of_sums ?_ ?_)
+/-- Combine closure instances and indexed exit laws. Named sums leave
+equalities for exact outcomes or masses and inequalities for budgets. -/
+syntax "rol_converges" : tactic
+
+macro_rules
+  | `(tactic| rol_converges) =>
+    `(tactic| first
+      | exact Generic.SumClosed.converges
+      | exact Generic.SumConverges.massEq _ _
+      | exact Generic.SumConverges.expectation_le _ _ _ _
+      | exact Generic.SumConverges.expectation_eq _ _ _ _
+      | exact Generic.SumConverges.approxCouple _ _
+      | exact Generic.SumConverges.exactly _ _
+      | refine Generic.SumConverges.massEq_of_sums ?_ ?_
+      | refine Generic.SumConverges.expectation_le_of_sums ?_ ?_
+      | refine Generic.SumConverges.approxCouple_of_sum ?_
+      | refine Generic.SumConverges.exactly_of_sums ?_ ?_
+      | refine Generic.SumConverges.of_exact ?_
+      | refine Generic.SumConverges.and ?_ ?_ <;> rol_converges)
+
+/-- Give active and exit families. Discharge convergence when the closure
+rules suffice, leaving the guards, body and any unresolved convergence goal. -/
+macro "rol_while " active:term:max exits:term:max : tactic =>
+  `(tactic| (refine Generic.Derives.while_fam (φ := $active) (ψ := $exits) ?_ ?_ ?_ ?_)
+    <;> try solve | rol_converges)
 
 /-- Solve structural entailments by reducing them to smaller assertion pairs. -/
 syntax "rol_entail" : tactic
@@ -130,10 +188,13 @@ macro "rol_step" : tactic =>
     | with_reducible refine Generic.Derives.cases_existsA ?_
     | apply Generic.Derives.seq_couple_assign
     | apply Generic.Derives.seq_assign_atom
+    | apply Generic.Derives.seq_assign_atomW
     | apply Generic.Derives.seq_act
     | apply Generic.Derives.couple_assign
     | apply Generic.Derives.assign_atom
+    | apply Generic.Derives.assign_atomW
     | apply Generic.Derives.couple_set_act
+    | exact Generic.Derives.sample_id _
     | apply Generic.Derives.couple_act
     | apply Generic.Derives.sample_left
     | apply Generic.Derives.sample_right
@@ -152,6 +213,7 @@ macro "rol" : tactic =>
   `(tactic| repeat1' first
     | assumption
     | rol_step
+    | solve | rol_converges
     | rol_entail
     | solve | rol_support
     | solve | rol_normalize

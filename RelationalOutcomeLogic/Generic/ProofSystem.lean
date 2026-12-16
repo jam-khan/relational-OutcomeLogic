@@ -265,6 +265,15 @@ theorem while_split {g : α → Prop} {h : β → Prop} {I A E : RAssn M α β}
   pre partition (while_fam (φ := fun _ => A) (ψ := fun _ => E)
     (fun _ => active) (fun _ => exits) (fun _ => body.post partition) conv)
 
+/-- Invariant rule for a sum-closed exit assertion. The closure instance
+discharges the last premise of `while_split`. -/
+theorem while_closed {g : α → Prop} {h : β → Prop} {I A E : RAssn M α β} [SumClosed E]
+    (partition : entail I (oplus A E))
+    (active : entail A (onSupport g h))
+    (exits : entail E (onSupport (fun a => ¬ g a) (fun b => ¬ h b)))
+    (body : Derives A c d I) : Derives I (.while g c) (.while h d) E :=
+  while_split partition active exits body SumClosed.converges
+
 /-- A loop with known active and exit layers returns the sums of the exits.
 Each premise about the programs concerns just the bodies. -/
 theorem while_exact {g : α → Prop} {h : β → Prop}

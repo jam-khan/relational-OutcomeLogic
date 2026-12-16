@@ -54,8 +54,11 @@ The check looks up only the targets of those arrows.
 - [Loops](../RelationalOutcomeLogic/Generic/Loops.lean)
   `RelOL.Generic.loopIter_suboutcome`, `RelOL.Generic.loopSem_eq_lfp`,
   `RelOL.Generic.loopSem_guardedDouble`,
+  `RelOL.Generic.Admissible`, `RelOL.Generic.SumClosed`,
+  `RelOL.Generic.SumClosed.of_admissible`,
   `RelOL.Generic.SumConverges`, `RelOL.Generic.SumConverges.exactly`,
-  `RelOL.Generic.SumConverges.exactly_of_sums`,
+  `RelOL.Generic.SumConverges.exactly_of_sums`, `RelOL.Generic.SumConverges.of_exact`,
+  `RelOL.Generic.SumConverges.and`,
   `RelOL.Generic.bind_loopSem_eq_osum`, `RelOL.Generic.quad_while_fam`,
   `RelOL.Generic.quad_boundedRec`, `RelOL.Generic.quad_recursion_family`,
   `RelOL.Algebra.Weighted.loopSem_support_invariant`
@@ -86,7 +89,8 @@ The check looks up only the targets of those arrows.
     `RelOL.Generic.Derives.act_support`, `RelOL.Generic.Derives.act_left`,
     `RelOL.Generic.Derives.act_right`, `RelOL.Generic.Derives.choice_left_exact`,
     `RelOL.Generic.Derives.ite`, `RelOL.Generic.Derives.lifted_act`,
-    `RelOL.Generic.Derives.while_split` and `RelOL.Generic.Derives.while_exact`.
+    `RelOL.Generic.Derives.while_split`, `RelOL.Generic.Derives.while_closed`
+    and `RelOL.Generic.Derives.while_exact`.
   - Weighted rules include `RelOL.Generic.Derives.split_weights`,
     `RelOL.Generic.Derives.couple_act`, `RelOL.Generic.Derives.couple_assign`,
     `RelOL.Generic.Derives.seq_couple_assign` and `RelOL.Generic.Derives.couple_choice`.
@@ -147,6 +151,13 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.quad_while_left_couple`, `RelOL.quad_while_left_couple_needs_termination`,
   `RelOL.SetAsyncSchedule.toWeighted`, `RelOL.SetAsyncSchedule.couples`,
   `RelOL.quad_while_async_couple`
+- [Frame and substitution](../RelationalOutcomeLogic/Set/Frame.lean)
+  `RelOL.State.AgreeOutside`, `RelOL.State.Stable`, `RelOL.State.subst`,
+  `RelOL.Cmd.Modifies`, `RelOL.Cmd.Modifies.assign`, `RelOL.Cmd.Modifies.mono`,
+  `RelOL.Generic.Derives.preserve`, `RelOL.Generic.Derives.frame`,
+  `RelOL.Generic.Derives.frame_atom`, `RelOL.Generic.Derives.frame_atomW`,
+  `RelOL.Generic.Derives.assign_subst`, `RelOL.Generic.Derives.assign_substW`,
+  `RelOL.Generic.Derives.assign_atomW`, `RelOL.Generic.Derives.seq_assign_atomW`
 - [Metatheory](../RelationalOutcomeLogic/Set/Metatheory.lean)
   `RelOL.BugCert`, `RelOL.BugCert.refutes`, `RelOL.OrphanCert`,
   `RelOL.quadSem_comp_complete`, `RelOL.seq_couple_incomplete`,
@@ -171,7 +182,9 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Algebra.Weighted.Coupled.pure_right_iff`,
   `RelOL.Algebra.Weighted.Coupled.expectation_eq`, `RelOL.Generic.SumConverges.massEq`,
   `RelOL.Generic.SumConverges.couple`, `RelOL.Generic.SumConverges.expectation_le`,
-  `RelOL.Generic.SumConverges.lifted`
+  `RelOL.Generic.SumConverges.lifted`, `RelOL.Weight.expectation_osum`,
+  `RelOL.Prob.isCoupling_osum`, `RelOL.Generic.SumConverges.massEq_of_sums`,
+  `RelOL.Generic.SumConverges.expectation_le_of_sums`
 - [Finite coupling](../RelationalOutcomeLogic/Prob/FiniteCoupling.lean)
   `RelOL.Prob.Hall`, `RelOL.Prob.not_hall_iff`, `RelOL.Prob.coupled_iff_hall`,
   `RelOL.Prob.supportRel`, `RelOL.Prob.coupled_supportRel_iff`,
@@ -188,6 +201,23 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Prob.loopSem_isSubprob`, `RelOL.Prob.quad_scale`, `RelOL.Prob.LosslessOn`,
   `RelOL.Prob.prhl_assign`, `RelOL.Prob.prhl_sample`, `RelOL.Prob.prhl_sample_left`,
   `RelOL.Prob.prhl_sample_right`, `RelOL.Prob.prhl_while_left`, `RelOL.Prob.prhl_while_right`
+- [Sampling](../RelationalOutcomeLogic/Prob/Sampling.lean)
+  `RelOL.Prob.Cmd.draw`, `RelOL.Prob.Cmd.normalized_draw`,
+  `RelOL.Prob.pushforward_equiv`, `RelOL.Prob.coupled_bijection`,
+  `RelOL.Prob.coupled_identity`, `RelOL.Prob.coupled_same_draw`,
+  `RelOL.Prob.coupled_swap_samples`, `RelOL.Generic.Derives.sample_id`,
+  `RelOL.Generic.Derives.rnd`, `RelOL.Generic.Derives.rnd_map`,
+  `RelOL.Generic.Derives.swap_samples`
+- [Approximate couplings and failure events](../RelationalOutcomeLogic/Prob/Approximate.lean)
+  `RelOL.Weight.eventProb`, `RelOL.Weight.eventProb_eq_mass_restrict`,
+  `RelOL.Weight.eventProb_finset`, `RelOL.Weight.eventProb_eq_zero_iff`,
+  `RelOL.Prob.eventGap`, `RelOL.Prob.approxCouple`, `RelOL.Prob.approxCouple_zero_iff`,
+  `RelOL.Prob.approxCouple.mono`, `RelOL.Prob.approxCouple.add`, `RelOL.Prob.approxCouple.bind`,
+  `RelOL.Prob.approxCouple_same_draw`, `RelOL.Prob.approxCouple_of_bad`,
+  `RelOL.Prob.approxCouple.eventGap_le`, `RelOL.Prob.fundamental_lemma`,
+  `RelOL.Generic.SumConverges.approxCouple`, `RelOL.Generic.SumConverges.approxCouple_of_sum`,
+  `RelOL.Generic.Derives.up_to_bad`, `RelOL.Generic.Derives.event_gap`,
+  `RelOL.Generic.Derives.approx_sample`
 - [Cost](../RelationalOutcomeLogic/Prob/Cost.lean)
   `RelOL.Prob.costSem`, `RelOL.Prob.costSem_eq_running_add_terminal`,
   `RelOL.Prob.costSem_le_of_potential`, `RelOL.Prob.expectation_loopSem_add_potential`,
@@ -205,7 +235,8 @@ The structural and command rules are the generic ones, exported into `RelOL`.
 ## Tactics
 
 [Tactics](../RelationalOutcomeLogic/Tactics.lean) provides `rol`, `rol_step`,
-`rol_seq`, `rol_sample`, `rol_while`, `rol_fuel`, `rol_entail`, `rol_support`,
+`rol_seq`, `rol_sample`, `rol_rnd`, `rol_assign`, `rol_frame`, `rol_modifies`,
+`rol_stable`, `rol_while`, `rol_fuel`, `rol_entail`, `rol_support`,
 `rol_normalize` and `rol_converges`. See the [usage guide](../README.md#building-proofs-with-the-rules)
 and [regression checks](../scripts/DerivationGate.lean).
 
@@ -274,6 +305,7 @@ define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
 ### Set
 
 - [Basics](../RelationalOutcomeLogic/Examples/Set/Basics.lean)
+  `RelOL.framed_increment`, `RelOL.framed_control_flow`, `RelOL.simultaneous_updates`,
   `RelOL.choice_copy_derivation`, `RelOL.retry_exit_derivation`,
   `RelOL.SetAsyncExamples.countdown_different_strides`, `OL.malloc_spec`
 - [Noninterference](../RelationalOutcomeLogic/Examples/Set/Noninterference.lean)
@@ -295,6 +327,8 @@ define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
   `RelOL.Prob.LoopExamples.retry_opposite_derivation`,
   `RelOL.Prob.CertificateExamples.fair_biased_refuted`,
   `RelOL.Prob.PRHLExamples.retry_opposite_prhl`,
+  `RelOL.Prob.PRHLExamples.opposite_by_bijection`,
+  `RelOL.Prob.PRHLExamples.swap_independent_writes`, `RelOL.Prob.PRHLExamples.copy_second_gap`,
   `RelOL.Prob.PRHLExamples.sample_then_negate_derivation`,
   `RelOL.Prob.PRHLExamples.fair_biased_not_derivable`
 - [Loops](../RelationalOutcomeLogic/Examples/Probability/Loops.lean)
@@ -314,6 +348,7 @@ define `RelOL.Generic.prhl` and prove `RelOL.Generic.prhl_iff_quad`.
   `RelOL.Prob.AsyncReconstruction.Retry.run`,
   `RelOL.Prob.AsyncReconstruction.Retry.retry_quad`
 - [Boundaries](../RelationalOutcomeLogic/Examples/Probability/Boundaries.lean)
+  `RelOL.Prob.OutcomeLoops.Boundary.unit_mass_limit_only`,
   `RelOL.Prob.OutcomeLoops.Boundary.sup_exits_ne_sum`,
   `RelOL.Prob.OutcomeLoops.CostBoundary.partial_return_seq_contract`,
   `RelOL.Prob.AsyncReconstruction.Boundary.unbounded_observation_lost`
@@ -410,6 +445,9 @@ applies to the uncapped collector.
   `RelOL.Prob.ParallelSampling.collector_values`
 - [Faults](../RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Faults.lean)
   `RelOL.Prob.ParallelSampling.completionRace_refuted`,
+  `RelOL.Prob.ParallelSampling.duplicateRisk`, `RelOL.Prob.ParallelSampling.duplicate_approx`,
+  `RelOL.Prob.ParallelSampling.duplicate_event_gap`,
+  `RelOL.Prob.ParallelSampling.duplicate_gap_tight`, `RelOL.Prob.ParallelSampling.duplicate_half_gap`,
   `RelOL.Prob.ParallelSampling.duplicate_refuted`, `RelOL.Prob.ParallelSampling.stale_refuted`
 - [Case](../RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Case.lean)
   `RelOL.Prob.ParallelSampling.collector_contract`,

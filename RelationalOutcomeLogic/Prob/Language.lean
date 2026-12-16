@@ -263,9 +263,9 @@ theorem couple_while (sync : ∀ a b, R a b → (g a ↔ h b))
     (body : Derives (couple fun a b => R a b ∧ g a ∧ h b) c d (couple R)) :
     Derives (couple R) (.while g c) (.while h d)
       (couple fun a b => R a b ∧ ¬ g a ∧ ¬ h b) :=
-  while_split (Prob.couple_partition sync)
+  while_closed (Prob.couple_partition sync)
     (Prob.couple_onSupport fun _ _ r => r.2) (Prob.couple_onSupport fun _ _ r => r.2)
-    body (SumConverges.couple _)
+    body
 
 /-- Verify a proposed output law by a local recurrence and a decreasing rank.
 The invariant adds the exits so far to the predicted output of the remaining

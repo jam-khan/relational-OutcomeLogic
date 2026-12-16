@@ -113,12 +113,16 @@ the two meanings of `couple` distinct. The tactics do not import completeness.
 | `rol` | Repeat rule applications and try to solve the resulting side conditions. |
 | `rol_seq I` | Supply an intermediate assertion when the suffix needs a hint. |
 | `rol_sample proof` | Supply a statewise coupling for a pair of samples. |
-| `rol_while active exits` | Give the two indexed assertion families. Prove the two guard conditions, body and exit sum. |
+| `rol_rnd e` | Pair draws with a bijection. Prove that weights match and the outputs are related on the support. |
+| `rol_assign` | Substitute both assignments into a strong or weak postcondition and simplify store reads. |
+| `rol_frame L R` | Keep a common conjunct using the two finite write sets. |
+| `rol_modifies`, `rol_stable` | Check a command's writes and the independence of a framed predicate. |
+| `rol_while active exits` | Give the two indexed families. Prove the guard conditions, body and any unresolved exit sum. |
 | `rol_fuel n m` | Transfer an underapproximation from two finite unfoldings. |
 | `rol_entail` | Solve structural implications between assertions. |
 | `rol_support [defs]` | Simplify guards on restricted, scaled, summed or mapped inputs. |
 | `rol_normalize [defs]` | Simplify local outcome algebra, masses and expectations. |
-| `rol_converges` | Use a known closure rule or reduce exact exit sums to two equalities. |
+| `rol_converges` | Combine closure rules and reduce named totals to equalities or budget inequalities. |
 
 Use `both P Q` for two facts about the same outcomes and `oplus P Q` for two
 additive pieces. `existsA` hides a shared witness. `onSupport` bounds every
@@ -132,9 +136,63 @@ recurrence and a strictly decreasing natural number. The family rule also
 works for unbounded retries.
 
 [The derivation check](scripts/DerivationGate.lean) follows the Lean dependencies
-of eight proofs in the examples below, including their helper lemmas. It rejects
+of fourteen proofs in the examples below, including their helper lemmas. It rejects
 dependencies on the completeness module, `Derives.sound`, `sem`, `loopSem` and
 `loopIter`. The examples use soundness afterwards to expose semantic contracts.
+
+### Loop exits
+
+[`Admissible P`](RelationalOutcomeLogic/Generic/Loops.lean) preserves `P` at
+the supremum of an increasing sequence. `SumClosed P` preserves it when adding
+fresh exit pieces. A fixed upper bound on expectation is admissible. Adding
+two pieces with budget one each can cost two. The [unit-mass example](RelationalOutcomeLogic/Examples/Probability/Boundaries.lean)
+proves that repeating a unit exit at every round gives infinite total mass.
+
+`Derives.while_closed` infers sum closure for constant exit assertions such as
+couplings, support conditions, reconstruction laws and their conjunctions.
+For indexed exits, `rol_while` tries `rol_converges` automatically. Exact
+outcomes, masses, expectation budgets and mismatch budgets accumulate by
+summation. A named target can still require a mathematical proof of the sum.
+
+### Framing variables
+
+The [frame rule](RelationalOutcomeLogic/Set/Frame.lean) checks each command's
+writes and keeps facts about untouched variables. For instance, each program
+updates a different counter and preserves its owner.
+
+```lean
+open RelOL
+
+example : Generic.Derives ⌈x = y' ∧ owner = owner'⌉
+    (x ::= x + 1) (y ::= y + 1) ⌈x = y' ∧ owner = owner'⌉ := by
+  rol_frame {"x"} {"y"}
+  rol_assign
+```
+
+The preimage `⌈x = y'⌉[x ↦ x + 1 | y ↦ y + 2]` evaluates each expression in
+its own original store. Weak atoms use `⌈…⌉ʷ`. For an arbitrary kernel, prove
+the write bound on all possible outputs. A spliced predicate may require a
+separate proof that the writes preserve it.
+
+### Samples and failure events
+
+[`Cmd.draw`](RelationalOutcomeLogic/Prob/Sampling.lean) draws a value and
+updates a store. `Derives.rnd_map` accepts a weight-preserving bijection chosen
+from related stores. `Derives.swap_samples` reorders independent draws when
+the resulting stores are related for every supported pair of values.
+
+[`approxCouple δ R`](RelationalOutcomeLogic/Prob/Approximate.lean) requires
+exact marginals and at most δ joint mass outside `R`. Zero recovers exact
+coupling. `Derives.up_to_bad` charges a left failure event for violations of
+`R`. `Derives.event_gap` then bounds the probability difference for any two
+events that agree on related outputs. Under lossless sampling, a local error
+ε adds at most ε for subprobability inputs and scales by mass for raw weights.
+
+In the [duplicate-delivery model](RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Faults.lean),
+the second result is replaced by the first with probability δ. For independent
+Boolean draws with success probability θ, every event changes in probability
+by at most `2δθ(1 − θ)`. The event that the two results differ attains this
+bound. With θ and δ both 1/2, its probability falls from 1/2 to 1/4.
 
 ## Refuting a judgment
 
@@ -232,11 +290,14 @@ Set/          Model        powerset outcomes, sets as Boolean weights, exception
               Assertions   atoms and couplings
               Language     commands, the judgment notation, `symexec`
               Rules        Set instances of derived rules, coupling rules, asynchronous loops
+              Frame        write sets, stable predicates and paired assignment substitution
               Metatheory   failure modes, certificates, completeness of sequencing
 Prob/         Model        probability weights, expectation, restriction
               Assertions   mass and expectation, couplings, limit closure
               FiniteCoupling  weighted Hall theorem and complete finite-support certificates
               Language     sampling, normalization, synchronized and ranked loop rules
+              Sampling     shared draws, bijections and independent sample reordering
+              Approximate  additive couplings, failure events and probability gaps
               Cost         expected cost, potential bounds and equalities, termination, CostQuad
               Reconstruction  almost-sure silent phases
 Subsumption   OL, RHL and pRHL embeddings

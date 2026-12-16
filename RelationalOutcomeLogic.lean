@@ -17,11 +17,14 @@ import RelationalOutcomeLogic.Set.Model
 import RelationalOutcomeLogic.Set.Assertions
 import RelationalOutcomeLogic.Set.Language
 import RelationalOutcomeLogic.Set.Rules
+import RelationalOutcomeLogic.Set.Frame
 import RelationalOutcomeLogic.Set.Metatheory
 import RelationalOutcomeLogic.Prob.Model
 import RelationalOutcomeLogic.Prob.Assertions
 import RelationalOutcomeLogic.Prob.FiniteCoupling
 import RelationalOutcomeLogic.Prob.Language
+import RelationalOutcomeLogic.Prob.Sampling
+import RelationalOutcomeLogic.Prob.Approximate
 import RelationalOutcomeLogic.Prob.Cost
 import RelationalOutcomeLogic.Prob.Reconstruction
 import RelationalOutcomeLogic.Subsumption

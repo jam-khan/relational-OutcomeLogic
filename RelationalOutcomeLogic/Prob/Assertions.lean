@@ -471,16 +471,45 @@ a pointwise `tsum`. Mass and expectation budgets, a fixed reconstruction kernel
 and exact couplings are closed under such sums. No mass bound is assumed.
 -/
 
-namespace RelOL.Generic.SumConverges
+namespace RelOL
 
 open scoped ENNReal
 
 variable {α β : Type u}
 
-private theorem expectation_osum (e : ℕ → RelOL.Weight α) (f : α → ℝ≥0∞) :
+/-- The expectation of a countable sum counts every layer, including
+overlapping pieces. -/
+theorem Weight.expectation_osum (e : ℕ → Weight α) (f : α → ℝ≥0∞) :
     Weight.expectation (OutcomeModel.osum e) f = ∑' n, Weight.expectation (e n) f := by
   simp only [Weight.osum_eq_tsum, Weight.expectation, ← ENNReal.tsum_mul_right]
   exact ENNReal.tsum_comm
+
+/-- Sum joints layer by layer, preserving both of the summed marginals. -/
+theorem Prob.isCoupling_osum {R : α → β → Prop} {e : ℕ → Weight α} {e' : ℕ → Weight β}
+    {J : ℕ → Weight (α × β)} (hJ : ∀ n, Prob.IsCoupling R (e n) (e' n) (J n)) :
+    Prob.IsCoupling R (OutcomeModel.osum e) (OutcomeModel.osum e') (OutcomeModel.osum J) := by
+  classical
+  simp only [Weight.osum_eq_tsum]
+  constructor
+  · funext a
+    change (∑' b, ∑' n, J n (a, b)) = ∑' n, e n a
+    rw [ENNReal.tsum_comm]
+    exact tsum_congr fun n => congrFun (hJ n).margL_eq a
+  · funext b
+    change (∑' a, ∑' n, J n (a, b)) = ∑' n, e' n b
+    rw [ENNReal.tsum_comm]
+    exact tsum_congr fun n => congrFun (hJ n).margR_eq b
+  · intro a b hab
+    by_contra hR
+    exact hab (ENNReal.tsum_eq_zero.mpr fun n => (hJ n).apply_eq_zero_of_not_rel hR)
+
+end RelOL
+
+namespace RelOL.Generic.SumConverges
+
+open scoped ENNReal
+
+variable {α β : Type u}
 
 /-- Prescribed piece masses add. -/
 theorem massEq (p q : ℕ → ℝ≥0∞) :
@@ -502,7 +531,7 @@ theorem expectation_le (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : �
     SumConverges (fun n => Prob.expectationLe f g (p n) (q n))
       (Prob.expectationLe f g (∑' n, p n) (∑' n, q n)) := by
   intro e e' he
-  simp only [Prob.expectationLe, expectation_osum]
+  simp only [Prob.expectationLe, Weight.expectation_osum]
   exact ⟨ENNReal.tsum_le_tsum fun n => (he n).1, ENNReal.tsum_le_tsum fun n => (he n).2⟩
 
 theorem expectation_eq (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : ℕ → ℝ≥0∞) :
@@ -512,7 +541,7 @@ theorem expectation_eq (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : �
       (fun μ ν => Weight.expectation μ f = ∑' n, p n ∧
         Weight.expectation ν g = ∑' n, q n) := by
   intro e e' he
-  simp only [expectation_osum]
+  simp only [Weight.expectation_osum]
   exact ⟨tsum_congr fun n => (he n).1, tsum_congr fun n => (he n).2⟩
 
 /-- A fixed reconstruction kernel survives the sum. -/
@@ -532,22 +561,71 @@ theorem couple (R : α → β → Prop) :
   classical
   intro e e' he
   choose J hJ using he
-  simp only [Weight.osum_eq_tsum]
-  refine ⟨fun p => ∑' n, J n p, ?_⟩
-  constructor
-  · funext a
-    change (∑' b, ∑' n, J n (a, b)) = ∑' n, e n a
-    rw [ENNReal.tsum_comm]
-    exact tsum_congr fun n => congrFun (hJ n).margL_eq a
-  · funext b
-    change (∑' a, ∑' n, J n (a, b)) = ∑' n, e' n b
-    rw [ENNReal.tsum_comm]
-    exact tsum_congr fun n => congrFun (hJ n).margR_eq b
-  · intro a b hab
-    by_contra hR
-    exact hab (ENNReal.tsum_eq_zero.mpr fun n => (hJ n).apply_eq_zero_of_not_rel hR)
+  exact ⟨OutcomeModel.osum J, Prob.isCoupling_osum hJ⟩
 
 end RelOL.Generic.SumConverges
+
+namespace RelOL.Generic
+
+open scoped ENNReal
+
+variable {α β : Type u}
+
+instance SumClosed.couple (R : α → β → Prop) :
+    SumClosed (couple (K := ℝ≥0∞) R) := ⟨SumConverges.couple R⟩
+
+instance SumClosed.lifted (B : α → Weight β) :
+    SumClosed (lifted B) := ⟨SumConverges.lifted B⟩
+
+instance SumClosed.exactlyZero : SumClosed (exactly (0 : Weight α) (0 : Weight β)) :=
+  SumClosed.emp
+
+instance SumClosed.massEqZero : SumClosed (Prob.massEq 0 0 : Prob.RAssn α β) := by
+  constructor
+  simpa only [tsum_zero] using SumConverges.massEq (α := α) (β := β) (fun _ => 0) (fun _ => 0)
+
+instance SumClosed.expectationLeZero (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) :
+    SumClosed (Prob.expectationLe f g 0 0) := by
+  constructor
+  simpa only [tsum_zero] using SumConverges.expectation_le f g (fun _ => 0) (fun _ => 0)
+
+instance Admissible.lifted (B : α → Weight β) : Admissible (lifted B) where
+  limit e f he _ h := by
+    change (⨆ n, f n) = Weight.bind (⨆ n, e n) B
+    rw [Weight.bind_iSup_left e he]
+    exact iSup_congr h
+
+instance Admissible.massEq (p q : ℝ≥0∞) :
+    Admissible (Prob.massEq p q : Prob.RAssn α β) where
+  limit e f he hf h := by
+    unfold Prob.massEq
+    rw [Weight.mass_iSup e he, Weight.mass_iSup f hf]
+    exact ⟨(iSup_congr fun n => (h n).1).trans iSup_const,
+      (iSup_congr fun n => (h n).2).trans iSup_const⟩
+
+instance Admissible.expectationLe (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : ℝ≥0∞) :
+    Admissible (Prob.expectationLe f g p q) where
+  limit e e' he he' h := by
+    unfold Prob.expectationLe
+    rw [Weight.expectation_iSup e he, Weight.expectation_iSup e' he']
+    exact ⟨iSup_le fun n => (h n).1, iSup_le fun n => (h n).2⟩
+
+/-- Identify the two sums of fresh masses with named totals. -/
+theorem SumConverges.massEq_of_sums {p q : ℕ → ℝ≥0∞} {a b : ℝ≥0∞}
+    (left : (∑' n, p n) = a) (right : (∑' n, q n) = b) :
+    SumConverges (fun n => Prob.massEq (p n) (q n) : ℕ → Prob.RAssn α β)
+      (Prob.massEq a b) :=
+  left ▸ right ▸ SumConverges.massEq p q
+
+/-- Bound the sum of each sequence of exit costs by its final budget. -/
+theorem SumConverges.expectation_le_of_sums {f : α → ℝ≥0∞} {g : β → ℝ≥0∞}
+    {p q : ℕ → ℝ≥0∞} {a b : ℝ≥0∞}
+    (left : (∑' n, p n) ≤ a) (right : (∑' n, q n) ≤ b) :
+    SumConverges (fun n => Prob.expectationLe f g (p n) (q n)) (Prob.expectationLe f g a b) :=
+  (SumConverges.expectation_le f g p q).consequence (fun _ => entail_refl _)
+    (Prob.expectationLe_mono left right)
+
+end RelOL.Generic
 
 namespace RelOL.Prob
 

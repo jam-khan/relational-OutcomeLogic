@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Spec
+import RelationalOutcomeLogic.Prob.Approximate
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Finiteness
 
@@ -13,7 +14,8 @@ the population law the contract demands. They are mutations, not reported bugs.
 * Stale versions: reuse a sample drawn under an old law.
 
 Each faulty law has the right support and total mass. Only the quantitative
-certificate tells it apart from the reference.
+certificate tells it apart from the reference. For duplicate delivery we
+also bound the error of every event and exhibit an event attaining the bound.
 -/
 
 namespace RelOL.Prob.ParallelSampling
@@ -180,6 +182,88 @@ theorem duplicatePair_marginals {θ δ : ℝ≥0∞} (hθ : θ ≤ 1) (hδ : δ 
       | false => exact independentPair_snd hθ
       | true => simp [pushforward, Weight.bind_assoc, Weight.pure_bind, Weight.bind_pure]
     simp only [hinner, Weight.bind_const_of_isProbability _ (coin_probability hδ)]
+
+/-- Reusing the first result changes the population only when the two
+fresh values differ. This is the probability of that intersection. -/
+def duplicateRisk (θ δ : ℝ≥0∞) := δ * ((1 - θ) * θ + θ * (1 - θ))
+
+-- The same three draws drive both collectors. The reference discards the
+-- reuse flag, while the mutant can discard the fresh second value.
+private def draws (θ δ : ℝ≥0∞) : Weight (Bool × Bool × Bool) :=
+  Weight.bind (coin θ) fun a => Weight.bind (coin δ) fun reuse =>
+    pushforward (fun b => (a, reuse, b)) (coin θ)
+
+private def fresh (p : Bool × Bool × Bool) := (p.1, p.2.2)
+private def delivered (p : Bool × Bool × Bool) := (p.1, if p.2.1 then p.1 else p.2.2)
+private def changed (p : Bool × Bool × Bool) := p.2.1 = true ∧ p.1 ≠ p.2.2
+
+private theorem changed_prob (θ δ : ℝ≥0∞) :
+    Weight.eventProb (draws θ δ) changed = duplicateRisk θ δ := by
+  simp only [Weight.eventProb, draws, Weight.expectation_bind, Weight.expectation_pushforward]
+  simp [Weight.expectation, changed, duplicateRisk, mul_add, mul_assoc,
+    mul_left_comm, mul_comm]
+
+/-- Couple the reference and the faulty population by their common draws. -/
+theorem duplicate_approx {θ δ : ℝ≥0∞} (hθ : θ ≤ 1) (hδ : δ ≤ 1) :
+    approxCouple (duplicateRisk θ δ) Eq (independentPair θ) (duplicatePair θ δ) := by
+  have ref : pushforward fresh (draws θ δ) = independentPair θ := by
+    simp only [draws, fresh, independentPair, pushforward_bind, pushforward_pushforward,
+      Weight.bind_const_of_isProbability _ (coin_probability hδ)]
+  have out : pushforward delivered (draws θ δ) = duplicatePair θ δ := by
+    simp only [draws, delivered, duplicatePair, pushforward_bind, pushforward_pushforward]
+    congr 1
+    funext a
+    congr 1
+    funext reuse
+    cases reuse with
+    | false => rfl
+    | true =>
+      simp only [if_true, pushforward, Weight.bind_const_of_isProbability _ (coin_probability hθ)]
+  rw [← ref, ← out, ← changed_prob]
+  apply approxCouple_same_draw
+  rintro ⟨a, reuse, b⟩ _ good
+  cases reuse <;> simp_all only [changed, fresh, delivered, Bool.false_eq_true,
+    true_and, not_not, if_true, if_false]
+
+/-- Any predicate on the two delivered values has probability error at most
+the reuse probability times the chance of drawing different values. -/
+theorem duplicate_event_gap {θ δ : ℝ≥0∞} (hθ : θ ≤ 1) (hδ : δ ≤ 1)
+    (A : Bool × Bool → Prop) :
+    eventGap A A (independentPair θ) (duplicatePair θ δ) ≤ duplicateRisk θ δ :=
+  (duplicate_approx hθ hδ).eventGap_le (fun _ _ h => h ▸ Iff.rfl)
+
+/-- The bound is sharp. Testing whether the two delivered values differ
+attains the maximum event gap for every choice of θ and δ. -/
+theorem duplicate_gap_tight {θ δ : ℝ≥0∞} (hθ : θ ≤ 1) (hδ : δ ≤ 1) :
+    let mixed := fun p : Bool × Bool => p.1 ≠ p.2
+    eventGap mixed mixed (independentPair θ) (duplicatePair θ δ) = duplicateRisk θ δ := by
+  intro mixed
+  apply le_antisymm (duplicate_event_gap hθ hδ mixed)
+  apply le_trans _ (le_max_left _ _)
+  have θfin := ne_top_of_le_ne_top ENNReal.one_ne_top hθ
+  have δfin := ne_top_of_le_ne_top ENNReal.one_ne_top hδ
+  apply le_of_eq
+  symm
+  simp only [Weight.eventProb, Weight.expectation, ENNReal.tsum_prod', tsum_bool, mixed,
+    independentPair_apply, duplicatePair_apply, coin_true, coin_false,
+    Bool.false_eq_true, Bool.true_eq_false, ne_eq, not_true_eq_false, not_false_eq_true,
+    if_true, if_false, mul_one, mul_zero, zero_add, add_zero]
+  apply ENNReal.sub_eq_of_eq_add_rev (by finiteness)
+  rw [duplicateRisk, mul_left_comm (1 - θ) (1 - δ), mul_left_comm θ (1 - δ),
+    ← mul_add, ← add_mul, tsub_add_cancel_of_le hδ, one_mul]
+
+/-- At the parameters of the certificate below, the largest observable
+probability change is one quarter. -/
+theorem duplicate_half_gap :
+    let mixed := fun p : Bool × Bool => p.1 ≠ p.2
+    eventGap mixed mixed (independentPair (1 / 2)) (duplicatePair (1 / 2) (1 / 2)) = 1 / 4 := by
+  dsimp only
+  have half : (1 / 2 : ℝ≥0∞) ≤ 1 := by simp
+  rw [duplicate_gap_tight half half, duplicateRisk]
+  apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+  rw [ENNReal.toReal_mul, ENNReal.toReal_add (by finiteness) (by finiteness)]
+  simp only [ENNReal.toReal_mul, ENNReal.toReal_sub_of_le half ENNReal.one_ne_top]
+  norm_num
 
 /-- Pairs as two-element populations. -/
 def pair (μ : Weight (Bool × Bool)) : Weight (List Bool) := pushforward (fun p => [p.1, p.2]) μ

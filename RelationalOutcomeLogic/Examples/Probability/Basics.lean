@@ -541,6 +541,45 @@ theorem skip_retry_prhl :
   · rfl
   · exact (hb.2 rfl).elim
 
+/-- Derive the opposite encoding directly from the Boolean permutation. -/
+theorem opposite_by_bijection :
+    Generic.Derives (couple (fun _ _ : Bool => True)) coin coin
+      (couple (fun a b => a = !b)) := by
+  rol_rnd fun _ _ _ => Equiv.swap false true
+  · intro _ _ _ a
+    cases a <;> simp [fair, half, Weight.pure_apply]
+  · intro _ _ _ a _
+    cases a <;> decide
+
+/-- Independent writes to the two coordinates can be reordered even when
+the two draws have different types or weights. -/
+theorem swap_independent_writes {α β : Type} (μ : Weight α) (ν : Weight β) :
+    Generic.Derives (couple Eq : RAssn (α × β) (α × β))
+      (.seq (Cmd.draw (fun _ => μ) (fun s a => (a, s.2)))
+        (Cmd.draw (fun _ => ν) (fun s b => (s.1, b))))
+      (.seq (Cmd.draw (fun _ => ν) (fun s b => (s.1, b)))
+        (Cmd.draw (fun _ => μ) (fun s a => (a, s.2)))) (couple Eq) := by
+  apply Generic.Derives.swap_samples μ ν
+  intros
+  rfl
+
+/-- Reusing the first sample can only change a pair with unequal values.
+The mismatch bound is charged to that event in the original input. -/
+theorem copy_second_gap (μ : Weight (Bool × Bool)) (A : Bool × Bool → Prop) :
+    Generic.Derives (exactly μ μ) (.assign id) (.assign fun p => (p.1, p.1))
+      (fun x y => eventGap A A x y ≤ Weight.eventProb μ (fun p => p.1 ≠ p.2)) := by
+  apply Generic.Derives.event_gap (R := Eq) (agree := fun _ _ eq => eq ▸ Iff.rfl)
+  apply Generic.Derives.up_to_bad (fun p => p.1 ≠ p.2) (R := fun a b => b = (a.1, a.1))
+  · apply Generic.Derives.pre (P := couple Eq)
+    · exact Generic.exactly_entail_iff.mpr (Coupled.refl μ)
+    · apply Generic.Derives.couple_assign
+      rintro s _ rfl
+      rfl
+  · apply Generic.Derives.act_from_exact
+    simp [Weight.outcome_bind, Weight.outcome_pure, Weight.bind_pure]
+  · rintro ⟨a, b⟩ _ rfl ok
+    simp_all
+
 /-- Couple the coins oppositely, then negate on the right to obtain equality. -/
 theorem sample_then_negate_derivation :
     Generic.Derives (couple (fun _ _ : Bool => True)) (.seq coin (.assign id))

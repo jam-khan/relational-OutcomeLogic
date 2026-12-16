@@ -224,6 +224,42 @@ theorem couple_iUnion {ι : Sort*} {r : α → β → Prop} {f : ι → Set α} 
     obtain ⟨x, hx, hr⟩ := (h i).2 y hy
     exact ⟨x, Set.mem_iUnion.mpr ⟨i, hx⟩, hr⟩
 
+/-! A weak atom passes to an increasing limit. Arbitrary unions can create
+new cross pairs. For a coupling each witness stays available in the union. -/
+
+instance Generic.Admissible.atomW (r : α → β → Prop) : Generic.Admissible (atomW r) where
+  limit e f he hf h := by
+    intro x hx y hy
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hx
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hy
+    exact h (max i j) x (he (le_max_left _ _) hi) y (hf (le_max_right _ _) hj)
+
+instance Generic.Admissible.coupleSet (r : α → β → Prop) : Generic.Admissible (couple r) :=
+  ⟨fun _ _ _ _ h => couple_iUnion h⟩
+
+instance Generic.SumClosed.coupleSet (r : α → β → Prop) : Generic.SumClosed (couple r) :=
+  Generic.SumClosed.of_admissible ⟨fun _ hx => hx.elim, fun _ hy => hy.elim⟩
+    (fun p q => couple_union p q)
+
+instance Generic.SumClosed.setCoupleL (r : α → β → Prop) : Generic.SumClosed (coupleL r) where
+  converges e f h := by
+    rw [set_osum_eq, set_osum_eq]
+    intro x hx
+    obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hx
+    obtain ⟨y, hy, hr⟩ := h n x hn
+    exact ⟨y, Set.mem_iUnion.mpr ⟨n, hy⟩, hr⟩
+
+instance Generic.SumClosed.setCoupleR (r : α → β → Prop) : Generic.SumClosed (coupleR r) :=
+  ⟨fun e f h => Generic.SumClosed.converges (P := coupleL (flip r)) f e h⟩
+
+instance Generic.SumClosed.exactlySet (X : Set α) (Y : Set β) :
+    Generic.SumClosed (exactly X Y) where
+  converges e f h := by
+    have le : e = fun _ => X := funext fun n => (h n).1
+    have re : f = fun _ => Y := funext fun n => (h n).2
+    rw [le, re, set_osum_eq, set_osum_eq, Set.iUnion_const, Set.iUnion_const]
+    exact exactly_self _ _
+
 theorem couple_comp {r : α → β → Prop} {s : β → γ → Prop}
     {m : Set α} {m' : Set β} {m'' : Set γ} (h₁ : couple r m m') (h₂ : couple s m' m'') :
     couple (fun x z => ∃ y, r x y ∧ s y z) m m'' := by

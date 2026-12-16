@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Prob.Cost
+import RelationalOutcomeLogic.Tactics
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -66,6 +67,18 @@ namespace RelOL.Prob.OutcomeLoops.Boundary
 open scoped ENNReal
 
 noncomputable section
+
+/-- Unit mass survives an increasing limit. Repeating the same unit exit
+at every step gives infinite total mass, so sum closure would be unsound. -/
+theorem unit_mass_limit_only :
+    Generic.Admissible (massEq 1 1 : RAssn Unit Unit) ∧
+      ¬ Generic.SumClosed (massEq 1 1 : RAssn Unit Unit) := by
+  refine ⟨inferInstance, fun h => ?_⟩
+  let e : ℕ → Weight Unit := fun _ => Weight.pure ()
+  have one (n : ℕ) : massEq 1 1 (e n) (e n) := ⟨Weight.mass_pure _, Weight.mass_pure _⟩
+  have total := (SumConverges.massEq (fun _ => 1) (fun _ => 1) e e one).1
+  rw [ENNReal.tsum_const_eq_top_of_ne_zero one_ne_zero] at total
+  exact ENNReal.one_ne_top ((h.converges e e one).1.symm.trans total)
 
 /-- From state two, exit immediately or take one last active step, equally
 likely. Every other state goes directly to the exit state zero. -/
@@ -192,9 +205,7 @@ theorem self_loop_quad :
         oplus_intro (exactly_self (Weight.pure ()) (Weight.pure ()))
           (exactly_self (0 : Weight Unit) (0 : Weight Unit)))
     (show SumConverges (fun _ : ℕ => exactly (0 : Weight Unit) (0 : Weight Unit))
-        (exactly 0 0) from by
-      simpa only [Weight.osum_eq_tsum, Pi.zero_apply, tsum_zero, Pi.zero_def] using
-        SumConverges.exactly (fun _ => (0 : Weight Unit)) (fun _ => (0 : Weight Unit)))
+        (exactly 0 0) from by rol_converges)
   rintro μ ν ⟨rfl, rfl⟩
   apply hloop
   simpa only [add_zero] using
@@ -220,9 +231,7 @@ theorem unequal_termination_quad :
   classical
   have hconv : SumConverges (fun n => exactly (leftExits n) (0 : Weight Bool))
       (massEq 1 0) := by
-    refine (SumConverges.exactly leftExits (fun _ => (0 : Weight Bool))).consequence
-      (fun _ => entail_refl _) ?_
-    rintro μ ν ⟨rfl, rfl⟩
+    rol_converges
     simp [Weight.osum_eq_tsum, massEq, Weight.mass, leftExits, ite_apply, Weight.pure_apply]
   have hloop := quad_while_fam (fun b : Bool => b = true) (fun b : Bool => b = true)
     (sem (.assign fun _ => false : Cmd Bool)) (sem (.skip : Cmd Bool))

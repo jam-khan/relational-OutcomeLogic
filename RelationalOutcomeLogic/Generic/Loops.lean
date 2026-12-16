@@ -295,7 +295,96 @@ theorem exactly_of_sums {x : ℕ → M α} {y : ℕ → M β} {u : M α} {v : M 
     SumConverges (fun n => Generic.exactly (x n) (y n)) (Generic.exactly u v) :=
   left ▸ right ▸ exactly x y
 
+/-- For exact exits, check any desired postcondition directly on their sums. -/
+theorem of_exact {x : ℕ → M α} {y : ℕ → M β} {Q : RAssn M α β}
+    (post : Q (osum x) (osum y)) :
+    SumConverges (fun n => Generic.exactly (x n) (y n)) Q :=
+  (exactly x y).consequence (fun _ => entail_refl _) (exactly_entail_iff.mpr post)
+
 end SumConverges
+
+/-! ### Limit and sum closure
+
+An increasing sequence of approximants and a sequence of fresh exits have
+different closure requirements. In particular, a fixed finite budget can be
+preserved by limits even though the budgets of fresh exits must be added.
+-/
+
+/-- A predicate preserved by limits of increasing pairs of outcomes. -/
+class Admissible (P : RAssn M α β) : Prop where
+  /-- Pass from finite stages to the supremum. -/
+  limit : ∀ (x : ℕ → M α) (y : ℕ → M β), Monotone x → Monotone y →
+    (∀ n, P (x n) (y n)) → P (⨆ n, x n) (⨆ n, y n)
+
+/-- A single exit assertion that survives addition of all the exit layers. -/
+class SumClosed (P : RAssn M α β) : Prop where
+  /-- Use a constant exit family in the loop rule. -/
+  converges : SumConverges (fun _ => P) P
+
+variable {P Q : RAssn M α β}
+
+instance Admissible.exactly (x : M α) (y : M β) : Admissible (exactly x y) where
+  limit e f _ _ h := by
+    have le : e = fun _ => x := funext fun n => (h n).1
+    have re : f = fun _ => y := funext fun n => (h n).2
+    rw [le, re, iSup_const, iSup_const]
+    exact exactly_self _ _
+
+instance Admissible.both [Admissible P] [Admissible Q] : Admissible (both P Q) where
+  limit e f he hf h :=
+    ⟨Admissible.limit e f he hf (fun n => (h n).1),
+      Admissible.limit e f he hf (fun n => (h n).2)⟩
+
+instance SumClosed.both [SumClosed P] [SumClosed Q] : SumClosed (both P Q) :=
+  ⟨SumConverges.and (SumClosed.converges (P := P)) (SumClosed.converges (P := Q))⟩
+
+instance SumClosed.rtop : SumClosed (rtop : RAssn M α β) :=
+  ⟨fun _ _ _ => trivial⟩
+
+section Closure
+
+variable [IterationModel M]
+
+/-- Closure under the empty pair, binary addition and increasing limits
+suffices for closure under countable sums. -/
+theorem SumClosed.of_admissible [Admissible P] (zero : P empty empty)
+    (plus : ∀ {x y x' y'}, P x y → P x' y' → P (add x x') (add y y')) : SumClosed P := by
+  constructor
+  intro e f h
+  apply Admissible.limit (psum e) (psum f) (psum_monotone e) (psum_monotone f)
+  intro n
+  induction n with
+  | zero => exact zero
+  | succ n ih => exact plus ih (h n)
+
+private theorem supported_limit {g : α → Prop} (x : ℕ → M α)
+    (h : ∀ n, SupportedIn g (x n)) : SupportedIn g (⨆ n, x n) := by
+  apply le_antisymm
+  · have lo : (empty : M α) ≤ filter (fun a => ¬ g a) (⨆ n, x n) := by
+      rw [IterationModel.empty_eq_bot]
+      exact bot_le
+    exact (add_empty _).symm.le.trans
+      ((IterationModel.add_mono le_rfl lo).trans (filter_partition g _).le)
+  · exact iSup_le fun n => (h n).symm.le.trans
+      (IterationModel.bind_mono (le_iSup x n) le_rfl)
+
+instance Admissible.onSupport (g : α → Prop) (h : β → Prop) :
+    Admissible (onSupport (M := M) g h) where
+  limit e f _ _ he :=
+    ⟨supported_limit e (fun n => (he n).1), supported_limit f (fun n => (he n).2)⟩
+
+instance SumClosed.onSupport (g : α → Prop) (h : β → Prop) :
+    SumClosed (onSupport (M := M) g h) :=
+  SumClosed.of_admissible ⟨empty_bind _, empty_bind _⟩
+    (fun p q => ⟨p.1.add q.1, p.2.add q.2⟩)
+
+instance SumClosed.emp : SumClosed (emp : RAssn M α β) := by
+  change SumClosed (exactly empty empty : RAssn M α β)
+  apply SumClosed.of_admissible (exactly_self _ _)
+  rintro _ _ _ _ ⟨rfl, rfl⟩ ⟨rfl, rfl⟩
+  exact ⟨empty_add _, empty_add _⟩
+
+end Closure
 
 variable [IterationModel M]
 
