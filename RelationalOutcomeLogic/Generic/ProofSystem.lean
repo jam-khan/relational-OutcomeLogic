@@ -130,6 +130,45 @@ theorem sound [IterationModel M] (proof : Derives P c d Q) : quad P (sem c) (sem
 
 /-! ## Derived rules -/
 
+/-- Change just the precondition. -/
+theorem pre (imp : entail P' P) (proof : Derives P c d Q) : Derives P' c d Q :=
+  consequence imp proof (entail_refl _)
+
+/-- Change just the postcondition. -/
+theorem post (proof : Derives P c d Q) (imp : entail Q Q') : Derives P c d Q' :=
+  consequence (entail_refl _) proof imp
+
+/-- Skip leaves one assertion entailment. -/
+theorem skip_of_entail (imp : entail P Q) : Derives P .skip .skip Q := (skip P).post imp
+
+/-- Prove two properties of the same outputs independently. -/
+theorem both_post (left : Derives P c d Q) (right : Derives P c d Q') :
+    Derives P c d (both Q Q') :=
+  pre (fun _ _ hp => ⟨hp, hp⟩) (conj left right)
+
+omit [∀ α, CompleteLattice (M α)] in
+/-- A guard established by each reachable continuation holds after sequencing. -/
+private theorem supported_bind {A B : α → Prop} {x : M α} {k : α → M α}
+    (hx : SupportedIn A x) (step : ∀ a, A a → SupportedIn B (k a)) :
+    SupportedIn B (bind x k) := by
+  unfold SupportedIn filter
+  rw [OutcomeModel.bind_assoc]
+  exact bind_congr_of_supportedIn hx step
+
+/-- Support reasoning for primitive actions reduces to the individual states
+allowed by the two input guards. -/
+theorem act_support {A A' : α → Prop} {B B' : β → Prop} {k : α → M α} {l : β → M β}
+    (left : ∀ a, A a → SupportedIn A' (k a))
+    (right : ∀ b, B b → SupportedIn B' (l b)) :
+    Derives (onSupport A B) (.act k) (.act l) (onSupport A' B') :=
+  act fun _ _ hp => ⟨supported_bind hp.1 left, supported_bind hp.2 right⟩
+
+/-- Work backward through a pair of final actions. -/
+theorem seq_act {k : α → M α} {l : β → M β}
+    (first : Derives P c d (fun x y => Q (bind x k) (bind y l))) :
+    Derives P (.seq c (.act k)) (.seq d (.act l)) Q :=
+  seq first (act fun _ _ h => h)
+
 /-- It suffices to give a derivation for each pair of inputs satisfying `P`. -/
 theorem of_exact (proofs : ∀ x y, P x y → Derives (exactly x y) c d Q) :
     Derives P c d Q := by
@@ -139,12 +178,32 @@ theorem of_exact (proofs : ∀ x y, P x y → Derives (exactly x y) c d Q) :
   · exact fun x y hp => ⟨⟨(x, y), hp⟩, rfl, rfl⟩
   · exact fun _ _ h => h.elim fun _ hq => hq
 
+/-- Use one derivation per possible shared witness, keeping a common conclusion. -/
+theorem cases_existsA {ι : Sort*} {A : ι → RAssn M α β}
+    (proofs : ∀ i, Derives (A i) c d Q) : Derives (existsA A) c d Q := by
+  refine of_exact fun x y h => ?_
+  obtain ⟨i, hi⟩ := h
+  exact pre (exactly_entail_iff.mpr hi) (proofs i)
+
+/-- Reason by cases on input alternatives. -/
+theorem cases_disj (left : Derives P c d Q) (right : Derives P' c d Q) :
+    Derives (disj P P') c d Q := by
+  refine of_exact fun x y h => ?_
+  rcases h with hp | hp
+  · exact pre (exactly_entail_iff.mpr hp) left
+  · exact pre (exactly_entail_iff.mpr hp) right
+
 /-- A primitive action pair determines the exact output from fixed inputs. -/
 theorem act_exact (x : M α) (y : M β) (k : α → M α) (l : β → M β) :
     Derives (exactly x y) (.act k) (.act l) (exactly (bind x k) (bind y l)) := by
   apply act
   rintro _ _ ⟨rfl, rfl⟩
   exact exactly_self _ _
+
+/-- On known inputs a primitive pair needs only a proof about its two outputs. -/
+theorem act_from_exact {x : M α} {y : M β} {k : α → M α} {l : β → M β}
+    (step : Q (bind x k) (bind y l)) : Derives (exactly x y) (.act k) (.act l) Q :=
+  (act_exact x y k l).post (exactly_entail_iff.mpr step)
 
 /-- A left action against skip leaves the passive input intact. -/
 theorem act_left {k : α → M α} (step : ∀ x y, P x y → Q (bind x k) y) :
@@ -154,6 +213,11 @@ theorem act_left {k : α → M α} (step : ∀ x y, P x y → Q (bind x k) y) :
   rintro a b ⟨ha, hb⟩
   rw [ha, hb]
   exact step x y hp
+
+/-- A right action against skip keeps the left input intact. -/
+theorem act_right {l : β → M β} (step : ∀ x y, P x y → Q x (bind y l)) :
+    Derives P .skip (.act l) Q :=
+  (act_left (P := P.swap) (Q := Q.swap) (fun y x => step x y)).symm
 
 /-- Add the active outputs once each and keep exactly one copy of the passive outcome. -/
 theorem choice_left_exact {x u v : M α} (y : M β)
@@ -190,6 +254,38 @@ theorem ite {g : α → Prop} {h : β → Prop}
     Derives (oplus P P') (.ite g c c') (.ite h d d') (oplus Q Q') :=
   split (ite_pos pos yes) (ite_neg neg no)
 
+/-- An invariant splits into running and exiting outcomes. Only the running
+part needs a body proof. The exit assertion must combine across all rounds. -/
+theorem while_split {g : α → Prop} {h : β → Prop} {I A E : RAssn M α β}
+    (partition : entail I (oplus A E))
+    (active : entail A (onSupport g h))
+    (exits : entail E (onSupport (fun a => ¬ g a) (fun b => ¬ h b)))
+    (body : Derives A c d I) (conv : SumConverges (fun _ => E) Q) :
+    Derives I (.while g c) (.while h d) Q :=
+  pre partition (while_fam (φ := fun _ => A) (ψ := fun _ => E)
+    (fun _ => active) (fun _ => exits) (fun _ => body.post partition) conv)
+
+/-- A loop with known active and exit layers returns the sums of the exits.
+Each premise about the programs concerns just the bodies. -/
+theorem while_exact {g : α → Prop} {h : β → Prop}
+    (m e : ℕ → M α) (m' e' : ℕ → M β)
+    (active : ∀ n, SupportedIn g (m n) ∧ SupportedIn h (m' n))
+    (exits : ∀ n, SupportedIn (fun a => ¬ g a) (e n) ∧ SupportedIn (fun b => ¬ h b) (e' n))
+    (body : ∀ n, Derives (exactly (m n) (m' n)) c d
+      (exactly (add (m (n + 1)) (e (n + 1))) (add (m' (n + 1)) (e' (n + 1))))) :
+    Derives (exactly (add (m 0) (e 0)) (add (m' 0) (e' 0))) (.while g c) (.while h d)
+      (exactly (osum e) (osum e')) := by
+  rw [← oplus_exactly]
+  refine while_fam (φ := fun n => exactly (m n) (m' n)) (ψ := fun n => exactly (e n) (e' n))
+    ?_ ?_ ?_ (SumConverges.exactly e e')
+  · rintro n _ _ ⟨rfl, rfl⟩
+    exact active n
+  · rintro n _ _ ⟨rfl, rfl⟩
+    exact exits n
+  · intro n
+    rw [oplus_exactly]
+    exact body n
+
 /-- A commuting square for primitive actions preserves a reconstruction law. -/
 theorem lifted_act {B B' : α → M β} {k : α → M α} {l : β → M β}
     (step : ∀ a, bind (B a) l = bind (k a) B') :
@@ -216,6 +312,20 @@ theorem couple_act {R S : α → β → Prop}
     (step : ∀ a b, R a b → Weighted.Coupled S (k a) (l b)) :
     Derives (couple R) (.act k) (.act l) (couple S) :=
   act (quad_couple step)
+
+/-- Reduce deterministic updates to a relation on the updated states. -/
+theorem couple_assign {R S : α → β → Prop} {f : α → α} {g : β → β}
+    (step : ∀ a b, R a b → S (f a) (g b)) :
+    Derives (couple (K := K) R) (.assign f) (.assign g) (couple S) :=
+  couple_act fun a b h => Weighted.Coupled.pure (step a b h)
+
+/-- Infer the intermediate relation for two final assignments by substitution. -/
+theorem seq_couple_assign {P : RAssn (Weighted.Weight K) α β} {S : α → β → Prop}
+    {c : Cmd (Weighted.Weight K) α} {d : Cmd (Weighted.Weight K) β}
+    {f : α → α} {g : β → β}
+    (first : Derives P c d (couple fun a b => S (f a) (g b))) :
+    Derives P (.seq c (.assign f)) (.seq d (.assign g)) (couple S) :=
+  seq first (couple_assign fun _ _ h => h)
 
 /-- Combine the branch couplings by adding their joint weights. -/
 theorem couple_choice {R S : α → β → Prop}

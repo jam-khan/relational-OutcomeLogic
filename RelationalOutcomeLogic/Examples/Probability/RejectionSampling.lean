@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Prob.Cost
+import RelationalOutcomeLogic.Tactics
 import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
@@ -96,57 +97,30 @@ lemma active_guard (q : ℝ≥0∞) (n : Nat) (μ : Weight (LeftState α))
     (ν : Weight (RightState α)) (h : active q n μ ν) :
     (∀ s ∈ Weight.support μ, leftGuard s) ∧
       (∀ s ∈ Weight.support ν, rightGuard s) := by
-  rcases h with ⟨rfl, rfl⟩
-  constructor
-  · intro s hs
-    have h := (Weight.mem_support_smul_iff _ _ _).mp hs
-    rw [Weight.support_pure, Set.mem_singleton_iff] at h
-    exact h.2 ▸ rfl
-  · intro s hs
-    have h := (Weight.mem_support_smul_iff _ _ _).mp hs
-    rw [Weight.support_pure, Set.mem_singleton_iff] at h
-    exact h.2 ▸ trivial
+  revert μ ν
+  rol_support [activeLeft, activeRight, leftGuard, rightGuard]
 
 lemma exited_guard (q : ℝ≥0∞) (accepted : Weight α) (n : Nat)
     (μ : Weight (LeftState α)) (ν : Weight (RightState α))
     (h : exited q accepted n μ ν) :
     (∀ s ∈ Weight.support μ, ¬ leftGuard s) ∧
       (∀ s ∈ Weight.support ν, ¬ rightGuard s) := by
-  rcases h with ⟨rfl, rfl⟩
-  cases n with
-  | zero => simp [exitLeft, exitRight]
-  | succ n =>
-    constructor
-    · intro s hs
-      obtain ⟨_, hs⟩ := (Weight.mem_support_smul_iff _ _ _).mp hs
-      obtain ⟨a, _, ha⟩ := (Weight.mem_support_bind_iff _ _ _).mp hs
-      rw [Weight.support_pure, Set.mem_singleton_iff] at ha
-      subst s
-      simp [leftGuard]
-    · intro s hs
-      obtain ⟨_, hs⟩ := (Weight.mem_support_smul_iff _ _ _).mp hs
-      obtain ⟨a, _, ha⟩ := (Weight.mem_support_bind_iff _ _ _).mp hs
-      rw [Weight.support_pure, Set.mem_singleton_iff] at ha
-      subst s
-      simp [rightGuard]
+  revert μ ν
+  cases n <;> rol_support [exitLeft, exitRight, leftGuard, rightGuard]
 
-/-- The local program-step obligation: one active layer becomes the next layer plus exits. -/
+/-- A trial sends each active layer to the next active layer plus its fresh exits. -/
+theorem trial_derivation (q : ℝ≥0∞) (accepted : Weight α) (n : Nat) :
+    Generic.Derives (active q n) (.act (leftStep q accepted)) (.act (rightStep q accepted))
+      (oplus (active q (n + 1)) (exited q accepted (n + 1))) := by
+  rol_step
+  rol_normalize [active, exited, activeLeft, activeRight, exitLeft, exitRight, leftStep, rightStep]
+
+/-- The primitive trial also gives the transformer contract used by semantic clients. -/
 theorem step_contract (q : ℝ≥0∞) (accepted : Weight α) (n : Nat) :
     quadSem (fun μ => Weight.bind μ (leftStep q accepted))
       (fun ν => Weight.bind ν (rightStep q accepted))
-      (active q n) (oplus (active q (n + 1)) (exited q accepted (n + 1))) := by
-  rintro _ _ ⟨rfl, rfl⟩
-  have hl : Weight.bind (activeLeft q n) (leftStep q accepted) =
-      activeLeft q (n + 1) + exitLeft q accepted (n + 1) := by
-    simp [activeLeft, exitLeft, Weight.smul_bind, leftStep, smul_add,
-      smul_smul, pow_succ]
-  have hr : Weight.bind (activeRight q n) (rightStep q accepted) =
-      activeRight q (n + 1) + exitRight q accepted (n + 1) := by
-    simp [activeRight, exitRight, Weight.smul_bind, rightStep, smul_add,
-      smul_smul, pow_succ]
-  dsimp only
-  rw [hl, hr]
-  exact oplus_intro (exactly_self _ _) (exactly_self _ _)
+      (active q n) (oplus (active q (n + 1)) (exited q accepted (n + 1))) :=
+  (trial_derivation q accepted n).sound
 
 /-- Candidate joint law of the failed-proposal count and returned value. -/
 def jointLeft (q : ℝ≥0∞) (accepted : Weight α) (s : LeftState α) : ℝ≥0∞ :=
@@ -188,22 +162,21 @@ lemma sum_exitRight (q : ℝ≥0∞) (accepted : Weight α) :
 lemma exits_converge (q : ℝ≥0∞) (accepted : Weight α) :
     SumConverges (exited q accepted)
       (exactly (jointLeft q accepted) (jointRight q accepted)) := by
-  change SumConverges (fun n => exactly (exitLeft q accepted n) (exitRight q accepted n)) _
-  simpa only [Weight.osum_eq_tsum, sum_exitLeft, sum_exitRight] using
-    SumConverges.exactly (exitLeft q accepted) (exitRight q accepted)
+  rol_converges
+  · simpa only [Weight.osum_eq_tsum] using sum_exitLeft q accepted
+  · simpa only [Weight.osum_eq_tsum] using sum_exitRight q accepted
 
 /-- Derive the joint retry count and value law from a single trial and the exit sum. -/
 theorem loop_derivation (q : ℝ≥0∞) (accepted : Weight α) :
     Generic.Derives (oplus (active q 0) (exited q accepted 0))
       (.while leftGuard (.act (leftStep q accepted)))
       (.while rightGuard (.act (rightStep q accepted)))
-      (exactly (jointLeft q accepted) (jointRight q accepted)) :=
-  Generic.Derives.while_fam (φ := active q) (ψ := exited q accepted)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (active_guard q n μ ν h).1,
-      (supportedIn_iff _ _).mpr (active_guard q n μ ν h).2⟩)
-    (fun n μ ν h => ⟨(supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).1,
-      (supportedIn_iff _ _).mpr (exited_guard q accepted n μ ν h).2⟩)
-    (fun n => .act (step_contract q accepted n)) (exits_converge q accepted)
+      (exactly (jointLeft q accepted) (jointRight q accepted)) := by
+  rol_while (active q) (exited q accepted)
+  · simpa only [supportedIn_iff] using active_guard (α := α) q
+  · simpa only [supportedIn_iff] using exited_guard q accepted
+  · exact trial_derivation q accepted
+  · exact exits_converge q accepted
 
 /-- Soundness transfers the derivation to the two unbounded loop semantics. -/
 theorem loop_contract (q : ℝ≥0∞) (accepted : Weight α) :

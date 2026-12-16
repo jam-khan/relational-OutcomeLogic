@@ -12,6 +12,7 @@ import RelationalOutcomeLogic.Generic.Refutation
 import RelationalOutcomeLogic.Generic.Reconstruction
 import RelationalOutcomeLogic.Generic.Asynchronous
 import RelationalOutcomeLogic.Generic.ProofSystem
+import RelationalOutcomeLogic.Generic.Completeness
 import RelationalOutcomeLogic.Set.Model
 import RelationalOutcomeLogic.Set.Assertions
 import RelationalOutcomeLogic.Set.Language
@@ -23,6 +24,7 @@ import RelationalOutcomeLogic.Prob.Language
 import RelationalOutcomeLogic.Prob.Cost
 import RelationalOutcomeLogic.Prob.Reconstruction
 import RelationalOutcomeLogic.Subsumption
+import RelationalOutcomeLogic.Tactics
 import RelationalOutcomeLogic.Examples.Semirings
 import RelationalOutcomeLogic.Examples.Set.Basics
 import RelationalOutcomeLogic.Examples.Set.Noninterference

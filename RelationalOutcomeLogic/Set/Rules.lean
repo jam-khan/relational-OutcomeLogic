@@ -161,6 +161,19 @@ theorem quadSem_atom_iff {r : α → β → Prop} {r' : γ → δ → Prop}
     obtain ⟨y, hy, hv⟩ := mem_kleisli.mp hv
     exact (h x y (hall x hx y hy)).2.2 u hu v hv
 
+/-- Two deterministic updates reduce a product atom to a statewise implication. -/
+theorem Generic.Derives.assign_atom {R S : α → β → Prop} {f : α → α} {g : β → β}
+    (step : ∀ a b, R a b → S (f a) (g b)) :
+    Generic.Derives (atom R : RelOL.RAssn α β) (.assign f) (.assign g) (atom S) :=
+  .act (quadSem_atom_iff.mpr fun a b r => atom_singleton_iff.mpr (step a b r))
+
+/-- Substitute the updates in the target relation to infer a sequencing premise. -/
+theorem Generic.Derives.seq_assign_atom {P : RelOL.RAssn α β} {S : α → β → Prop}
+    {c : Generic.Cmd Set α} {d : Generic.Cmd Set β} {f : α → α} {g : β → β}
+    (first : Generic.Derives P c d (atom fun a b => S (f a) (g b))) :
+    Generic.Derives P (.seq c (.assign f)) (.seq d (.assign g)) (atom S) :=
+  .seq first (.assign_atom fun _ _ h => h)
+
 section Coupling
 
 variable {r r' : State → State → Prop} {c c' c₁ c₂ c₁' c₂' : Cmd} {b b' : State → Prop}

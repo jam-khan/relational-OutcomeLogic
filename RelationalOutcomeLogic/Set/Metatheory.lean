@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Set.Rules
+import RelationalOutcomeLogic.Generic.Completeness
 
 /-!
 # Set metatheory
@@ -194,6 +195,17 @@ theorem seq_couple_incomplete :
     obtain ⟨u, hu, hu'⟩ := hpost.2 _ (Or.inl rfl)
     obtain rfl := Set.mem_singleton_iff.mp hu
     simpa using congrFun hu' "x"
+
+/-- There is a Set sequence with a derivable intermediate assertion for
+which every single coupling at the same cut fails. -/
+theorem derives_seq_couple_incomplete :
+    ∃ (c d c' d' : Cmd) (r s : State → State → Prop),
+      (∃ I, Generic.Derives (couple r) c d I ∧ Generic.Derives I c' d' (couple s)) ∧
+      ¬ ∃ t, Generic.Derives (couple r) c d (couple t) ∧
+        Generic.Derives (couple t) c' d' (couple s) := by
+  obtain ⟨c, c', d, d', r, s, valid, noMid⟩ := seq_couple_incomplete
+  refine ⟨c, d, c', d', r, s, Generic.Derives.seq_iff.mp (.complete valid), ?_⟩
+  exact fun ⟨t, first, second⟩ => noMid ⟨t, first.sound, second.sound⟩
 
 end RelOL
 

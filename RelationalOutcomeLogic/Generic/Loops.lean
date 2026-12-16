@@ -289,6 +289,12 @@ theorem exactly (x : ℕ → M α) (y : ℕ → M β) :
   subst hx hy
   exact ⟨rfl, rfl⟩
 
+/-- Calculate the two exit sums separately when the desired results have names. -/
+theorem exactly_of_sums {x : ℕ → M α} {y : ℕ → M β} {u : M α} {v : M β}
+    (left : osum x = u) (right : osum y = v) :
+    SumConverges (fun n => Generic.exactly (x n) (y n)) (Generic.exactly u v) :=
+  left ▸ right ▸ exactly x y
+
 end SumConverges
 
 variable [IterationModel M]

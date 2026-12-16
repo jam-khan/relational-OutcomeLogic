@@ -26,6 +26,16 @@ def exactly (x₀ : M α) (y₀ : M β) : RAssn M α β := fun x y => x = x₀ �
 /-- Disjunction. -/
 def disj (P Q : RAssn M α β) : RAssn M α β := fun x y => P x y ∨ Q x y
 
+/-- Both predicates hold of the same pair of outcomes. -/
+def both (P Q : RAssn M α β) : RAssn M α β := fun x y => P x y ∧ Q x y
+
+/-- A single witness describes both outcomes. -/
+def existsA {ι : Sort*} (P : ι → RAssn M α β) : RAssn M α β := fun x y => ∃ i, P i x y
+
+/-- Every state on each side satisfies its respective guard, including vacuously on empty input. -/
+def onSupport (g : α → Prop) (h : β → Prop) : RAssn M α β :=
+  fun x y => SupportedIn g x ∧ SupportedIn h y
+
 /-- Additive splitting; the pieces need not be disjoint or idempotent. -/
 def oplus (P Q : RAssn M α β) : RAssn M α β :=
   fun x y => ∃ x₁ x₂ y₁ y₂,
@@ -54,6 +64,60 @@ theorem rbot_entail (P : RAssn M α β) : entail rbot P := fun _ _ h => h.elim
 omit [OutcomeModel M] in
 @[simp] theorem exactly_self (x : M α) (y : M β) : exactly x y x y := ⟨rfl, rfl⟩
 @[simp] theorem emp_empty : emp (empty : M α) (empty : M β) := ⟨rfl, rfl⟩
+
+section Entailment
+
+variable {P Q S : RAssn M α β}
+
+omit [OutcomeModel M] in
+/-- An exact premise reduces entailment to a single pair. -/
+theorem exactly_entail_iff {x : M α} {y : M β} : entail (exactly x y) Q ↔ Q x y := by
+  refine ⟨fun h => h x y (exactly_self x y), ?_⟩
+  rintro h _ _ ⟨rfl, rfl⟩
+  exact h
+
+omit [OutcomeModel M] in
+/-- Prove both facts on the same inputs. -/
+theorem entail_both (h : entail P Q) (k : entail P S) : entail P (both Q S) :=
+  fun x y p => ⟨h x y p, k x y p⟩
+
+omit [OutcomeModel M] in
+/-- Use the left conjunct. -/
+theorem both_left (h : entail P S) : entail (both P Q) S := fun x y p => h x y p.1
+
+omit [OutcomeModel M] in
+/-- Use the right conjunct. -/
+theorem both_right (h : entail Q S) : entail (both P Q) S := fun x y p => h x y p.2
+
+omit [OutcomeModel M] in
+/-- It suffices to handle each alternative. -/
+theorem disj_entail (h : entail P S) (k : entail Q S) : entail (disj P Q) S :=
+  fun x y p => Or.elim p (h x y) (k x y)
+
+omit [OutcomeModel M] in
+/-- Introduce a chosen shared witness. -/
+theorem entail_existsA {ι : Sort*} {A : ι → RAssn M α β} (i : ι)
+    (h : entail P (A i)) : entail P (existsA A) := fun x y p => ⟨i, h x y p⟩
+
+omit [OutcomeModel M] in
+/-- Discharge a goal for an arbitrary witness. -/
+theorem existsA_entail {ι : Sort*} {A : ι → RAssn M α β} (h : ∀ i, entail (A i) Q) :
+    entail (existsA A) Q := fun x y ⟨i, p⟩ => h i x y p
+
+/-- Weaken the two support predicates independently. -/
+theorem onSupport_mono {g g' : α → Prop} {h h' : β → Prop}
+    (left : ∀ a, g a → g' a) (right : ∀ b, h b → h' b) :
+    entail (onSupport (M := M) g h) (onSupport g' h') :=
+  fun _ _ p => ⟨p.1.mono left, p.2.mono right⟩
+
+/-- Sum two pieces without losing their common support bounds. -/
+theorem oplus_onSupport {g : α → Prop} {h : β → Prop}
+    (left : entail P (onSupport g h)) (right : entail Q (onSupport g h)) :
+    entail (oplus P Q) (onSupport g h) := by
+  rintro _ _ ⟨x, x', y, y', rfl, rfl, hx, hy⟩
+  exact ⟨(left x y hx).1.add (right x' y' hy).1, (left x y hx).2.add (right x' y' hy).2⟩
+
+end Entailment
 
 theorem oplus_intro {P Q : RAssn M α β} {x₁ x₂ : M α} {y₁ y₂ : M β}
     (hP : P x₁ y₁) (hQ : Q x₂ y₂) : oplus P Q (add x₁ x₂) (add y₁ y₂) :=

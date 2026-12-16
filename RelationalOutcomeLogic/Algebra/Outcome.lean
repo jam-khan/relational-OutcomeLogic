@@ -98,6 +98,43 @@ noncomputable def filter (g : α → Prop) (x : M α) : M α :=
 /-- Every value of the outcome satisfies `g`. -/
 def SupportedIn (g : α → Prop) (x : M α) : Prop := filter g x = x
 
+/-- Every outcome splits into exactly the parts passing and failing a guard. -/
+theorem filter_partition (g : α → Prop) (x : M α) :
+    add (filter g x) (filter (fun a => ¬ g a) x) = x := by
+  classical
+  unfold filter
+  rw [← bind_add]
+  refine Eq.trans (congrArg (bind x) ?_) (bind_pure x)
+  funext a
+  by_cases ha : g a <;> simp [ha]
+
+/-- The retained part of an outcome satisfies the guard. -/
+theorem supportedIn_filter (g : α → Prop) (x : M α) : SupportedIn g (filter g x) := by
+  classical
+  unfold SupportedIn filter
+  rw [bind_assoc]
+  congr 1
+  funext a
+  by_cases ha : g a <;> simp [ha]
+
+/-- A weaker guard still holds throughout the outcome. -/
+theorem SupportedIn.mono {g h : α → Prop} {x : M α} (hx : SupportedIn g x)
+    (imp : ∀ a, g a → h a) : SupportedIn h x := by
+  classical
+  rw [← hx]
+  unfold SupportedIn filter
+  rw [bind_assoc]
+  congr 1
+  funext a
+  by_cases ha : g a
+  · simp [ha, imp a ha]
+  · simp [ha]
+
+/-- A guard shared by both pieces holds on their sum. -/
+theorem SupportedIn.add {g : α → Prop} {x y : M α} (hx : SupportedIn g x)
+    (hy : SupportedIn g y) : SupportedIn g (OutcomeModel.add x y) :=
+  (add_bind x y _).trans (congrArg₂ OutcomeModel.add hx hy)
+
 end OutcomeModel
 end RelOL
 

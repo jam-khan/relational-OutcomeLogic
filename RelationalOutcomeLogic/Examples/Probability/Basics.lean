@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Subsumption
+import RelationalOutcomeLogic.Tactics
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -121,11 +122,8 @@ theorem fair_choice_left_derivation {β : Type} (ν : Weight β) :
     Generic.Derives (exactly (Weight.pure false) ν)
       (.choice (.act fun _ => half false) (.act fun _ => half true)) .skip
       (exactly fair ν) := by
-  refine Generic.Derives.choice_left_exact (u := half false) (v := half true) ν ?_ ?_
-  all_goals
-    apply Generic.Derives.act
-    rintro _ _ ⟨rfl, rfl⟩
-    simp only [Weight.outcome_bind, Weight.pure_bind, exactly_self]
+  apply Generic.Derives.choice_left_exact (u := half false) (v := half true)
+  all_goals rol
 
 /-- The additive assertion cannot silently copy a probability distribution. -/
 theorem fair_cannot_split_into_two_unit_masses :
@@ -391,14 +389,20 @@ def retryTrue : Cmd Bool := .while (fun s => s = true) coin
 /-- The same retry algorithm with the opposite Boolean encoding. -/
 def retryFalse : Cmd Bool := .while (fun s => s = false) coin
 
-/-- Correctness is derived through the sampling and synchronous loop rules. -/
-theorem retry_opposite_spec :
-    quad (couple (fun a b : Bool => a = !b)) (sem retryTrue) (sem retryFalse)
+/-- The coin invariant and guard agreement suffice for two unbounded retry loops. -/
+theorem retry_opposite_derivation :
+    Generic.Derives (couple (fun a b : Bool => a = !b)) retryTrue retryFalse
       (couple (fun a b => a = !b ∧ a ≠ true ∧ b ≠ false)) := by
-  apply quad_couple_while
+  rol_step
   · intro a b hab
     cases a <;> cases b <;> simp_all
-  · exact quad_couple fun _ _ _ => fair_opposite_coupling
+  · rol_sample fun _ _ _ => fair_opposite_coupling
+
+/-- The command proof gives the full semantic outcome contract. -/
+theorem retry_opposite_spec :
+    quad (couple (fun a b : Bool => a = !b)) (sem retryTrue) (sem retryFalse)
+      (couple (fun a b => a = !b ∧ a ≠ true ∧ b ≠ false)) :=
+  retry_opposite_derivation.sound
 
 theorem retry_outputs_coupled :
     Coupled (fun a b : Bool => a = !b ∧ a ≠ true ∧ b ≠ false)
@@ -468,13 +472,8 @@ noncomputable section
 /-- A derivation through the pRHL sampling and synchronous while rules. -/
 theorem retry_opposite_prhl :
     prhl (fun a b : Bool => a = !b) (sem retryTrue) (sem retryFalse)
-      (fun a b => a = !b ∧ a ≠ true ∧ b ≠ false) := by
-  apply prhl_while
-  · intro a b hab
-    cases a <;> cases b <;> simp_all
-  · apply prhl_sample
-    intro a b _
-    exact fair_opposite_coupling
+      (fun a b => a = !b ∧ a ≠ true ∧ b ≠ false) :=
+  prhl_iff_quad.mpr retry_opposite_derivation.sound
 
 /-- The pRHL derivation lifts to arbitrary coupled input weights. -/
 theorem retry_opposite_weighted :
@@ -546,9 +545,8 @@ theorem skip_retry_prhl :
 theorem sample_then_negate_derivation :
     Generic.Derives (couple (fun _ _ : Bool => True)) (.seq coin (.assign id))
       (.seq coin (.assign fun b => !b)) (couple Eq) := by
-  refine .seq (Q := couple (fun a b : Bool => a = !b)) ?_ ?_
-  · exact .couple_act (fun _ _ _ => fair_opposite_coupling)
-  · exact .couple_act (fun _ _ h => Coupled.pure h)
+  rol_step
+  rol_sample fun _ _ _ => fair_opposite_coupling
 
 /-- The command derivation also establishes the statewise pRHL judgment. -/
 theorem sample_then_negate_prhl :

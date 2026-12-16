@@ -87,6 +87,29 @@ theorem support_smul_of_ne_zero {r : ℝ≥0∞} (hr : r ≠ 0) (μ : Weight α)
   ext a
   simp [hr]
 
+/-- Push a universal support obligation through a kernel. -/
+theorem forall_support_bind (μ : Weight α) (k : α → Weight β) (P : β → Prop) :
+    (∀ b ∈ support (bind μ k), P b) ↔ ∀ a ∈ support μ, ∀ b ∈ support (k a), P b := by
+  constructor
+  · exact fun h a ha b hb => h b ((mem_support_bind_iff _ _ _).mpr ⟨a, ha, hb⟩)
+  · intro h b hb
+    obtain ⟨a, ha, ht⟩ := (mem_support_bind_iff _ _ _).mp hb
+    exact h a ha b ht
+
+/-- Scaling creates no new support. The zero scalar has empty support. -/
+theorem forall_support_smul (r : ℝ≥0∞) (μ : Weight α) (P : α → Prop) :
+    (∀ a ∈ support (r • μ), P a) ↔ (r ≠ 0 → ∀ a ∈ support μ, P a) := by
+  simp only [mem_support_smul_iff]
+  exact ⟨fun h hr a ha => h a ⟨hr, ha⟩, fun h a ha => h ha.1 a ha.2⟩
+
+/-- Check support on the two summands separately. -/
+theorem forall_support_add (μ ν : Weight α) (P : α → Prop) :
+    (∀ a ∈ support (μ + ν), P a) ↔
+      (∀ a ∈ support μ, P a) ∧ (∀ a ∈ support ν, P a) := by
+  rw [support_add]
+  exact ⟨fun h => ⟨fun a ha => h a (.inl ha), fun a ha => h a (.inr ha)⟩,
+    fun h a ha => Or.elim ha (h.1 a) (h.2 a)⟩
+
 theorem smul_bind (r : ℝ≥0∞) (μ : Weight α) (k : α → Weight β) :
     bind (r • μ) k = r • bind μ k :=
   Algebra.Weighted.scale_bind r μ k
@@ -305,6 +328,11 @@ noncomputable def restrict (μ : Weight α) (P : α → Prop) : Weight α := by
     (ha : ¬ P a) : restrict μ P a = 0 := by
   classical
   simp only [restrict, if_neg ha]
+
+/-- Restriction keeps exactly the supported states that satisfy the guard. -/
+theorem mem_support_restrict_iff (μ : Weight α) (P : α → Prop) (a : α) :
+    a ∈ support (restrict μ P) ↔ a ∈ support μ ∧ P a := by
+  by_cases ha : P a <;> simp [mem_support_iff, ha]
 
 theorem restrict_add_compl (μ : Weight α) (P : α → Prop) :
     restrict μ P + restrict μ (fun a => ¬ P a) = μ := by

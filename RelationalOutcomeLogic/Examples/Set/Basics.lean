@@ -1,4 +1,5 @@
 import RelationalOutcomeLogic.Subsumption
+import RelationalOutcomeLogic.Tactics
 
 /-!
 # Small Set examples
@@ -11,23 +12,20 @@ and the allocation example of Outcome Logic.
 
 namespace RelOL
 
+/-- Keep the branch identity through a second assignment on both sides. -/
+theorem choice_copy_derivation :
+    Generic.Derives ⌈True⌉ ((x ::= 1) + (x ::= 2) ;; y ::= x)
+      ((x ::= 1) + (x ::= 2) ;; y ::= x)
+      (⌈y = 1 ∧ y' = 1⌉ ⊕ₒ ⌈y = 2 ∧ y' = 2⌉) := by
+  rol_seq (⌈x = 1 ∧ x' = 1⌉ ⊕ₒ ⌈x = 2 ∧ x' = 2⌉)
+  · rol
+  · rol
+
 example :
     ⦃⌈True⌉⦄
       (x ::= 1) + (x ::= 2) ;; y ::= x ~ (x ::= 1) + (x ::= 2) ;; y ::= x
-    ⦃⌈y = 1 ∧ y' = 1⌉ ⊕ₒ ⌈y = 2 ∧ y' = 2⌉⦄ := by
-  have d₁ : ⦃⌈True⌉⦄ x ::= 1 ~ x ::= 1 ⦃⌈x = 1 ∧ x' = 1⌉⦄ :=
-    quad_consequence (fun _ _ h => ⟨h.1, h.2.1, by simp⟩) (quad_assign "x" "x" _ _) fun _ _ h => h
-  have d₂ : ⦃⌈True⌉⦄ x ::= 2 ~ x ::= 2 ⦃⌈x = 2 ∧ x' = 2⌉⦄ :=
-    quad_consequence (fun _ _ h => ⟨h.1, h.2.1, by simp⟩) (quad_assign "x" "x" _ _) fun _ _ h => h
-  have e₁ : ⦃⌈x = 1 ∧ x' = 1⌉⦄ y ::= x ~ y ::= x ⦃⌈y = 1 ∧ y' = 1⌉⦄ :=
-    quad_consequence
-      (fun _ _ h => ⟨h.1, h.2.1, fun s hs s' hs' => by simpa using h.2.2 s hs s' hs'⟩)
-      (quad_assign "y" "y" _ _) fun _ _ h => h
-  have e₂ : ⦃⌈x = 2 ∧ x' = 2⌉⦄ y ::= x ~ y ::= x ⦃⌈y = 2 ∧ y' = 2⌉⦄ :=
-    quad_consequence
-      (fun _ _ h => ⟨h.1, h.2.1, fun s hs s' hs' => by simpa using h.2.2 s hs s' hs'⟩)
-      (quad_assign "y" "y" _ _) fun _ _ h => h
-  exact quad_seq (quad_choice d₁ d₂) (quad_split e₁ e₂)
+    ⦃⌈y = 1 ∧ y' = 1⌉ ⊕ₒ ⌈y = 2 ∧ y' = 2⌉⦄ :=
+  choice_copy_derivation.sound
 
 /-- Two guard tests witness an exit even though the body may keep retrying.
 The split keeps the exiting branch and allows any outcome from the other branch. -/
@@ -36,19 +34,13 @@ theorem retry_exit_derivation :
       (.while (· = true) (.act fun _ => {false, true}))
       (.while (· = true) (.act fun _ => {false, true}))
       (oplus (exactly {false} {false}) rtop) := by
-  apply Generic.Derives.fuel 2 2
-  simp only [Generic.Cmd.truncate]
+  rol_fuel 2 2
   apply Generic.Derives.ite_pos
-  · rintro _ _ ⟨rfl, rfl⟩
-    simp [set_supportedIn_iff]
-  refine .seq (Q := oplus (exactly {false} {false}) (exactly {true} {true})) ?_ ?_
-  · apply Generic.Derives.act
-    rintro _ _ ⟨rfl, rfl⟩
-    simp only [set_bind_eq, kleisli_singleton]
-    exact oplus_intro (exactly_self _ _) (exactly_self _ _)
+  · rol_support
+  rol_seq (oplus (exactly {false} {false}) (exactly {true} {true}))
+  · rol
   · refine .split (.ite_neg ?_ (.skip _)) (.top _ _ _)
-    rintro _ _ ⟨rfl, rfl⟩
-    simp [set_supportedIn_iff]
+    rol_support
 
 end RelOL
 

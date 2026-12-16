@@ -359,18 +359,6 @@ variable {α β : Type u}
 
 /-! ### Forgetting weights -/
 
-/-- The support of the left marginal. -/
-theorem mem_support_margL_iff (J : RelOL.Weight (α × β)) (a : α) :
-    a ∈ support (margL J) ↔ ∃ b, (a, b) ∈ support J := by
-  classical
-  simp [support, margL, ENNReal.tsum_eq_zero]
-
-/-- The support of the right marginal. -/
-theorem mem_support_margR_iff (J : RelOL.Weight (α × β)) (b : β) :
-    b ∈ support (margR J) ↔ ∃ a, (a, b) ∈ support J := by
-  classical
-  simp [support, margR, ENNReal.tsum_eq_zero]
-
 /-- An exact joint gives a Set coupling of the supports. -/
 theorem IsCoupling.support_couple {R : α → β → Prop} {μ : RelOL.Weight α}
     {ν : RelOL.Weight β} {J : RelOL.Weight (α × β)} (h : IsCoupling R μ ν J) :

@@ -199,6 +199,158 @@ end
 
 end RelOL.Prob
 
+/-! ## Probability rules derived in the command calculus -/
+
+namespace RelOL.Generic.Derives
+
+open scoped ENNReal
+
+variable {α β : Type u} {R S : α → β → Prop} {g : α → Prop} {h : β → Prop}
+variable {c c' : Prob.Cmd α} {d d' : Prob.Cmd β}
+
+/-- Paired lossless trials preserve any prescribed input masses. -/
+theorem sample_mass {k : α → Weight α} {l : β → Weight β} {p q : ℝ≥0∞}
+    (left : ∀ a, Weight.IsProbability (k a)) (right : ∀ b, Weight.IsProbability (l b)) :
+    Derives (Prob.massEq p q) (.act k) (.act l) (Prob.massEq p q) :=
+  act fun μ ν hp =>
+    ⟨(Weight.mass_bind_of_isProbability μ k (fun a _ => left a)).trans hp.1,
+     (Weight.mass_bind_of_isProbability ν l (fun b _ => right b)).trans hp.2⟩
+
+/-- Pull terminal costs backward through a pair of trials. -/
+theorem sample_expectation {k : α → Weight α} {l : β → Weight β}
+    {f u : α → ℝ≥0∞} {j v : β → ℝ≥0∞} {p q : ℝ≥0∞}
+    (left : ∀ a, Weight.expectation (k a) f ≤ u a)
+    (right : ∀ b, Weight.expectation (l b) j ≤ v b) :
+    Derives (Prob.expectationLe u v p q) (.act k) (.act l) (Prob.expectationLe f j p q) := by
+  apply act
+  intro μ ν hin
+  simp only [Prob.expectationLe, Weight.outcome_bind, Weight.expectation_bind]
+  exact ⟨(Weight.expectation_mono_on_support μ (fun a _ => left a)).trans hin.1,
+    (Weight.expectation_mono_on_support ν (fun b _ => right b)).trans hin.2⟩
+
+/-- A sample against skip needs unit mass and the relation on every possible draw. -/
+theorem sample_left {k : α → Weight α} (lossless : ∀ a, Weight.IsProbability (k a))
+    (step : ∀ a b, R a b → ∀ t ∈ Weight.support (k a), S t b) :
+    Derives (couple R) (.act k) .skip (couple S) := by
+  apply act_left
+  intro μ ν hc
+  have out := Algebra.Weighted.Coupled.bind hc k Weight.pure (R := R) (S := S)
+    (fun a b r => Algebra.Weighted.Coupled.pure_right_iff.mpr ⟨lossless a, step a b r⟩)
+  rwa [Weight.bind_pure] at out
+
+/-- Right-only sampling has the symmetric losslessness obligation. -/
+theorem sample_right {l : β → Weight β} (lossless : ∀ b, Weight.IsProbability (l b))
+    (step : ∀ a b, R a b → ∀ t ∈ Weight.support (l b), S a t) :
+    Derives (couple R) .skip (.act l) (couple S) := by
+  apply act_right
+  intro μ ν hc
+  have out := Algebra.Weighted.Coupled.bind hc Weight.pure l (R := R) (S := S)
+    (fun a b r => Algebra.Weighted.Coupled.pure_left_iff.mpr ⟨lossless b, step a b r⟩)
+  rwa [Weight.bind_pure] at out
+
+/-- Synchronize conditionals by partitioning the input joint on its guard. -/
+theorem couple_ite (sync : ∀ a b, R a b → (g a ↔ h b))
+    (yes : Derives (couple fun a b => R a b ∧ g a ∧ h b) c d (couple S))
+    (no : Derives (couple fun a b => R a b ∧ ¬ g a ∧ ¬ h b) c' d' (couple S)) :
+    Derives (couple R) (.ite g c c') (.ite h d d') (couple S) :=
+  consequence (Prob.couple_partition sync)
+    (ite (Prob.couple_onSupport fun _ _ r => r.2)
+      (Prob.couple_onSupport fun _ _ r => r.2) yes no) (couple_split S)
+
+/-- Synchronized loop coupling from the family rule. Restriction supplies
+the active and exit joints, and countable summation combines the exits. -/
+theorem couple_while (sync : ∀ a b, R a b → (g a ↔ h b))
+    (body : Derives (couple fun a b => R a b ∧ g a ∧ h b) c d (couple R)) :
+    Derives (couple R) (.while g c) (.while h d)
+      (couple fun a b => R a b ∧ ¬ g a ∧ ¬ h b) :=
+  while_split (Prob.couple_partition sync)
+    (Prob.couple_onSupport fun _ _ r => r.2) (Prob.couple_onSupport fun _ _ r => r.2)
+    body (SumConverges.couple _)
+
+/-- Verify a proposed output law by a local recurrence and a decreasing rank.
+The invariant adds the exits so far to the predicted output of the remaining
+states. The rank makes that remainder zero after finitely many rounds. -/
+theorem while_ranked (g : α → Prop) (k out : α → Weight α) (rank : α → ℕ)
+    (body : ∀ μ, Derives (exactly μ μ) c c (exactly (Weight.bind μ k) (Weight.bind μ k)))
+    (step : ∀ a, g a → Weight.bind (k a) out = out a)
+    (exit : ∀ a, ¬ g a → out a = Weight.pure a)
+    (decr : ∀ a, g a → ∀ b ∈ Weight.support (k a), rank b < rank a) (s : α) :
+    Derives (exactly (Weight.pure s) (Weight.pure s)) (.while g c) (.while g c)
+      (exactly (out s) (out s)) := by
+  let r : ℕ → Weight α := Nat.rec (Weight.pure s)
+    (fun _ μ => Weight.bind (Weight.restrict μ g) k)
+  let m := fun n => Weight.restrict (r n) g
+  let e := fun n => Weight.restrict (r n) (fun a => ¬ g a)
+  have partition (n) : m n + e n = r n := Weight.restrict_add_compl _ _
+  have next (n) : Weight.bind (m n) k = r (n + 1) := rfl
+  have running (n) : OutcomeModel.SupportedIn g (m n) :=
+    (Algebra.Weighted.supportedIn_iff _ _).mpr fun a ha =>
+      ((Weight.mem_support_restrict_iff _ _ _).mp ha).2
+  have stopped (n) : OutcomeModel.SupportedIn (fun a => ¬ g a) (e n) :=
+    (Algebra.Weighted.supportedIn_iff _ _).mpr fun a ha =>
+      ((Weight.mem_support_restrict_iff _ _ _).mp ha).2
+  have budget (n) : ∀ a ∈ Weight.support (r n), rank a + n ≤ rank s := by
+    induction n with
+    | zero =>
+      change ∀ a ∈ Weight.support (Weight.pure s), rank a + 0 ≤ rank s
+      simp
+    | succ n ih =>
+      intro b hb
+      rw [← next, Weight.mem_support_bind_iff] at hb
+      obtain ⟨a, ha, hab⟩ := hb
+      obtain ⟨ha', hg⟩ := (Weight.mem_support_restrict_iff _ _ _).mp ha
+      have lower := decr a hg b hab
+      have bound := ih a ha'
+      omega
+  have inv (n) : OutcomeModel.psum e n + Weight.bind (r n) out = out s := by
+    induction n with
+    | zero =>
+      change 0 + Weight.bind (Weight.pure s) out = out s
+      rw [Weight.pure_bind, zero_add]
+    | succ n ih =>
+      have hm : Weight.bind (m n) out = Weight.bind (r (n + 1)) out := by
+        rw [← next, Weight.bind_assoc]
+        exact bind_congr_of_supportedIn (running n) (fun a ha => (step a ha).symm)
+      have he : Weight.bind (e n) out = e n :=
+        (bind_congr_of_supportedIn (stopped n) (l := Weight.pure) exit).trans (Weight.bind_pure _)
+      rw [← partition n, Weight.add_bind, hm, he, add_comm _ (e n), ← add_assoc] at ih
+      exact ih
+  have total : OutcomeModel.osum e = out s := by
+    have done : r (rank s + 1) = 0 := by
+      funext a
+      change r (rank s + 1) a = 0
+      by_contra ha
+      have := budget (rank s + 1) a ha
+      omega
+    apply le_antisymm
+    · exact iSup_le fun n a => le_self_add.trans (congrFun (inv n) a).le
+    · have eq := inv (rank s + 1)
+      rw [done, Weight.zero_bind, add_zero] at eq
+      exact eq.ge.trans (le_iSup (OutcomeModel.psum e) (rank s + 1))
+  have parts (n) : OutcomeModel.add (m n) (e n) = r n := partition n
+  have proof := while_exact (g := g) (h := g) (c := c) (d := c) m e m e
+    (fun n => ⟨running n, running n⟩) (fun n => ⟨stopped n, stopped n⟩) (fun n => by
+      have layer := body (m n)
+      rw [next n, ← parts (n + 1)] at layer
+      exact layer)
+  rw [parts 0, total] at proof
+  exact proof
+
+/-- Common scaling is indexed splitting with one scaled summand.
+This keeps the command syntax intact, even for nested loops. -/
+theorem scale {P Q : Prob.RAssn α β} (r : ℝ≥0∞) (proof : Derives P c d Q) :
+    Derives (Prob.scale r P) c d (Prob.scale r Q) := by
+  refine consequence ?_ (splitFam (ι := PUnit) (P := fun _ => P) (Q := fun _ => Q)
+    (L := fun f => r • f PUnit.unit) (R := fun f => r • f PUnit.unit)
+    (fun k f => Weight.smul_bind r (f PUnit.unit) k)
+    (fun k f => Weight.smul_bind r (f PUnit.unit) k) (fun _ => proof)) ?_
+  · rintro _ _ ⟨μ, ν, rfl, rfl, hp⟩
+    exact ⟨fun _ => μ, fun _ => ν, rfl, rfl, fun _ => hp⟩
+  · rintro _ _ ⟨f, j, rfl, rfl, hq⟩
+    exact Prob.scale_intro r (hq PUnit.unit)
+
+end RelOL.Generic.Derives
+
 /-!
 ## One-sided pRHL rules
 

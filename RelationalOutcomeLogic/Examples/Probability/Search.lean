@@ -1,12 +1,13 @@
-import RelationalOutcomeLogic.Prob.Language
+import RelationalOutcomeLogic.Tactics
 import Mathlib.Tactic.NormNum
 
 /-!
 # Randomized search
 
 The full scan consumes all trials and records whether any succeeded. The
-early-exit search stops after the first success. The asynchronous alignment
-proves that both preserve the answer law and that early exit can save trials.
+early-exit search stops after the first success. A ranked derivation and an
+asynchronous alignment both establish the quantitative answer contract.
+The alignment also witnesses where early exit saves trials.
 Reusing one random draw breaks the same contract (`cached_outcome_spec_refuted`).
 
 The two correct programs use independent trials. The model omits arrays, an
@@ -361,8 +362,73 @@ def successResult (n : ℕ) (s t : State) : Prop :=
 /-- The two outcome classes retain exact masses as well as relational properties. -/
 def resultSpec (T : Trial) (n : ℕ) : RAssn State State :=
   oplus
-    (fun μ ν => couple (failureResult n) μ ν ∧ massEq (T.miss ^ n) (T.miss ^ n) μ ν)
-    (fun μ ν => couple (successResult n) μ ν ∧ massEq (successMass T n) (successMass T n) μ ν)
+    (Generic.both (couple (failureResult n)) (massEq (T.miss ^ n) (T.miss ^ n)))
+    (Generic.both (couple (successResult n)) (massEq (successMass T n) (successMass T n)))
+
+/-! ### A derivation from trial probabilities and the countdown
+
+The early search can return with any remaining budget. Its successful outputs
+split into a hit on this trial and a later hit following a miss. The full
+search puts all of that weight at remaining budget zero.
+-/
+
+private def earlyHits (T : Trial) : ℕ → Weight State
+  | 0 => 0
+  | n + 1 => T.miss • earlyHits T n + T.hit • Weight.pure (n, true)
+
+private def scanLaw (T : Trial) (stop : Bool) (s : State) : Weight State :=
+  if s.2 then Weight.pure (if stop then s.1 else 0, true)
+  else T.miss ^ s.1 • Weight.pure (0, false) +
+    if stop then earlyHits T s.1 else successMass T s.1 • Weight.pure (0, true)
+
+private theorem scan_derivation (T : Trial) (stop : Bool) (s : State) :
+    Generic.Derives (exactly (Weight.pure s) (Weight.pure s))
+      (.while (if stop then earlyGuard else fullGuard) (body T))
+      (.while (if stop then earlyGuard else fullGuard) (body T))
+      (exactly (scanLaw T stop s) (scanLaw T stop s)) := by
+  refine Generic.Derives.while_ranked _ (draw T) (scanLaw T stop) Prod.fst
+    (fun μ => .act_exact μ μ _ _) ?_ ?_ ?_ s
+  · rintro ⟨_ | n, b⟩ hg
+    · cases stop <;> simp [fullGuard, earlyGuard] at hg
+    · cases b
+      · cases stop <;>
+          simp [draw, Weight.add_bind, Weight.smul_bind, scanLaw, earlyHits, successMass_succ,
+            smul_add, smul_smul, add_assoc, pow_succ', add_smul]
+      · cases stop
+        · simp only [draw, Weight.pure_bind, ← add_smul, T.normalized, one_smul]
+          simp [scanLaw]
+        · simp [earlyGuard] at hg
+  · rintro ⟨_ | n, b⟩ hg
+    · cases b <;> cases stop <;> simp [scanLaw, earlyHits]
+    · cases stop <;> cases b <;> simp_all [fullGuard, earlyGuard, scanLaw]
+  · intro a ha b hb
+    rw [draw_remaining hb]
+    cases stop <;> simp [fullGuard, earlyGuard] at ha <;> omega
+
+private theorem hits_coupled (T : Trial) (n i : ℕ) :
+    Coupled (successResult n) (successMass T i • Weight.pure (0, true)) (earlyHits T i) := by
+  induction i with
+  | zero =>
+    rw [successMass_zero, zero_smul, earlyHits]
+    exact Coupled.zero _
+  | succ i ih =>
+    rw [successMass_succ, add_smul, mul_smul, earlyHits]
+    refine (ih.smul T.miss).add (Coupled.smul (Coupled.pure ?_) T.hit)
+    exact ⟨rfl, rfl, by simp [consumed], by simp [consumed]⟩
+
+/-- Derive the quantitative search contract with the original trial commands.
+The guards and stopping times may differ. -/
+theorem search_derivation (T : Trial) (n : ℕ) :
+    Generic.Derives (exactly (seed n) (seed n)) (full T) (early T) (resultSpec T n) := by
+  refine Generic.Derives.post (.pair (scan_derivation T false (n, false))
+    (scan_derivation T true (n, false))) (Generic.exactly_entail_iff.mpr ?_)
+  have miss : Coupled (failureResult n) (T.miss ^ n • Weight.pure (0, false))
+      (T.miss ^ n • Weight.pure (0, false)) :=
+    Coupled.smul (Coupled.pure ⟨rfl, rfl, rfl, rfl, by simp [consumed], by simp [consumed]⟩) _
+  have hit := hits_coupled T n n
+  apply oplus_intro
+  · exact couple_with_mass miss (by rol_normalize)
+  · exact couple_with_mass hit (by rol_normalize)
 
 theorem full_failure_mass (T : Trial) (n : ℕ) :
     Weight.mass (Weight.restrict (sem (full T) (n, false)) (fun s => s.2 = false)) =
@@ -419,29 +485,25 @@ theorem result_split (T : Trial) (n : ℕ) :
 
 /-- A weighted program judgment with quantitative success/failure and resource postconditions. -/
 theorem search_outcome_quad (T : Trial) (n : ℕ) :
-    quad (exactly (seed n) (seed n)) (sem (full T)) (sem (early T)) (resultSpec T n) := by
-  rintro μ ν ⟨rfl, rfl⟩
-  simpa only [seed, Weight.outcome_bind, Weight.pure_bind] using result_split T n
+    quad (exactly (seed n) (seed n)) (sem (full T)) (sem (early T)) (resultSpec T n) :=
+  (search_derivation T n).sound
 
 /-- The postcondition itself enforces total mass one, including zero-budget boundary cases. -/
 theorem resultSpec_mass_one (T : Trial) (n : ℕ) :
     entail (resultSpec T n) (massEq 1 1) := by
-  intro μ ν h
-  have hm := oplus_mono (fun _ _ h => h.2) (fun _ _ h => h.2) μ ν h
-  have hsum := oplus_massEq (T.miss ^ n) (T.miss ^ n)
-    (successMass T n) (successMass T n) μ ν hm
-  simpa only [failure_add_success] using hsum
+  have total := oplus_massEq (α := State) (β := State)
+    (T.miss ^ n) (T.miss ^ n) (successMass T n) (successMass T n)
+  rw [failure_add_success] at total
+  refine Generic.entail_trans ?_ total
+  unfold resultSpec
+  rol_entail
 
 /-- Forgetting branch masses and costs leaves agreement of the answer flags. -/
 theorem resultSpec_couple (T : Trial) (n : ℕ) :
     entail (resultSpec T n) (couple (fun s t => s.2 = t.2)) := by
-  intro μ ν h
-  apply oplus_couple_same μ ν
-  apply oplus_mono ?_ ?_ μ ν h
-  · intro μ ν h
-    exact h.1.mono fun _ _ hs => hs.1.trans hs.2.1.symm
-  · intro μ ν h
-    exact h.1.mono fun _ _ hs => hs.1.trans hs.2.1.symm
+  refine Generic.entail_trans (oplus_mono ?_ ?_) oplus_couple_same
+  · exact Generic.both_left (couple_mono fun _ _ hs => hs.1.trans hs.2.1.symm)
+  · exact Generic.both_left (couple_mono fun _ _ hs => hs.1.trans hs.2.1.symm)
 
 /-- Any outputs satisfying the contract have the same observed distribution. -/
 theorem resultSpec_observed_eq (T : Trial) (n : ℕ) {μ ν : Weight State}

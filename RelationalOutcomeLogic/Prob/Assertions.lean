@@ -57,6 +57,36 @@ def positive : RAssn α β := fun μ ν => 0 < Weight.mass μ ∧ 0 < Weight.mas
 def massEq (p q : ℝ≥0∞) : RAssn α β :=
   fun μ ν => Weight.mass μ = p ∧ Weight.mass ν = q
 
+/-- Upper bounds on two terminal expectations, including on unnormalized inputs. -/
+def expectationLe (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : ℝ≥0∞) : RAssn α β :=
+  fun μ ν => Weight.expectation μ f ≤ p ∧ Weight.expectation ν g ≤ q
+
+/-- Weaken the two budgets independently. -/
+theorem expectationLe_mono {f : α → ℝ≥0∞} {g : β → ℝ≥0∞} {p q p' q' : ℝ≥0∞}
+    (hp : p ≤ p') (hq : q ≤ q') : entail (expectationLe f g p q) (expectationLe f g p' q') :=
+  fun _ _ h => ⟨h.1.trans hp, h.2.trans hq⟩
+
+/-- Add the budgets of two additive pieces. -/
+theorem oplus_expectationLe (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q p' q' : ℝ≥0∞) :
+    entail (oplus (expectationLe f g p q) (expectationLe f g p' q'))
+      (expectationLe f g (p + p') (q + q')) := by
+  rintro _ _ ⟨μ, μ', ν, ν', rfl, rfl, h, h'⟩
+  simp only [expectationLe, Weight.outcome_add, Weight.expectation_add]
+  exact ⟨add_le_add h.1 h'.1, add_le_add h.2 h'.2⟩
+
+/-- Mass and support bounds imply expectation bounds for bounded observations. -/
+theorem expectationLe_of_support {f : α → ℝ≥0∞} {g : β → ℝ≥0∞}
+    {A : α → Prop} {B : β → Prop} {p q u v : ℝ≥0∞}
+    (left : ∀ a, A a → f a ≤ u) (right : ∀ b, B b → g b ≤ v) :
+    entail (Generic.both (massEq p q) (Generic.onSupport A B))
+      (expectationLe f g (p * u) (q * v)) := by
+  rintro μ ν ⟨⟨hμ, hν⟩, hA, hB⟩
+  rw [← hμ, ← hν, ← Weight.expectation_const, ← Weight.expectation_const]
+  exact ⟨Weight.expectation_mono_on_support μ fun a ha =>
+    left a ((Algebra.Weighted.supportedIn_iff _ _).mp hA a ha),
+    Weight.expectation_mono_on_support ν fun b hb =>
+      right b ((Algebra.Weighted.supportedIn_iff _ _).mp hB b hb)⟩
+
 /-- Every pair of supported outcomes is related; either zero side makes this vacuous. -/
 def atomW (R : α → β → Prop) : RAssn α β :=
   fun μ ν => ∀ a ∈ Weight.support μ, ∀ b ∈ Weight.support ν, R a b
@@ -125,6 +155,12 @@ theorem couple_massEq {R : α → β → Prop} {μ : Weight α} {ν : Weight β}
     (h : couple R μ ν) : massEq (Weight.mass μ) (Weight.mass μ) μ ν :=
   ⟨rfl, h.mass_eq.symm⟩
 
+/-- A coupling and a calculation on the left suffice to certify both branch masses. -/
+theorem couple_with_mass {R : α → β → Prop} {μ : Weight α} {ν : Weight β} {p : ℝ≥0∞}
+    (joint : couple R μ ν) (mass : Weight.mass μ = p) :
+    Generic.both (couple R) (massEq p p) μ ν :=
+  ⟨joint, mass, joint.mass_eq.symm.trans mass⟩
+
 /-- A finite case split from one witness per case. -/
 theorem finiteCases_intro (P : ℕ → RAssn α β) (n : ℕ) (μ : ℕ → Weight α) (ν : ℕ → Weight β)
     (h : ∀ i < n, P i (μ i) (ν i)) :
@@ -165,6 +201,13 @@ theorem scale_massEq (r p q : ℝ≥0∞) :
   rintro _ _ ⟨μ, ν, rfl, rfl, hμ, hν⟩
   exact ⟨(Weight.mass_smul _ _).trans (congrArg (r * ·) hμ),
     (Weight.mass_smul _ _).trans (congrArg (r * ·) hν)⟩
+
+/-- Common scaling multiplies both expectation budgets. -/
+theorem scale_expectationLe (r : ℝ≥0∞) (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : ℝ≥0∞) :
+    entail (scale r (expectationLe f g p q)) (expectationLe f g (r * p) (r * q)) := by
+  rintro _ _ ⟨μ, ν, rfl, rfl, h⟩
+  simp only [expectationLe, Weight.expectation_smul]
+  exact ⟨mul_le_mul_right h.1 _, mul_le_mul_right h.2 _⟩
 
 end RelOL.Prob
 
@@ -210,6 +253,18 @@ theorem Coupled.no_massDeficitCert {R : α → β → Prop} {μ : RelOL.Weight �
   Generic.no_massDeficitCert_of_coupled h
 
 theorem smul_eq_scale (r : ℝ≥0∞) (μ : RelOL.Weight α) : r • μ = scale r μ := rfl
+
+/-- The support of the left marginal. -/
+theorem mem_support_margL_iff (J : RelOL.Weight (α × β)) (a : α) :
+    a ∈ support (margL J) ↔ ∃ b, (a, b) ∈ support J := by
+  classical
+  simp [support, margL, ENNReal.tsum_eq_zero]
+
+/-- The support of the right marginal. -/
+theorem mem_support_margR_iff (J : RelOL.Weight (α × β)) (b : β) :
+    b ∈ support (margR J) ↔ ∃ a, (a, b) ∈ support J := by
+  classical
+  simp [support, margR, ENNReal.tsum_eq_zero]
 
 theorem IsCoupling.smul {R : α → β → Prop} {μ : RelOL.Weight α} {ν : RelOL.Weight β}
     {J : RelOL.Weight (α × β)} (h : IsCoupling R μ ν J) (r : ℝ≥0∞) :
@@ -377,6 +432,34 @@ theorem scale_couple (r : ℝ≥0∞) (R : α → β → Prop) :
   rintro μ ν ⟨μ₀, ν₀, rfl, rfl, h⟩
   exact Coupled.smul h r
 
+/-- A guard implication on a joint gives support guarantees on both marginals. -/
+theorem couple_onSupport {R : α → β → Prop} {g : α → Prop} {h : β → Prop}
+    (imp : ∀ a b, R a b → g a ∧ h b) :
+    entail (couple R : RAssn α β) (Generic.onSupport g h) := by
+  rintro μ ν ⟨J, hJ⟩
+  constructor
+  · rw [← hJ.margL_eq, Algebra.Weighted.supportedIn_iff]
+    intro a ha
+    obtain ⟨b, hab⟩ := (Algebra.Weighted.mem_support_margL_iff J a).mp ha
+    exact (imp a b (hJ.supported _ _ hab)).1
+  · rw [← hJ.margR_eq, Algebra.Weighted.supportedIn_iff]
+    intro b hb
+    obtain ⟨a, hab⟩ := (Algebra.Weighted.mem_support_margR_iff J b).mp hb
+    exact (imp a b (hJ.supported _ _ hab)).2
+
+/-- Synchronized guards partition a coupling into two couplings, with no loss of mass. -/
+theorem couple_partition {R : α → β → Prop} {g : α → Prop} {h : β → Prop}
+    (sync : ∀ a b, R a b → (g a ↔ h b)) :
+    entail (couple R : RAssn α β)
+      (oplus (couple fun a b => R a b ∧ g a ∧ h b)
+        (couple fun a b => R a b ∧ ¬ g a ∧ ¬ h b)) := by
+  intro μ ν c
+  have pos := c.restrict g h sync
+  have neg := c.restrict (fun a => ¬ g a) (fun b => ¬ h b)
+    (fun a b r => not_congr (sync a b r))
+  exact ⟨_, _, _, _, (Weight.restrict_add_compl μ g).symm,
+    (Weight.restrict_add_compl ν h).symm, pos, neg⟩
+
 end RelOL.Prob
 
 /-!
@@ -416,13 +499,10 @@ theorem massEq (p q : ℕ → ℝ≥0∞) :
 
 /-- Expectation budgets add. This counts terminating outcomes only. -/
 theorem expectation_le (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : ℕ → ℝ≥0∞) :
-    SumConverges
-      (fun n (μ : RelOL.Weight α) (ν : RelOL.Weight β) =>
-        Weight.expectation μ f ≤ p n ∧ Weight.expectation ν g ≤ q n)
-      (fun μ ν => Weight.expectation μ f ≤ ∑' n, p n ∧
-        Weight.expectation ν g ≤ ∑' n, q n) := by
+    SumConverges (fun n => Prob.expectationLe f g (p n) (q n))
+      (Prob.expectationLe f g (∑' n, p n) (∑' n, q n)) := by
   intro e e' he
-  simp only [expectation_osum]
+  simp only [Prob.expectationLe, expectation_osum]
   exact ⟨ENNReal.tsum_le_tsum fun n => (he n).1, ENNReal.tsum_le_tsum fun n => (he n).2⟩
 
 theorem expectation_eq (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : ℕ → ℝ≥0∞) :
