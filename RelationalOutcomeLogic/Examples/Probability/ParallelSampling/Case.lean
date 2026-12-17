@@ -91,8 +91,8 @@ theorem ordered_race {θ : ℝ≥0∞} (hθ : θ ≤ 1) {workers window : Nat} (
     simp only [acceptedWeight, raceLaw, bind_pushforward, raceJob, if_true]
     exact Weight.bind_pure _
   have ha : acceptance (raceLaw θ) = 1 := by rw [acceptance, hacc]; exact coin_probability hθ
-  rw [collector_values hlaw (by rw [ha]; exact one_pos) hw hv, conditional, ha, hacc, inv_one,
-    one_smul]
+  rw [collector_values hlaw (by rw [ha]; exact one_pos) hw hv, conditional, normalize,
+    ← acceptance, ha, hacc, inv_one, one_smul]
   simp only [iid, single, pushforward_pure]
   rfl
 

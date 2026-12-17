@@ -116,7 +116,8 @@ macro_rules
         Weight.outcome_add, Weight.outcome_empty, Weight.outcome_pure, Weight.pure_bind,
         Weight.bind_pure, Weight.zero_bind, Weight.bind_zero, Weight.smul_bind,
         Weight.add_bind, Weight.bind_add, Weight.mass_pure, Weight.mass_add, Weight.mass_smul,
-        Weight.mass_zero, Weight.expectation_zero, Weight.expectation_pure,
+        Prob.CostedKernel.wp_zero, Weight.mass_zero, Weight.expectation_zero,
+        Weight.expectation_pure,
         Weight.expectation_bind, Weight.expectation_add, Weight.expectation_smul,
         Weight.expectation_pushforward, Algebra.Weighted.mass_pushforward, smul_add, smul_smul,
         pow_succ, one_smul, zero_smul, zero_add, add_zero, one_mul, mul_one, and_true,
@@ -217,8 +218,8 @@ macro "rol_step" : tactic =>
     | apply Generic.Derives.act_support
     | apply Generic.Derives.act_from_exact
     | apply Generic.Derives.act
-    | apply Generic.Derives.act_left
-    | apply Generic.Derives.act_right)
+    | (apply Generic.Derives.act_left; try refine Generic.exactly_entail_iff.mpr ?_)
+    | (apply Generic.Derives.act_right; try refine Generic.exactly_entail_iff.mpr ?_))
 
 /-- Repeat program steps and discharge routine side conditions. Unsolved
 goals expose the remaining choices of invariants, witnesses or local facts. -/
@@ -255,6 +256,7 @@ macro "rol_compute" : tactic =>
     first
       | apply Generic.Executes.from_exact
       | apply Generic.Executes.coupling
+      | apply Generic.Executes.atom
       | apply Generic.Executes.derive
     case left => rol_exec
     case right => rol_exec

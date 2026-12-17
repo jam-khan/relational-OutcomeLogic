@@ -239,6 +239,10 @@ noncomputable def expectation (μ : Weight α) (f : α → ℝ≥0∞) : ℝ≥0
 theorem expectation_const (μ : Weight α) (c : ℝ≥0∞) :
     expectation μ (fun _ => c) = mass μ * c := ENNReal.tsum_mul_right
 
+/-- A zero terminal charge contributes nothing, even at infinite mass. -/
+@[simp] theorem expectation_const_zero (μ : Weight α) : expectation μ (fun _ => 0) = 0 := by
+  rw [expectation_const, mul_zero]
+
 theorem expectation_add (μ ν : Weight α) (f : α → ℝ≥0∞) :
     expectation (μ + ν) f = expectation μ f + expectation ν f := by
   simp only [expectation, Pi.add_apply, add_mul, ENNReal.tsum_add]

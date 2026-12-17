@@ -27,8 +27,7 @@ def wanted (index : NameSet) (n : Name) (ci : ConstantInfo) : Bool :=
 
 run_cmd Elab.Command.liftCoreM do
   let env ← getEnv
-  let text ← IO.FS.readFile "docs/theorem-index.md"
-  let body := (text.splitOn "## Renames")[0]!
+  let body ← IO.FS.readFile "docs/theorem-index.md"
   let names := (body.splitOn "`").toArray.filter fun t =>
     t.startsWith "RelOL." || t.startsWith "OL."
   let index := names.foldl

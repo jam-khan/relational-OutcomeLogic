@@ -1,3 +1,4 @@
+import RelationalOutcomeLogic.Prob.Conditioning
 import RelationalOutcomeLogic.Tactics
 
 /-!
@@ -43,7 +44,7 @@ attribute [local instance] Classical.propDecidable
 def overlap (p q : Distribution α) : Weight α := fun x => min (p.weight x) (q.weight x)
 
 /-- The target mass left after accepting the common subweight. -/
-def residual (p q : Distribution α) : Weight α := fun x => p.weight x - overlap p q x
+def residual (p q : Distribution α) : Weight α := excess p.weight q.weight
 
 /-- The proposal mass rejected by the acceptance test. -/
 def rejectedProposal (p q : Distribution α) : Weight α :=
@@ -56,9 +57,8 @@ def acceptanceMass (p q : Distribution α) : ℝ≥0∞ := Weight.mass (overlap 
 def rejectionMass (p q : Distribution α) : ℝ≥0∞ := Weight.mass (residual p q)
 
 theorem overlap_add_residual (p q : Distribution α) :
-    overlap p q + residual p q = p.weight := by
-  funext x
-  exact add_tsub_cancel_of_le (min_le_left _ _)
+    overlap p q + residual p q = p.weight :=
+  common_add_excess _ _
 
 theorem overlap_add_rejectedProposal (p q : Distribution α) :
     overlap p q + rejectedProposal p q = q.weight := by
@@ -75,6 +75,11 @@ theorem acceptanceMass_le_one (p q : Distribution α) : acceptanceMass p q ≤ 1
 
 theorem rejectionMass_le_one (p q : Distribution α) : rejectionMass p q ≤ 1 :=
   le_add_left (le_refl _) |>.trans_eq (acceptance_add_rejection p q)
+
+/-- Rejection charges exactly the least possible mismatch between draft and target. -/
+theorem rejection_budget_iff (p q : Distribution α) (δ : ℝ≥0∞) :
+    approxCouple δ Eq p.weight q.weight ↔ rejectionMass p q ≤ δ :=
+  approxCouple_eq_iff p.normalized q.normalized δ
 
 theorem mass_rejectedProposal (p q : Distribution α) :
     Weight.mass (rejectedProposal p q) = rejectionMass p q := by
@@ -124,7 +129,7 @@ theorem proposal_mul_reject (p q : Distribution α) (x : α) :
 /-- The normalized residual; `p` itself when rejection is impossible. -/
 def correction (p q : Distribution α) : Weight α :=
   if rejectionMass p q = 0 then p.weight
-  else (rejectionMass p q)⁻¹ • residual p q
+  else normalize (residual p q)
 
 theorem correction_isProbability (p q : Distribution α) :
     Weight.IsProbability (correction p q) := by
@@ -132,8 +137,7 @@ theorem correction_isProbability (p q : Distribution α) :
   split
   · exact p.normalized
   · rename_i h
-    rw [Weight.IsProbability, Weight.mass_smul]
-    exact ENNReal.inv_mul_cancel h
+    exact normalize_probability (pos_of_ne_zero h)
       (ne_top_of_le_ne_top ENNReal.one_ne_top (rejectionMass_le_one p q))
 
 theorem rejection_smul_correction (p q : Distribution α) :
@@ -141,9 +145,8 @@ theorem rejection_smul_correction (p q : Distribution α) :
   by_cases h : rejectionMass p q = 0
   · have hz : residual p q = 0 := (Weight.mass_eq_zero_iff _).mp h
     simp [h, hz]
-  · funext x
-    simp only [correction, if_neg h, Pi.smul_apply, smul_eq_mul]
-    exact ENNReal.mul_inv_cancel_left h
+  · rw [correction, if_neg h]
+    exact mass_smul_normalize
       (ne_top_of_le_ne_top ENNReal.one_ne_top (rejectionMass_le_one p q))
 
 /-- Verify a proposal; on rejection sample `fallback`. `true` marks acceptance. -/
@@ -234,7 +237,7 @@ theorem step_output (p q : Distribution α) :
 
 @[simp] theorem residual_self (p : Distribution α) : residual p p = 0 := by
   funext x
-  simp [residual, overlap]
+  simp [residual, excess]
 
 @[simp] theorem rejectionMass_self (p : Distribution α) : rejectionMass p p = 0 := by
   simp [rejectionMass]

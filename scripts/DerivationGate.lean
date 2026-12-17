@@ -2,7 +2,7 @@ import RelationalOutcomeLogic
 
 /-!
 Check both model instances, exercise the public tactics, and inspect proof
-dependencies of representative derivations separately from the semantic clients.
+dependencies of command derivations separately from their semantic clients.
 -/
 
 open RelOL
@@ -42,6 +42,13 @@ example (c : Prob.Cmd Bool) (d : Prob.Cmd ℕ) (R S : Bool → ℕ → Prop)
     Derives (Generic.couple R) c d (Generic.couple S) := by
   fail_if_success rol_step
   exact h
+
+-- With one active side, fixed inputs should leave exactly the local postcondition.
+example (μ : Weight Bool) (ν : Weight ℕ) (k : ℕ → Weight ℕ)
+    (Q : Prob.RAssn Bool ℕ) (localStep : Q μ (Weight.bind ν k)) :
+    Derives (Generic.exactly μ ν) .skip (.act k) Q := by
+  rol_step
+  exact localStep
 
 example (P Q : RelOL.RAssn Bool ℕ) :
     Generic.entail (Generic.both P Q) (Generic.both Q P) := by rol_entail
@@ -324,55 +331,66 @@ end FiniteChecks
 
 open Lean
 
--- Traverse library declarations, including local helper proofs and their types.
--- Primitive kernel facts, assertion reasoning and algebra remain available.
+-- Traverse types and proofs, including private helpers. Semantic clients may
+-- use soundness. A direct derivation must be independent of that interpretation.
+private def dependencies (env : Environment) (proof : Name) (direct : Bool) :
+    CoreM NameSet := do
+  let semantic := [``Generic.sem, ``Generic.loopSem, ``Generic.loopIter, ``Derives.sound]
+  let mut todo := [proof]
+  let mut seen : NameSet := {}
+  while let name :: rest := todo do
+    todo := rest
+    if seen.contains name then continue
+    seen := seen.insert name
+    let some i := env.getModuleIdxFor? name | continue
+    let m := env.header.moduleNames[i.toNat]!
+    unless (`RelationalOutcomeLogic).isPrefixOf m do continue
+    if m == `RelationalOutcomeLogic.Generic.Completeness ||
+        (direct && semantic.contains name) then
+      throwError "{proof} depends on {name} via {m}"
+    let some ci := env.find? name | continue
+    todo := ci.getUsedConstantsAsSet.toList ++ todo
+  return seen
+
 run_cmd Elab.Command.liftCoreM do
   let env ← getEnv
-  let proofs := [
-    ``RelOL.framed_increment,
-    ``RelOL.framed_control_flow,
-    ``RelOL.simultaneous_updates,
-    ``RelOL.Prob.PRHLExamples.opposite_by_bijection,
-    ``RelOL.Prob.PRHLExamples.swap_independent_writes,
-    ``RelOL.Prob.PRHLExamples.copy_second_gap,
-    ``RelOL.Prob.Speculative.Structured.guard_correct,
-    ``RelOL.Prob.Speculative.Structured.corrected_derivation,
-    ``RelOL.choice_copy_derivation,
-    ``RelOL.retry_exit_derivation,
-    ``RelOL.Prob.Examples.fair_choice_left_derivation,
-    ``RelOL.Prob.PRHLExamples.sample_then_negate_derivation,
-    ``RelOL.Prob.LoopExamples.retry_opposite_derivation,
-    ``RelOL.Prob.OutcomeLoops.Rejection.trial_derivation,
-    ``RelOL.Prob.OutcomeLoops.Rejection.loop_derivation,
-    ``RelOL.Prob.Search.search_derivation,
-    ``RelOL.secProg_derivation,
-    ``RelOL.Generic.InstanceExamples.routes_derivation,
-    ``RelOL.Prob.UnrollExamples.source_derivation,
-    ``RelOL.Prob.OutcomeLoops.Boundary.overlapping_derivation,
-    ``RelOL.Prob.OutcomeLoops.Boundary.self_loop_derivation,
-    ``RelOL.Prob.OutcomeLoops.Boundary.unequal_termination_derivation,
-    ``RelOL.Prob.ParallelSampling.accounting_derivation,
-    ``RelOL.Prob.ExpertCapacity.random_quota_derivation,
-    ``RelOL.Prob.DropoutReplay.replay_derivation,
-    ``RelOL.Prob.DropoutReplay.seeded_derivation,
-    ``RelOL.Prob.ImportanceCorrection.score_derivation]
-  let banned := [``Generic.sem, ``Generic.loopSem, ``Generic.loopIter,
-    ``Derives.sound, ``Derives.complete, ``Generic.derives_iff_quad]
-  for proof in proofs do
-    let some root := env.find? proof | throwError "missing derivation {proof}"
-    unless root.type.getForallBody.isAppOf ``Derives do
-      throwError "{proof} must prove a command derivation"
-    let mut todo := [proof]
-    let mut seen : NameSet := {}
-    while let name :: rest := todo do
-      todo := rest
-      if seen.contains name then continue
-      seen := seen.insert name
-      let some i := env.getModuleIdxFor? name | continue
-      let modName := env.header.moduleNames[i.toNat]!
-      unless (`RelationalOutcomeLogic).isPrefixOf modName do continue
-      if banned.contains name || modName == `RelationalOutcomeLogic.Generic.Completeness then
-        throwError "{proof} depends on {name} via {modName}"
-      let some ci := env.find? name | continue
-      todo := ci.getUsedConstantsAsSet.toList ++ todo
-  logInfo m!"derivation gate: {proofs.length} proofs independent of completeness and command semantics"
+  let some (.inductInfo core) := env.find? ``Derives | throwError "missing calculus"
+  let primitives := [``Derives.adapt, ``Derives.symm, ``Derives.seq, ``Derives.splitFam,
+    ``Derives.pair, ``Derives.skip, ``Derives.act, ``Derives.choice, ``Derives.branch,
+    ``Derives.while_fam, ``Derives.fuel]
+  unless core.ctors == primitives do throwError "unexpected primitive rules: {core.ctors}"
+  -- Discover new command proofs from their conclusions, including private helpers.
+  -- Completeness constructs exact semantic postconditions by design.
+  let mut examples := 0
+  let mut rules := 0
+  for (n, ci) in env.constants.toList do
+    unless ci matches .thmInfo _ do continue
+    let result := ci.type.getForallBody
+    unless result.isAppOf ``Derives || result.isAppOf ``Generic.Executes do continue
+    let some i := env.getModuleIdxFor? n | continue
+    let m := env.header.moduleNames[i.toNat]!
+    unless (`RelationalOutcomeLogic).isPrefixOf m do continue
+    if m == `RelationalOutcomeLogic.Generic.Completeness then continue
+    if (`RelationalOutcomeLogic.Examples).isPrefixOf m then
+      examples := examples + 1
+    else
+      rules := rules + 1
+    discard <| dependencies env n true
+
+  -- Check a substantive rule behind each main result, including kernel and cost clients.
+  let studies := [
+    (``Prob.Speculative.decoder_cost_quad, ``Generic.quad_recursion_guarded),
+    (``Prob.ParallelSampling.collector_contract, ``Prob.ParallelSampling.accounting_derivation),
+    (``Prob.Search.search_derivation, ``Derives.while_ranked),
+    (``Prob.OutcomeLoops.Rejection.costed_reporting_contract, ``Prob.CostQuad.seq),
+    (``Prob.AsyncReconstruction.Retry.retry_quad, ``Prob.quad_reconstruct_while_probabilistic),
+    (``Prob.ExpertCapacity.random_quota_derivation, ``Prob.bind_fiberLaw),
+    (``Prob.RolloutFiltering.refill_contract, ``Prob.Retry.adaptive),
+    (``Prob.NucleusSampling.sampler_contract, ``Prob.Retry.adaptive),
+    (``Prob.DropoutReplay.seeded_derivation, ``Derives.rnd_map),
+    (``Prob.ImportanceCorrection.corrected_training_iff, ``Prob.CostQuad.of_derivation)]
+  for (proof, rule) in studies do
+    unless (← dependencies env proof false).contains rule do
+      throwError "{proof} no longer uses {rule}"
+  logInfo m!"derivation gate: {primitives.length} primitives, {rules} library proofs, \
+    {examples} example proofs and {studies.length} case studies checked"

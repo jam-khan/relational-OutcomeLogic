@@ -69,7 +69,8 @@ theorem bind_fiberLaw (f : α → β) (fin : Weight.mass μ ≠ ∞) :
 /-- One-sided excess mass. For probability laws this is total variation distance. -/
 def excess (μ ν : Weight α) : Weight α := fun x => μ x - ν x
 
-private theorem common_add_excess (μ ν : Weight α) :
+/-- A law splits into its overlap with a second law and the one-sided excess. -/
+theorem common_add_excess (μ ν : Weight α) :
     (fun x => min (μ x) (ν x)) + excess μ ν = μ := by
   funext x
   change min (μ x) (ν x) + (μ x - ν x) = μ x

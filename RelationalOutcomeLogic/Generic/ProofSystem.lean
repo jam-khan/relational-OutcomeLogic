@@ -13,7 +13,7 @@ soundness build new derivations using the constructors. Semantic extensions
 such as asynchronous loop simulation have separate validity theorems.
 -/
 
-universe u v
+universe u v w
 
 namespace RelOL.Generic
 
@@ -24,10 +24,14 @@ Indexed splitting requires a way of combining outcomes that commutes with every
 continuation. Existential witnesses can range over pairs of input outcomes. -/
 inductive Derives {M : Type u → Type v} [OutcomeModel M] [∀ α, CompleteLattice (M α)] :
     {α β : Type u} → RAssn M α β → Cmd M α → Cmd M β → RAssn M α β → Prop where
-  /-- Strengthen the precondition and weaken the postcondition. -/
-  | consequence {α β : Type u} {P P' Q Q' : RAssn M α β} {c : Cmd M α} {d : Cmd M β}
-      (pre : entail P' P) (proof : Derives P c d Q) (post : entail Q Q') :
-      Derives P' c d Q'
+  /-- Logical consequence from a family of proofs of the same command pair.
+  For arbitrary inputs and outputs, use each proved implication whose premise
+  holds. The side condition refers only to assertions. -/
+  | adapt {α β : Type u} {ι : Type v} {A B : ι → RAssn M α β}
+      {P Q : RAssn M α β} {c : Cmd M α} {d : Cmd M β}
+      (proofs : ∀ i, Derives (A i) c d (B i))
+      (logic : ∀ x y, P x y → ∀ x' y', (∀ i, A i x y → B i x' y') → Q x' y') :
+      Derives P c d Q
   /-- Exchange the two programs and both assertions. -/
   | symm {α β : Type u} {P Q : RAssn M α β} {c : Cmd M α} {d : Cmd M β}
       (proof : Derives P c d Q) : Derives P.swap d c Q.swap
@@ -35,10 +39,6 @@ inductive Derives {M : Type u → Type v} [OutcomeModel M] [∀ α, CompleteLatt
   | seq {α β : Type u} {P Q S : RAssn M α β} {c c' : Cmd M α} {d d' : Cmd M β}
       (first : Derives P c d Q) (second : Derives Q c' d' S) :
       Derives P (.seq c c') (.seq d d') S
-  /-- Combine two additive pieces of the inputs and outputs. -/
-  | split {α β : Type u} {P P' Q Q' : RAssn M α β} {c : Cmd M α} {d : Cmd M β}
-      (first : Derives P c d Q) (second : Derives P' c d Q') :
-      Derives (oplus P P') c d (oplus Q Q')
   /-- Split an indexed family, including infinite families. -/
   | splitFam {α β ι : Type u} {P Q : ι → RAssn M α β} {c : Cmd M α} {d : Cmd M β}
       {L : (ι → M α) → M α} {R : (ι → M β) → M β}
@@ -46,20 +46,6 @@ inductive Derives {M : Type u → Type v} [OutcomeModel M] [∀ α, CompleteLatt
       (right : ∀ (l : β → M β) f, bind (R f) l = R (fun i => bind (f i) l))
       (proofs : ∀ i, Derives (P i) c d (Q i)) :
       Derives (oplusFam L R P) c d (oplusFam L R Q)
-  /-- Hide a shared witness. -/
-  | ex {α β : Type u} {ι : Type v} {P Q : ι → RAssn M α β} {c : Cmd M α} {d : Cmd M β}
-      (proofs : ∀ i, Derives (P i) c d (Q i)) :
-      Derives (fun x y => ∃ i, P i x y) c d (fun x y => ∃ i, Q i x y)
-  /-- Retain both conclusions about the same executions. -/
-  | conj {α β : Type u} {P P' Q Q' : RAssn M α β} {c : Cmd M α} {d : Cmd M β}
-      (first : Derives P c d Q) (second : Derives P' c d Q') :
-      Derives (fun x y => P x y ∧ P' x y) c d (fun x y => Q x y ∧ Q' x y)
-  /-- Any programs establish truth. -/
-  | top {α β : Type u} (P : RAssn M α β) (c : Cmd M α) (d : Cmd M β) :
-      Derives P c d rtop
-  /-- An impossible precondition suffices for any conclusion. -/
-  | bot {α β : Type u} (c : Cmd M α) (d : Cmd M β) (Q : RAssn M α β) :
-      Derives rbot c d Q
   /-- Pair independently proved exact runs, even for different command shapes. -/
   | pair {α β : Type u} {x x' : M α} {y y' : M β} {c : Cmd M α} {d : Cmd M β}
       (left : Derives (exactly x x) c c (exactly x' x'))
@@ -75,14 +61,11 @@ inductive Derives {M : Type u → Type v} [OutcomeModel M] [∀ α, CompleteLatt
   | choice {α β : Type u} {P Q Q' : RAssn M α β} {c c' : Cmd M α} {d d' : Cmd M β}
       (first : Derives P c d Q) (second : Derives P c' d' Q') :
       Derives P (.choice c c') (.choice d d') (oplus Q Q')
-  /-- Select the true branch on the left support. -/
-  | ite_left_pos {α β : Type u} {P Q : RAssn M α β} {g : α → Prop}
-      {c c' : Cmd M α} {d : Cmd M β} (guard : ∀ x y, P x y → SupportedIn g x)
-      (branch : Derives P c d Q) : Derives P (.ite g c c') d Q
-  /-- Select the false branch on the left support. -/
-  | ite_left_neg {α β : Type u} {P Q : RAssn M α β} {g : α → Prop}
-      {c c' : Cmd M α} {d : Cmd M β} (guard : ∀ x y, P x y → SupportedIn (fun a => ¬ g a) x)
-      (branch : Derives P c' d Q) : Derives P (.ite g c c') d Q
+  /-- Select the left branch determined by a guard on the whole left support. -/
+  | branch {α β : Type u} {P Q : RAssn M α β} {g : α → Prop}
+      {c c' : Cmd M α} {d : Cmd M β} (take : Bool)
+      (guard : ∀ x y, P x y → SupportedIn (if take then g else fun a => ¬ g a) x)
+      (proof : Derives P (if take then c else c') d Q) : Derives P (.ite g c c') d Q
   /-- Each round splits the remaining outcomes into continuing and exiting pieces. -/
   | while_fam {α β : Type u} {φ ψ : ℕ → RAssn M α β} {Q : RAssn M α β}
       {g : α → Prop} {h : β → Prop} {c : Cmd M α} {d : Cmd M β}
@@ -106,22 +89,19 @@ variable {α β : Type u} {P P' Q Q' : RAssn M α β} {c c' : Cmd M α} {d d' : 
 /-- Every derivation establishes a valid quadruple in any iteration model. -/
 theorem sound [IterationModel M] (proof : Derives P c d Q) : quad P (sem c) (sem d) Q := by
   induction proof with
-  | consequence pre _ post ih => exact quad_consequence pre ih post
+  | adapt _ logic ih => exact fun x y h => logic x y h _ _ (fun i => ih i x y)
   | symm _ ih => exact quad_swap ih
   | seq _ _ ih ih' => exact Cmd.quad_seq ih ih'
-  | split _ _ ih ih' => exact quad_split ih ih'
   | splitFam left right _ ih => exact quadSem_splitFam (left _) (right _) ih
-  | ex _ ih => exact quadSem_exists ih
-  | conj _ _ ih ih' => exact quad_both ih ih'
-  | top P _ _ => exact quad_rtop P _ _
-  | bot _ _ _ => exact quadSem_rbot _ _ _
   | pair _ _ ih ih' =>
     exact quad_exactly_iff.mpr ⟨(quad_exactly_iff.mp ih).1, (quad_exactly_iff.mp ih').2⟩
   | skip P => exact Cmd.quad_skip P
   | act step => exact step
   | choice _ _ ih ih' => exact Cmd.quad_choice ih ih'
-  | ite_left_pos guard _ ih => exact Cmd.quad_ite_left_pos guard ih
-  | ite_left_neg guard _ ih => exact Cmd.quad_ite_left_neg guard ih
+  | branch take guard _ ih =>
+    cases take
+    · exact Cmd.quad_ite_left_neg guard ih
+    · exact Cmd.quad_ite_left_pos guard ih
   | while_fam active exits _ conv ih => exact Cmd.quad_while_fam active exits ih conv
   | fuel n m _ ih =>
     apply Cmd.quad_while_fuel n m
@@ -132,7 +112,64 @@ theorem sound_at [IterationModel M] (proof : Derives P c d Q) {a : α} {b : β}
     (start : P (pure a) (pure b)) : Q (sem c a) (sem d b) := by
   simpa only [OutcomeModel.pure_bind] using proof.sound _ _ start
 
-/-! ## Derived rules -/
+/-! ## Structural rules
+
+`adapt` uses implications on the same pair of outcomes. `splitFam` is the
+separate principle that transports an additive decomposition. -/
+
+/-- Ordinary consequence uses one previously proved judgment. -/
+theorem consequence (pre : entail P' P) (proof : Derives P c d Q) (post : entail Q Q') :
+    Derives P' c d Q' :=
+  adapt (ι := PUnit) (A := fun _ => P) (B := fun _ => Q) (fun _ => proof)
+    (fun x y h a b use => post a b (use PUnit.unit (pre x y h)))
+
+/-- With no premises, a logical implication between arbitrary inputs and outputs suffices. -/
+private theorem vacuous (h : ∀ x y, P x y → ∀ a b, Q a b) : Derives P c d Q :=
+  adapt (ι := PEmpty) (A := fun _ => P) (B := fun _ => Q) (fun i => nomatch i)
+    (fun x y hp a b _ => h x y hp a b)
+
+/-- A true postcondition holds for every pair of commands. -/
+theorem top (P : RAssn M α β) (c : Cmd M α) (d : Cmd M β) : Derives P c d rtop :=
+  vacuous fun _ _ _ _ _ => trivial
+
+/-- An impossible precondition suffices for every conclusion. -/
+theorem bot (c : Cmd M α) (d : Cmd M β) (Q : RAssn M α β) : Derives rbot c d Q :=
+  vacuous fun _ _ h => h.elim
+
+/-- Hide the witness used to select a proof. -/
+theorem ex {ι : Type v} {P Q : ι → RAssn M α β}
+    (proofs : ∀ i, Derives (P i) c d (Q i)) :
+    Derives (fun x y => ∃ i, P i x y) c d (fun x y => ∃ i, Q i x y) :=
+  adapt proofs fun _ _ ⟨i, hi⟩ _ _ use => ⟨i, use i hi⟩
+
+private def two {γ : Type*} (a b : γ) (i : ULift.{w} Bool) : γ :=
+  if i.down then a else b
+
+/-- Use both implications on the same input and output pair. -/
+theorem conj (first : Derives P c d Q) (second : Derives P' c d Q') :
+    Derives (fun x y => P x y ∧ P' x y) c d (fun x y => Q x y ∧ Q' x y) := by
+  refine adapt (A := two P P') (B := two Q Q') ?_
+    (fun _ _ h _ _ use => ⟨use ⟨true⟩ h.1, use ⟨false⟩ h.2⟩)
+  rintro ⟨_ | _⟩
+  · exact second
+  · exact first
+
+/-- Binary splitting is indexed splitting with exactly two summands. -/
+theorem split (first : Derives P c d Q) (second : Derives P' c d Q') :
+    Derives (oplus P P') c d (oplus Q Q') := by
+  refine consequence ?_ (splitFam (P := two P P') (Q := two Q Q')
+    (L := fun f => add (f ⟨true⟩) (f ⟨false⟩)) (R := fun f => add (f ⟨true⟩) (f ⟨false⟩))
+    (fun k _ => add_bind _ _ k) (fun k _ => add_bind _ _ k) ?_) ?_
+  · rintro _ _ ⟨x, x', y, y', rfl, rfl, h, h'⟩
+    refine ⟨two x x', two y y', rfl, rfl, ?_⟩
+    rintro ⟨_ | _⟩
+    · exact h'
+    · exact h
+  · rintro ⟨_ | _⟩
+    · exact second
+    · exact first
+  · rintro _ _ ⟨f, g, rfl, rfl, h⟩
+    exact oplus_intro (h ⟨true⟩) (h ⟨false⟩)
 
 /-- Change just the precondition. -/
 theorem pre (imp : entail P' P) (proof : Derives P c d Q) : Derives P' c d Q :=
@@ -149,6 +186,8 @@ theorem skip_of_entail (imp : entail P Q) : Derives P .skip .skip Q := (skip P).
 theorem both_post (left : Derives P c d Q) (right : Derives P c d Q') :
     Derives P c d (both Q Q') :=
   pre (fun _ _ hp => ⟨hp, hp⟩) (conj left right)
+
+/-! ## Actions and exact inputs -/
 
 omit [∀ α, CompleteLattice (M α)] in
 /-- A guard established by each reachable continuation holds after sequencing. -/
@@ -177,10 +216,9 @@ theorem seq_act {k : α → M α} {l : β → M β}
 theorem of_exact (proofs : ∀ x y, P x y → Derives (exactly x y) c d Q) :
     Derives P c d Q := by
   let Input := {p : M α × M β // P p.1 p.2}
-  refine consequence ?_ (ex (ι := Input) (P := fun p => exactly p.val.1 p.val.2)
-    (Q := fun _ => Q) (fun p => proofs _ _ p.property)) ?_
-  · exact fun x y hp => ⟨⟨(x, y), hp⟩, rfl, rfl⟩
-  · exact fun _ _ h => h.elim fun _ hq => hq
+  exact adapt (ι := Input) (A := fun p => exactly p.val.1 p.val.2) (B := fun _ => Q)
+    (fun p => proofs _ _ p.property)
+    (fun x y hp _ _ use => use ⟨(x, y), hp⟩ (exactly_self x y))
 
 /-- Use one derivation per possible shared witness, keeping a common conclusion. -/
 theorem cases_existsA {ι : Sort*} {A : ι → RAssn M α β}
@@ -199,10 +237,8 @@ theorem cases_disj (left : Derives P c d Q) (right : Derives P' c d Q) :
 
 /-- A primitive action pair determines the exact output from fixed inputs. -/
 theorem act_exact (x : M α) (y : M β) (k : α → M α) (l : β → M β) :
-    Derives (exactly x y) (.act k) (.act l) (exactly (bind x k) (bind y l)) := by
-  apply act
-  rintro _ _ ⟨rfl, rfl⟩
-  exact exactly_self _ _
+    Derives (exactly x y) (.act k) (.act l) (exactly (bind x k) (bind y l)) :=
+  act (quad_exactly_iff.mpr (exactly_self _ _))
 
 /-- On known inputs a primitive pair needs only a proof about its two outputs. -/
 theorem act_from_exact {x : M α} {y : M β} {k : α → M α} {l : β → M β}
@@ -210,18 +246,23 @@ theorem act_from_exact {x : M α} {y : M β} {k : α → M α} {l : β → M β}
   (act_exact x y k l).post (exactly_entail_iff.mpr step)
 
 /-- A left action against skip leaves the passive input intact. -/
-theorem act_left {k : α → M α} (step : ∀ x y, P x y → Q (bind x k) y) :
-    Derives P (.act k) .skip Q := by
-  refine of_exact fun x y hp => consequence (entail_refl _)
-    (pair (act_exact x x k k) (skip (exactly y y))) ?_
-  rintro a b ⟨ha, hb⟩
-  rw [ha, hb]
-  exact step x y hp
+theorem act_left {k : α → M α} (step : entail P (fun x y => Q (bind x k) y)) :
+    Derives P (.act k) .skip Q :=
+  of_exact fun x y hp => (pair (act_exact x x k k) (skip (exactly y y))).post
+    (exactly_entail_iff.mpr (step x y hp))
 
 /-- A right action against skip keeps the left input intact. -/
-theorem act_right {l : β → M β} (step : ∀ x y, P x y → Q x (bind y l)) :
+theorem act_right {l : β → M β} (step : entail P (fun x y => Q x (bind y l))) :
     Derives P .skip (.act l) Q :=
   (act_left (P := P.swap) (Q := Q.swap) (fun y x => step x y)).symm
+
+/-- A commuting square for primitive actions preserves a reconstruction law. -/
+theorem lifted_act {B B' : α → M β} {k : α → M α} {l : β → M β}
+    (step : ∀ a, bind (B a) l = bind (k a) B') :
+    Derives (lifted B) (.act k) (.act l) (lifted B') :=
+  act (quad_lifted step)
+
+/-! ## Choice and conditionals -/
 
 /-- Add the active outputs once each and keep exactly one copy of the passive outcome. -/
 theorem choice_left_exact {x u v : M α} (y : M β)
@@ -231,6 +272,16 @@ theorem choice_left_exact {x u v : M α} (y : M β)
   have both := first.choice second
   rw [oplus_exactly] at both
   exact pair both (skip _)
+
+/-- Take the true branch on the left. -/
+theorem ite_left_pos {g : α → Prop} (guard : ∀ x y, P x y → SupportedIn g x)
+    (branch : Derives P c d Q) : Derives P (.ite g c c') d Q :=
+  Derives.branch true guard branch
+
+/-- Take the false branch on the left. -/
+theorem ite_left_neg {g : α → Prop} (guard : ∀ x y, P x y → SupportedIn (fun a => ¬ g a) x)
+    (branch : Derives P c' d Q) : Derives P (.ite g c c') d Q :=
+  Derives.branch false guard branch
 
 /-- When both guards hold on the supports, run the two true branches. -/
 theorem ite_pos {g : α → Prop} {h : β → Prop}
@@ -257,6 +308,8 @@ theorem ite {g : α → Prop} {h : β → Prop}
     (yes : Derives P c d Q) (no : Derives P' c' d' Q') :
     Derives (oplus P P') (.ite g c c') (.ite h d d') (oplus Q Q') :=
   split (ite_pos pos yes) (ite_neg neg no)
+
+/-! ## Loops -/
 
 /-- An invariant splits into running and exiting outcomes. Only the running
 part needs a body proof. The exit assertion must combine across all rounds. -/
@@ -322,11 +375,7 @@ theorem while_exact {g : α → Prop} {h : β → Prop}
     rw [oplus_exactly]
     exact body n
 
-/-- A commuting square for primitive actions preserves a reconstruction law. -/
-theorem lifted_act {B B' : α → M β} {k : α → M α} {l : β → M β}
-    (step : ∀ a, bind (B a) l = bind (k a) B') :
-    Derives (lifted B) (.act k) (.act l) (lifted B') :=
-  act (quad_lifted step)
+/-! ## Weighted outcomes -/
 
 section Weighted
 

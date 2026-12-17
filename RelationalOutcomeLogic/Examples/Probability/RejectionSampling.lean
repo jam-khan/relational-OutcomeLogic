@@ -326,7 +326,7 @@ theorem left_trial_potential (q : ℝ≥0∞) (accepted : Weight α)
   have hs' : s.2 = none := hs
   simp only [leftStep, Weight.expectation_add, Weight.expectation_smul,
     Weight.expectation_pure, pushforward, Weight.expectation_bind, leftPotential, hs',
-    Weight.expectation_const, mul_zero, add_zero]
+    Weight.expectation_const_zero, add_zero]
   exact trial_balance q accepted hnorm hpos
 
 theorem right_trial_potential (q : ℝ≥0∞) (accepted : Weight α)
@@ -338,7 +338,7 @@ theorem right_trial_potential (q : ℝ≥0∞) (accepted : Weight α)
   | inl n =>
     simp only [rightStep, Weight.expectation_add, Weight.expectation_smul,
       Weight.expectation_pure, pushforward, Weight.expectation_bind, rightPotential,
-      Weight.expectation_const, mul_zero, add_zero]
+      Weight.expectation_const_zero, add_zero]
     exact trial_balance q accepted hnorm hpos
   | inr result => exact False.elim hs
 
@@ -422,8 +422,8 @@ theorem expected_steps_le (q : ℝ≥0∞) (accepted : Weight α)
       rightExpectedSteps q accepted ≤ (Weight.mass accepted)⁻¹ := by
   have contract := (costed_loop_contract q accepted hnorm hpos).at_pure
     (a := (0, none)) (b := .inl 0) (initial_split q accepted)
-  simpa only [CostedKernel.wp, CostedKernel.loop, leftTrial, rightTrial,
-    Weight.expectation_const, mul_zero, add_zero, leftExpectedSteps, rightExpectedSteps,
+  simpa only [CostedKernel.wp_zero, CostedKernel.loop, leftTrial, rightTrial,
+    leftExpectedSteps, rightExpectedSteps,
     leftPotential, rightPotential] using contract.2
 
 /-- Normalized trials and finite potentials establish termination through the

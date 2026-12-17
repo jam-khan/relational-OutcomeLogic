@@ -216,15 +216,20 @@ def referenceRun (p : Model α) (n : Nat) (h : List α) : Weight (RefState α) :
 def run (p : Model α) (n : Nat) (h : List α) : Weight (State α) :=
   loopSem guard (step p) ⟨n, h, none⟩
 
+/-- Read either scheduler's reconstruction judgment with an empty slot. -/
+private theorem from_empty {p : Model α} {runImpl : State α → Weight (State α)}
+    (proof : Generic.quad (reconstructionPair latentInvariant referenceView (concreteView p))
+      (loopSem refGuard (refStep p)) runImpl (Generic.lifted emptyView)) (n : Nat) (h : List α) :
+    runImpl ⟨n, h, none⟩ = Weight.bind (referenceRun p n h) emptyView := by
+  have start := Generic.quad_reconstruction_at proof ⟨n, h, false⟩ (fun _ => rfl)
+  simpa only [referenceView, concreteView, Bool.false_eq_true, if_false,
+    Weight.pure_bind, referenceRun] using start
+
 /-- The entire flat implementation has the exact reference distribution and
 returns with no pending sample, for every history-dependent weighted model. -/
 theorem run_eq_reference (p : Model α) (n : Nat) (h : List α) :
-    run p n h = Weight.bind (referenceRun p n h) emptyView := by
-  let s : Latent α := ⟨n, h, false⟩
-  have hs : latentInvariant s := fun _ => rfl
-  have hh := Generic.quad_reconstruction_at (prefetch_quad p) s hs
-  simpa only [referenceView, concreteView, s, Bool.false_eq_true, ↓reduceIte,
-    Weight.pure_bind, run, referenceRun] using hh
+    run p n h = Weight.bind (referenceRun p n h) emptyView :=
+  from_empty (prefetch_quad p) n h
 
 /-- Token observations agree, independently of the different numbers of launch
 and commit iterations. -/
@@ -461,12 +466,8 @@ theorem run_eq_reference (p : Model α) (θ : List α → ℝ≥0∞)
     (hp : ∀ h, Weight.IsProbability (p h))
     (hpos : ∀ h, 0 < θ h) (hθ : ∀ h, θ h ≤ 1)
     (n : Nat) (h : List α) :
-    run p θ n h = Weight.bind (referenceRun p n h) emptyView := by
-  let s : Latent α := ⟨n, h, false⟩
-  have hs : latentInvariant s := fun _ => rfl
-  have hh := Generic.quad_reconstruction_at (retry_quad p θ hp hpos hθ) s hs
-  simpa only [referenceView, concreteView, s, Bool.false_eq_true, ↓reduceIte,
-    Weight.pure_bind, run, referenceRun] using hh
+    run p θ n h = Weight.bind (referenceRun p n h) emptyView :=
+  from_empty (retry_quad p θ hp hpos hθ) n h
 
 theorem run_probability (p : Model α) (θ : List α → ℝ≥0∞)
     (hp : ∀ h, Weight.IsProbability (p h))

@@ -287,7 +287,7 @@ theorem partial_return_seq_contract :
       Weight.expectation_smul, Weight.expectation_pure, half_two]
   have hlast : CostQuad returned finish finish returned
       (fun _ => 2) (fun _ => 2) (fun _ => 0) (fun _ => 0) := by
-    rol_vcg <;> simp [CostedKernel.wp, finish]
+    rol_vcg <;> simp [finish]
   exact hfirst.seq hlast
 
 /-- The composition's concrete expected cost agrees with that budget. -/

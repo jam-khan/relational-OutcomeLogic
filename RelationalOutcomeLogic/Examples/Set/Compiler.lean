@@ -169,6 +169,16 @@ theorem lower_terminates (c : CmdS) (hwf : Wf c) : ∀ s : State, s "err" = 0 �
     ((semS c s).Nonempty ↔ (sem (lower c) s).Nonempty) :=
   fun s hs => couple_nonempty_iff (lower_couple c hwf s hs)
 
+/-- A returning source strengthens the weak correctness result to a product atom.
+The target returns by the termination equivalence. -/
+theorem lower_returns (c : CmdS) (hwf : Wf c) (s : State) (hs : s "err" = 0)
+    (returns : (semS c s).Nonempty) : lowered lower c s := by
+  have valid := (Generic.quadSem_exactly_iff ..).mp (lower_correct c hwf s hs)
+  simp only [semLiftS_singleton, errK_ok, semLift_singleton] at valid
+  unfold lowered
+  rol_vcg
+  exact ⟨returns, (lower_terminates c hwf s hs).mp returns, valid⟩
+
 /-- Coupling-strength compilation correctness, with a general precondition. -/
 def loweredC (comp : CmdS → Cmd) (c : CmdS) : Prop :=
   quadSem (semLiftS c) (semLift (comp c))
@@ -222,18 +232,12 @@ theorem sem_lowerBug_thrProg :
 /-! ### Correctness certificates (translation validation, per program) -/
 
 /-- The ok path. -/
-theorem lower_ok_correct : lowered lower okProg zSt := by
-  unfold lowered
-  rol_vcg
-  rw [errK_ok, semS_okProg, sem_lower_okProg]
-  exact atom_singleton_iff.mpr rfl
+theorem lower_ok_correct : lowered lower okProg zSt :=
+  lower_returns _ (by simp [okProg]) _ rfl (by simp [semS_okProg])
 
 /-- The exceptional path. -/
-theorem lower_thr_correct : lowered lower thrProg zSt := by
-  unfold lowered
-  rol_vcg
-  rw [errK_ok, semS_thrProg, sem_lower_thrProg]
-  exact atom_singleton_iff.mpr rfl
+theorem lower_thr_correct : lowered lower thrProg zSt :=
+  lower_returns _ (by simp [thrProg]) _ rfl (by simp [semS_thrProg])
 
 /-! ### The certified miscompilation -/
 
@@ -277,17 +281,7 @@ theorem semS_thrLoop : semS thrLoop zSt = {Except.error zSt} := by
 theorem sem_lowerBug_thrLoop :
     sem (lowerBug thrLoop) zSt
       = {Function.update (Function.update zSt "err" 1) "i" 1} := by
-  change sem (.while (fun s => s "i" < 1)
-    (.seq (Cmd.assign "err" fun _ => 1) (Cmd.assign "i" fun s => s "i" + 1))) zSt = _
-  rw [sem_while_pos (b := fun s => s "i" < 1) (s := zSt) (by simp [zSt])]
-  have hbody : sem (.seq (Cmd.assign "err" fun _ => (1 : Int))
-      (Cmd.assign "i" fun s => s "i" + 1)) zSt
-      = {Function.update (Function.update zSt "err" 1) "i" 1} := by
-    rw [sem_seq, sem_assign, kleisli_singleton, sem_assign]
-    simp [zSt]
-  rw [hbody, semLift_singleton,
-    sem_while_neg (b := fun s => s "i" < 1)
-      (s := Function.update (Function.update zSt "err" 1) "i" 1) (by simp)]
+  symexec [thrLoop, lowerBug, zSt]
 
 /-- The loop miscompilation certificate. -/
 theorem miscompiled_loop :

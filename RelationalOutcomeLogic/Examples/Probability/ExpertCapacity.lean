@@ -182,11 +182,9 @@ theorem same_shard :
 theorem optimal_error (δ : ℝ≥0∞) :
     approxCouple δ Eq globalPick fixedPick ↔ 1/3 ≤ δ := by
   have feasible : (pool.filter balanced).Nonempty := by decide +kernel
-  have count : (pool.filter fun s => ¬ balanced s).card = 2 := by decide +kernel
-  have n : tokens.card.choose 2 = 6 := by decide +kernel
-  rw [globalPick, fixedPick, pool, fixed_quota_iff tokens 2 balanced feasible, n]
-  change ((pool.filter fun s => ¬ balanced s).card : ℝ≥0∞) / 6 ≤ δ ↔ _
-  rw [count, show ((2 : ℕ) : ℝ≥0∞) / 6 = 1/3 by norm_num; rol_num]
+  have gap := same_shard.1
+  rw [globalPick, pool, uniform_event, Finset.card_powersetCard] at gap
+  rw [globalPick, fixedPick, pool, fixed_quota_iff tokens 2 balanced feasible, gap]
 
 theorem distinct : ¬ Coupled Eq globalPick fixedPick := by
   rw [← approxCouple_zero_iff, optimal_error]

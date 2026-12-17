@@ -31,7 +31,7 @@ def check_structure() -> list[str]:
                 errors.append(f"{module}: imported source does not exist: {dependency}")
                 continue
             target = dependency.split(".")[1] if dependency != PREFIX else None
-            if layer and layer != "Examples" and target == "Examples":
+            if layer and layer != "Examples" and target in {None, "Examples"}:
                 errors.append(f"{module}: library code imports example {dependency}")
             if layer == "Algebra" and target != "Algebra":
                 errors.append(f"{module}: algebra depends on higher layer {dependency}")
@@ -56,6 +56,13 @@ def check_structure() -> list[str]:
             visit(dependency)
         active.pop()
 
+    # A library module reached only through a case study would be invisible
+    # to users of the library-only import.
+    visit(PREFIX + ".Logic")
+    for module in sorted(modules.keys() - visited):
+        if module != PREFIX and module.split(".")[1] != "Examples":
+            errors.append(f"{module}: missing from {PREFIX}.Logic")
+    visited.clear()
     visit(PREFIX)
     missing = sorted(modules.keys() - visited)
     for module in missing:

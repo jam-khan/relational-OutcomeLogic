@@ -161,11 +161,7 @@ theorem sampler_contract [Finite α] (prob : Weight.IsProbability q) (pos : 0 < 
       (fun _ => p⁻¹) (fun _ => 0) (fun _ => 0) (fun _ => 0) := by
   rol_vcg
   · exact fun s _ _ => (sampler prob pos hp s).1
-  · intro s
-    simp only [CostedKernel.wp, Weight.expectation_const, mul_zero, add_zero]
-    exact (sampler prob pos hp s).2.2.trans (ENNReal.inv_le_inv.mpr (nucleus_mass prob hp))
-  · intro _
-    simp only [CostedKernel.wp, Weight.expectation_const, mul_zero, add_zero, le_refl]
+  · exact fun s => (sampler prob pos hp s).2.2.trans (ENNReal.inv_le_inv.mpr (nucleus_mass prob hp))
 
 /-! ## Safe finite unrolling -/
 

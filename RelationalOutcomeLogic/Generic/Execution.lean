@@ -24,6 +24,20 @@ def Executes (c : Cmd M α) (k : α → M α) : Prop :=
 
 namespace Executes
 
+/-- Derivations at individual states determine a certificate on every input.
+Indexed splitting combines the rows by binding the original input to them. -/
+theorem of_pure (rows : ∀ a, Derives (exactly (OutcomeModel.pure a) (OutcomeModel.pure a)) c c
+    (exactly (k a) (k a))) : Executes c k := by
+  intro x
+  refine Derives.consequence (exactly_entail_iff.mpr ?_)
+    (Derives.splitFam (L := bind x) (R := bind x)
+      (fun l f => OutcomeModel.bind_assoc x f l) (fun l f => OutcomeModel.bind_assoc x f l) rows) ?_
+  · have id := (OutcomeModel.bind_pure x).symm
+    exact ⟨OutcomeModel.pure, OutcomeModel.pure, id, id, fun _ => exactly_self _ _⟩
+  · rintro _ _ ⟨f, g, rfl, rfl, h⟩
+    exact ⟨congrArg (bind x) (funext fun a => (h a).1),
+      congrArg (bind x) (funext fun a => (h a).2)⟩
+
 /-- Skipping returns the input unchanged. -/
 theorem skip : Executes (.skip : Cmd M α) OutcomeModel.pure := by
   intro x
@@ -50,21 +64,17 @@ theorem choice (left : Executes c k) (right : Executes d l) :
 /-- Branch on each input state separately and recombine the two outputs. -/
 theorem ite {g : α → Prop} [DecidablePred g] (yes : Executes c k) (no : Executes d l) :
     Executes (.ite g c d) (fun a => if g a then k a else l a) := by
-  intro x
-  let t := filter g x
-  let f := filter (fun a => ¬ g a) x
-  have ht : SupportedIn g t := supportedIn_filter _ _
-  have hf : SupportedIn (fun a => ¬ g a) f := supportedIn_filter _ _
-  have partition : add t f = x := filter_partition g x
-  have pos : entail (exactly t t) (onSupport g g) := exactly_entail_iff.mpr ⟨ht, ht⟩
-  have neg : entail (exactly f f) (onSupport (fun a => ¬ g a) (fun a => ¬ g a)) :=
-    exactly_entail_iff.mpr ⟨hf, hf⟩
-  have proof := Derives.ite (g := g) (h := g) pos neg (yes t) (no f)
-  let out := fun a => if g a then k a else l a
-  have left : bind t out = bind t k := bind_congr_of_supportedIn ht fun _ ha => if_pos ha
-  have right : bind f out = bind f l := bind_congr_of_supportedIn hf fun _ ha => if_neg ha
-  rw [oplus_exactly, oplus_exactly, partition, ← left, ← right, ← add_bind, partition] at proof
-  exact proof
+  apply of_pure
+  intro a
+  by_cases ha : g a
+  · rw [if_pos ha]
+    refine .ite_pos ?_ (by simpa only [OutcomeModel.pure_bind] using yes (OutcomeModel.pure a))
+    rintro _ _ ⟨rfl, rfl⟩
+    simp [SupportedIn, filter, ha]
+  · rw [if_neg ha]
+    refine .ite_neg ?_ (by simpa only [OutcomeModel.pure_bind] using no (OutcomeModel.pure a))
+    rintro _ _ ⟨rfl, rfl⟩
+    simp [SupportedIn, filter, ha]
 
 /-- Reduce a paired judgment to one implication on the computed outcomes. -/
 theorem derive {P Q : RAssn M α β} {e : Cmd M β} {j : β → M β}

@@ -14,6 +14,19 @@ namespace RelOL.Prob
 
 variable {α β σ τ : Type u}
 
+/-- `n` independent draws from `μ`. -/
+noncomputable def iid (μ : Weight α) : Nat → Weight (List α)
+  | 0 => Weight.pure []
+  | n + 1 => Weight.bind μ fun a => pushforward (a :: ·) (iid μ n)
+
+/-- Independent draws from a probability law have total mass one. -/
+theorem iid_probability {μ : Weight α} (hμ : Weight.IsProbability μ) (n : Nat) :
+    Weight.IsProbability (iid μ n) := by
+  induction n with
+  | zero => exact Weight.isProbability_pure _
+  | succ n ih =>
+    exact hμ.bind fun _ => by simpa only [Weight.IsProbability, mass_pushforward] using ih
+
 /-- Draw from a state-dependent law and update the store with the result. -/
 noncomputable def Cmd.draw (law : σ → Weight α) (put : σ → α → σ) : Cmd σ :=
   .sample fun s => pushforward (put s) (law s)

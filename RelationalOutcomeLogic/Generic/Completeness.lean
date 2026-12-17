@@ -5,7 +5,7 @@ import RelationalOutcomeLogic.Generic.Refutation
 # Relative completeness for semantic assertions
 
 First derive the exact result of one command run on both sides. A conditional
-partitions its input by the guard. At a loop, partition the input to each guard
+selects a branch per state. At a loop, partition the input to each guard
 test and use the exact exit layers as the family in the while rule. Pairing
 handles unrelated command shapes. Only the last consequence step needs the
 given semantic specification.
@@ -65,8 +65,7 @@ theorem exact_run (c : Cmd M α) (x : M α) :
 entailment may use the full mathematical content of the semantic specification. -/
 theorem complete {P Q : RAssn M α β} {c : Cmd M α} {d : Cmd M β}
     (valid : quad P (sem c) (sem d) Q) : Derives P c d Q :=
-  of_exact fun x y hp => (pair (exact_run c x) (exact_run d y)).post
-    (exactly_entail_iff.mpr (valid x y hp))
+  Executes.derive (k := sem c) (j := sem d) (exact_run c) (exact_run d) valid
 
 /-- Every paired sequence admits an intermediate assertion. The preimage of
 the postcondition through the suffix is one such assertion. -/

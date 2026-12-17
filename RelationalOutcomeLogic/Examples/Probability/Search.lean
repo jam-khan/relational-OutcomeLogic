@@ -142,16 +142,17 @@ private theorem full_scan_law (T : Trial) (s : State) :
 
 @[simp] theorem full_sem_zero (T : Trial) (b : Bool) :
     sem (full T) (0, b) = Weight.pure (0, b) := by
-  rw [full, sem_while_neg (g := fullGuard) (by simp [fullGuard])]
+  rw [full_scan_law]
+  cases b <;> simp [scanLaw]
 
 /-- Unfold one budgeted trial without changing the probability parameters. -/
 theorem full_sem_succ (T : Trial) (n : ℕ) (b : Bool) :
     sem (full T) (n + 1, b) =
       T.miss • sem (full T) (n, b) + T.hit • sem (full T) (n, true) := by
-  rw [full, sem_while_pos (g := fullGuard) (by simp [fullGuard])]
-  change Weight.bind (draw T (n + 1, b)) (sem (full T)) = _
-  simp only [draw, Weight.add_bind, Weight.smul_bind, Weight.pure_bind, Nat.add_sub_cancel]
-  rfl
+  simp only [full_scan_law]
+  cases b
+  · simp [scanLaw, successMass_succ, smul_add, smul_smul, add_assoc, pow_succ', add_smul]
+  · simp [scanLaw, ← add_smul, T.normalized]
 
 /-- Once success is found, the full scan only drains its budget. -/
 theorem full_sem_true (T : Trial) (n : ℕ) :
@@ -457,29 +458,10 @@ theorem early_success_mass (T : Trial) (n : ℕ) :
   rw [← h.mass_eq]
   exact full_success_mass T n
 
-/-- The split is obtained from the same joint execution used for asynchronous correctness. -/
+/-- The two outcome classes at a concrete start, including their work bounds. -/
 theorem result_split (T : Trial) (n : ℕ) :
-    resultSpec T n (sem (full T) (n, false)) (sem (early T) (n, false)) := by
-  have hc : Coupled (fun s t => Related s t ∧ ¬ fullGuard s ∧ ¬ earlyGuard t)
-      (sem (full T) (n, false)) (sem (early T) (n, false)) :=
-    ⟨outputJoint T (n, false), outputJoint_isCoupling T (n, false)⟩
-  have hsplit := hc.split_mass (fun s => s.2 = false) (fun t => t.2 = false)
-    (fun s t h => by rw [h.1.1])
-  rw [full_failure_mass, full_success_mass] at hsplit
-  apply oplus_mono ?_ ?_ _ _ hsplit
-  · intro μ ν h
-    refine ⟨h.1.mono ?_, h.2⟩
-    rintro s t ⟨hexit, hs, ht⟩
-    have hszero : s.1 = 0 := Nat.eq_zero_of_not_pos hexit.2.1
-    have htzero : t.1 = 0 := (hexit.1.2.2 hs).symm.trans hszero
-    exact ⟨hs, ht, hszero, htzero, by simp [consumed, hszero], by simp [consumed, htzero]⟩
-  · intro μ ν h
-    refine ⟨h.1.mono ?_, h.2⟩
-    rintro s t ⟨hexit, hs, ht⟩
-    have hs' : s.2 = true := by cases hb : s.2 <;> simp_all
-    have ht' : t.2 = true := by cases hb : t.2 <;> simp_all
-    have hszero : s.1 = 0 := Nat.eq_zero_of_not_pos hexit.2.1
-    exact ⟨hs', ht', consumed_bound hexit.1 n, by simp [consumed, hszero]⟩
+    resultSpec T n (sem (full T) (n, false)) (sem (early T) (n, false)) :=
+  (search_derivation T n).sound_at (a := (n, false)) (b := (n, false)) (exactly_self _ _)
 
 /-- A weighted program judgment with quantitative success/failure and resource postconditions. -/
 theorem search_outcome_quad (T : Trial) (n : ℕ) :
@@ -527,20 +509,20 @@ open scoped ENNReal
 
 noncomputable section
 
+private theorem early_scan_law (T : Trial) (s : State) :
+    sem (early T) s = scanLaw T true s :=
+  ((scan_derivation T true s).sound_at (a := s) (b := s) (exactly_self _ _)).1
+
 /-- A success stops early search immediately, retaining its unused budget. -/
 @[simp] theorem early_sem_true (T : Trial) (n : ℕ) :
-    sem (early T) (n, true) = Weight.pure (n, true) := by
-  rw [early, sem_while_neg (g := earlyGuard) (by simp [earlyGuard])]
+    sem (early T) (n, true) = Weight.pure (n, true) :=
+  early_scan_law T _
 
 /-- One unsuccessful trial recurses, while the hit branch returns immediately. -/
 theorem early_sem_succ_false (T : Trial) (n : ℕ) :
     sem (early T) (n + 1, false) =
       T.miss • sem (early T) (n, false) + T.hit • Weight.pure (n, true) := by
-  rw [early, sem_while_pos (g := earlyGuard) (by simp [earlyGuard])]
-  change Weight.bind (draw T (n + 1, false)) (sem (early T)) = _
-  simp only [draw, Weight.add_bind, Weight.smul_bind, Weight.pure_bind, Nat.add_sub_cancel,
-    early_sem_true]
-  rfl
+  simp [early_scan_law, scanLaw, earlyHits, pow_succ', smul_smul, smul_add, add_assoc]
 
 /-- The first-hit branch alone supplies this much mass to the corresponding terminal state. -/
 theorem early_first_hit_lower_bound (T : Trial) (n : ℕ) :
@@ -623,28 +605,42 @@ noncomputable section
 /-- Consume the remaining budget without drawing fresh randomness. -/
 def drain : Cmd State := .while fullGuard (.assign fun s => (s.1 - 1, s.2))
 
-theorem drain_sem (n : ℕ) (b : Bool) : sem drain (n, b) = Weight.pure (0, b) := by
-  induction n with
-  | zero => exact sem_while_neg (g := fullGuard) (by simp [fullGuard]) _
-  | succ n ih =>
-      rw [drain, sem_while_pos (g := fullGuard) (by simp [fullGuard])]
-      change Weight.bind (Weight.pure (n + 1 - 1, b)) (sem drain) = _
-      simpa only [Weight.pure_bind, Nat.add_sub_cancel] using ih
+/-- Rank the deterministic tail once. Indexed splitting lifts the result to
+any mixture of outcomes arriving from the first trial. -/
+theorem drain_executes : Generic.Executes drain (fun s => Weight.pure (0, s.2)) := by
+  apply Generic.Executes.of_pure
+  refine Generic.Derives.while_ranked fullGuard (fun s => Weight.pure (s.1 - 1, s.2))
+    _ Prod.fst Generic.Executes.act ?_ ?_ ?_
+  · intros
+    exact Weight.pure_bind _ _
+  · rintro ⟨n, b⟩ h
+    simp [Nat.eq_zero_of_not_pos (show ¬ 0 < n from h)]
+  · rintro ⟨n, b⟩ h t ht
+    simp only [Weight.support_pure, Set.mem_singleton_iff] at ht
+    subst t
+    exact Nat.sub_lt h one_pos
+
+theorem drain_sem (n : ℕ) (b : Bool) : sem drain (n, b) = Weight.pure (0, b) :=
+  congrFun drain_executes.sem_eq (n, b)
 
 /-- Incorrectly reuse the first trial instead of drawing a fresh trial at each step. -/
 def cached (T : Trial) : Cmd State :=
   .ite fullGuard (.seq (body T) drain) .skip
 
+open Classical in
+theorem cached_executes (T : Trial) :
+    Generic.Executes (cached T) (fun s => if fullGuard s then
+      Weight.bind (draw T s) (fun t => Weight.pure (0, t.2)) else Weight.pure s) :=
+  (Generic.Executes.act.seq drain_executes).ite .skip
+
 @[simp] theorem cached_sem_zero (T : Trial) (b : Bool) :
     sem (cached T) (0, b) = Weight.pure (0, b) := by
-  rw [cached, sem_ite_neg (g := fullGuard) (by simp [fullGuard]), sem_skip]
+  simp [(cached_executes T).sem_eq, fullGuard]
 
 theorem cached_sem_succ (T : Trial) (n : ℕ) (b : Bool) :
     sem (cached T) (n + 1, b) =
       T.miss • Weight.pure (0, b) + T.hit • Weight.pure (0, true) := by
-  rw [cached, sem_ite_pos (g := fullGuard) (by simp [fullGuard]), sem_seq]
-  change Weight.bind (draw T (n + 1, b)) (sem drain) = _
-  simp only [draw, Weight.add_bind, Weight.smul_bind, Weight.pure_bind, drain_sem]
+  simp [(cached_executes T).sem_eq, fullGuard, draw, Weight.add_bind, Weight.smul_bind]
 
 /-- Missing fresh samples changes probabilities, rather than termination mass. -/
 theorem cached_isProbability (T : Trial) (s : State) :

@@ -731,8 +731,7 @@ theorem run_quantitative_contract (p q : Model α) (width : List α → ℕ → 
   refine ⟨run_output p q width n h, fun c d => ?_⟩
   have hc := (decoder_cost_quad p q width K hwidth n h c d (fun _ => 0)).at_pure
     (a := h) (b := h) (exactly_self _ _)
-  simpa only [CostedKernel.wp, costedRun, Weight.expectation_const, mul_zero, add_zero]
-    using hc.2.2
+  simpa [costedRun] using hc.2.2
 
 /-- Pricing each counter separately gives both expected work bounds. -/
 theorem run_quantitative_bounds (p q : Model α) (width : List α → ℕ → ℕ)

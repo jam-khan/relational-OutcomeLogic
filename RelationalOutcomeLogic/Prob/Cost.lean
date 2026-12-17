@@ -426,6 +426,12 @@ def seq (F : CostedKernel α β) (G : CostedKernel β γ) : CostedKernel α γ :
 def wp (F : CostedKernel α β) (post : β → ℝ≥0∞) (a : α) : ℝ≥0∞ :=
   F.cost a + Weight.expectation (F.run a) post
 
+/-- With zero terminal charge the potential is exactly the running cost,
+including on paths that never return. -/
+@[simp] theorem wp_zero (F : CostedKernel α β) : F.wp (fun _ => 0) = F.cost := by
+  funext a
+  simp only [wp, Weight.expectation_const_zero, add_zero]
+
 @[simp] theorem wp_skip (post : α → ℝ≥0∞) : skip.wp post = post := by
   funext a
   simp [wp, skip]

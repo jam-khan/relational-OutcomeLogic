@@ -1,5 +1,4 @@
 import RelationalOutcomeLogic.Prob.Retry
-import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Spec
 import RelationalOutcomeLogic.Tactics
 
 /-!
@@ -14,7 +13,6 @@ models of a scheduling choice before a DAPO-style filter.
 namespace RelOL.Prob.RolloutFiltering
 
 open scoped ENNReal
-open ParallelSampling (iid iid_probability)
 noncomputable section
 variable {P G : Type}
 
@@ -40,14 +38,10 @@ theorem refill_contract {x : Weight G} {y : Weight P}
       (fun _ => (Weight.mass x)⁻¹) (fun _ => (Weight.mass y)⁻¹) (fun _ => 0) (fun _ => 0) := by
   obtain ⟨lx, _, cx⟩ := Retry.refill_exact px sx
   obtain ⟨ly, _, cy⟩ := Retry.refill_exact py sy
-  rol_quad
-  · exact Generic.quad_pure_iff.mpr ⟨lx, ly⟩
-  · intro _
-    simp only [priced, CostedKernel.wp, attempts, Weight.expectation_const,
-      mul_zero, add_zero, cx, le_refl]
-  · intro _
-    simp only [priced, CostedKernel.wp, attempts, Weight.expectation_const,
-      mul_zero, add_zero, cy, le_refl]
+  rol_vcg
+  · exact ⟨lx, ly⟩
+  · exact fun _ => cx.le
+  · exact fun _ => cy.le
 
 /-- Any finite batch quota can be filled with independent normalized groups. -/
 theorem batch_contract {w : Weight G} (pos : 0 < Weight.mass w) (sub : Weight.IsSubprob w)
@@ -118,36 +112,9 @@ theorem independent_choice (π : Weight Bool) (μ : Weight G)
 def exhausted (w : Weight G) (n : ℕ) :=
   1 - Weight.mass (loopIter Retry.pending (Retry.refill w) (n + 1) (.inl ()))
 
-/-- Missing mass at finite fuel, derived from the same loop as the unbounded law. -/
 theorem exhaustion {w : Weight G} (sub : Weight.IsSubprob w) (n : ℕ) :
-    exhausted w n = (1 - Weight.mass w) ^ n := by
-  let q := 1 - Weight.mass w
-  let L := loopIter Retry.pending (Retry.refill w)
-  have total : Weight.mass (L (n + 1) (.inl ())) + q ^ n = 1 := by
-    induction n with
-    | zero =>
-      have zero : L 0 = fun _ => 0 := funext fun _ => loopIter_zero _ _ _
-      rw [show L 1 (.inl ()) = Weight.bind (Retry.refill w (.inl ())) (L 0) from
-          loopIter_succ_pos (show Retry.pending (Sum.inl () : Unit ⊕ G) from trivial) _ _,
-        zero, Weight.bind_zero, Weight.mass_zero, pow_zero, zero_add]
-    | succ n ih =>
-      have stop : (fun x : G => L (n + 1) (.inr x)) =
-          (fun x => Weight.pure (.inr x)) :=
-        funext fun x => loopIter_succ_neg
-          (show ¬ Retry.pending (Sum.inr x : Unit ⊕ G) from id) (Retry.refill w) n
-      rw [show L (n + 1 + 1) (.inl ()) =
-          Weight.bind (Retry.refill w (.inl ())) (L (n + 1)) from
-          loopIter_succ_pos (show Retry.pending (Sum.inl () : Unit ⊕ G) from trivial) _ _,
-        Retry.refill, Weight.add_bind, Weight.smul_bind, Weight.pure_bind,
-        bind_pushforward, stop, Weight.mass_add, Weight.mass_smul, Weight.mass_bind_of_isProbability
-          _ _ (fun a _ => Weight.isProbability_pure _), pow_succ', add_right_comm]
-      change q * _ + q * _ + Weight.mass w = _
-      rw [← mul_add, ih, mul_one]
-      exact tsub_add_cancel_of_le sub
-  rw [exhausted]
-  exact ENNReal.sub_eq_of_eq_add
-    (ne_top_of_le_ne_top ENNReal.one_ne_top (le_self_add.trans_eq total))
-    (by rw [add_comm]; exact total.symm)
+    exhausted w n = (1 - Weight.mass w) ^ n :=
+  Retry.refill_exhaustion sub n
 
 /-! ## Four slots, two retained rewards
 
@@ -220,21 +187,19 @@ theorem scheduling_bias :
     Coupled Eq (margR (trained false)) (margR (trained true)) ∧
     margL (trained false) true = 1/2 ∧ margL (trained true) true = 1/3 ∧
     ¬ Coupled Eq (trained false) (trained true) := by
-  refine ⟨coupled_eq_iff.mpr ?_, ?_, ?_, ?_⟩
+  have prompt : margL (trained false) true = 1/2 ∧ margL (trained true) true = 1/3 := by
+    change (∑' o, trained false (true,o)) = _ ∧ (∑' o, trained true (true,o)) = _
+    simp only [tsum_bool, trained_apply, Bool.false_eq_true, if_false, if_true]
+    constructor <;> rol_num
+  refine ⟨coupled_eq_iff.mpr ?_, prompt.1, prompt.2, ?_⟩
   · funext o
     change (∑' p, trained false (p,o)) = ∑' p, trained true (p,o)
     simp only [tsum_bool, trained_apply, Bool.false_eq_true, if_false, if_true]
     rol_num
-  · change (∑' o, trained false (true,o)) = _
-    simp only [tsum_bool, trained_apply, Bool.false_eq_true, if_false]
-    rol_num
-  · change (∑' o, trained true (true,o)) = _
-    simp only [tsum_bool, trained_apply, if_true]
-    rol_num
   · intro h
-    have e := congrFun (coupled_eq_iff.mp h) (true,true)
-    simp only [trained_apply, Bool.false_eq_true, if_false, if_true] at e
-    exact (show (1/4 : ℝ≥0∞) ≠ 1/6 by rol_num) e
+    have e := congrArg (fun w : Weight (Bool × Bool) => margL w true) (coupled_eq_iff.mp h)
+    rw [prompt.1, prompt.2] at e
+    exact (show (1/2 : ℝ≥0∞) ≠ 1/3 by rol_num) e
 
 /-- Cost is groups attempted per retained group, independently of wall time. -/
 theorem work_and_cap :

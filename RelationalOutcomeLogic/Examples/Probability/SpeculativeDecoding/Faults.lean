@@ -52,8 +52,9 @@ def alwaysTrueDraft : Distribution Bool := ⟨Weight.pure true, Weight.isProbabi
   cases b <;> norm_num [fairTarget, Examples.fair, Examples.half, Weight.pure]
 
 @[simp] theorem rejectionMass_fair_true : rejectionMass fairTarget alwaysTrueDraft = 1 / 2 := by
-  norm_num [rejectionMass, Weight.mass, tsum_bool, residual, overlap, alwaysTrueDraft,
+  norm_num [rejectionMass, Weight.mass, tsum_bool, residual, excess, alwaysTrueDraft,
     Weight.pure]
+  exact tsub_eq_zero_of_le (ENNReal.inv_le_one.mpr (by norm_num))
 
 /-- With the fair target and the point draft, the fault outputs `true` with
 probability three quarters. -/

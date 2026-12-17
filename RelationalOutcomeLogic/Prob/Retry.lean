@@ -120,7 +120,7 @@ theorem refill_exact {w : Weight β} (pos : 0 < Weight.mass w) (sub : Weight.IsS
       costSem_neg (show ¬ pending (Sum.inr x : Unit ⊕ β) from id) _ _ _
     simp only [refill, Weight.expectation_add, Weight.expectation_smul,
       Weight.expectation_pure, Weight.expectation_pushforward, stop,
-      Weight.expectation_const, mul_zero, add_zero]
+      Weight.expectation_const_zero, add_zero]
     rfl
   have paid : Weight.mass w * t = 1 := by
     have small : (1 - Weight.mass w) * t ≠ ∞ :=
@@ -133,6 +133,36 @@ theorem refill_exact {w : Weight β} (pos : 0 < Weight.mass w) (sub : Weight.IsS
     t = (Weight.mass w)⁻¹ * (Weight.mass w * t) := by
       rw [← mul_assoc, ENNReal.inv_mul_cancel pos.ne' fin, one_mul]
     _ = _ := by rw [paid, mul_one]
+
+/-- Missing mass at finite fuel, derived from the same loop as the unbounded law. -/
+theorem refill_exhaustion {w : Weight β} (sub : Weight.IsSubprob w) (n : ℕ) :
+    1 - Weight.mass (loopIter pending (refill w) (n + 1) (.inl ())) = (1 - Weight.mass w) ^ n := by
+  let q := 1 - Weight.mass w
+  let L := loopIter pending (refill w)
+  have total : Weight.mass (L (n + 1) (.inl ())) + q ^ n = 1 := by
+    induction n with
+    | zero =>
+      have zero : L 0 = fun _ => 0 := funext fun _ => loopIter_zero _ _ _
+      rw [show L 1 (.inl ()) = Weight.bind (refill w (.inl ())) (L 0) from
+          loopIter_succ_pos (show pending (Sum.inl () : Unit ⊕ β) from trivial) _ _,
+        zero, Weight.bind_zero, Weight.mass_zero, pow_zero, zero_add]
+    | succ n ih =>
+      have stop : (fun x : β => L (n + 1) (.inr x)) =
+          (fun x => Weight.pure (.inr x)) :=
+        funext fun x => loopIter_succ_neg
+          (show ¬ pending (Sum.inr x : Unit ⊕ β) from id) (refill w) n
+      rw [show L (n + 1 + 1) (.inl ()) =
+          Weight.bind (refill w (.inl ())) (L (n + 1)) from
+          loopIter_succ_pos (show pending (Sum.inl () : Unit ⊕ β) from trivial) _ _,
+        refill, Weight.add_bind, Weight.smul_bind, Weight.pure_bind,
+        bind_pushforward, stop, Weight.mass_add, Weight.mass_smul, Weight.mass_bind_of_isProbability
+          _ _ (fun a _ => Weight.isProbability_pure _), pow_succ', add_right_comm]
+      change q * _ + q * _ + Weight.mass w = _
+      rw [← mul_add, ih, mul_one]
+      exact tsub_add_cancel_of_le sub
+  exact ENNReal.sub_eq_of_eq_add
+    (ne_top_of_le_ne_top ENNReal.one_ne_top (le_self_add.trans_eq total))
+    (by rw [add_comm]; exact total.symm)
 
 end
 end RelOL.Prob.Retry

@@ -33,11 +33,16 @@ theorem preIns_sat : preIns {st 1 0} {st 0 0} := by
   rw [preIns, atom_singleton_iff]
   refine ⟨rfl, ?_, ?_⟩ <;> simp
 
-/-- The insecurity certificate: a leaking outcome pair is jointly reachable. -/
+/-- The two secrets force opposite branches. -/
+theorem branch_leak_derivation :
+    Generic.Derives preIns prog prog ⌈low = 1 ∧ low' = 0⌉ := by
+  rol_compute
+  rintro s t ⟨_, hx, ht⟩
+  simp [hx, not_lt.mpr ht, atom_singleton_iff]
+
+/-- A leaking outcome pair is jointly reachable. -/
 theorem insecure : ⦃preIns⦄ prog ~ prog ⦃⌈low = 1 ∧ low' = 0⌉ ⊕ₒ ⊤ₒ⦄ :=
-  quad_consequence (fun _ _ h => h)
-    (quad_atom_iff.mpr fun s s' ⟨_, hx, hx'⟩ => by symexec [prog, hx, hx'])
-    fun _ _ h => oplus_left_top h
+  (branch_leak_derivation.post fun _ _ h => oplus_left_top h).sound
 
 /-- The certificate is the disproof (Principle of Denial). -/
 theorem not_NI : ¬ NI prog := by
@@ -194,12 +199,17 @@ theorem preLoop_sat : preLoop {st 1 0} {st 0 0} := by
   rw [preLoop, atom_singleton_iff]
   simp
 
-/-- The certificate, by the atom lifting rule and symbolic execution on a symbolic store. -/
+/-- Two guard tests on the left and one on the right witness the leak. -/
+theorem loop_leak_derivation :
+    Generic.Derives preLoop leakLoop leakLoop (⌈low = 1 ∧ low' = 0⌉ ⊕ₒ ⊤ₒ) := by
+  rol_fuel 2 1
+  refine Generic.Derives.post (Q := ⌈low = 1 ∧ low' = 0⌉) ?_ (fun _ _ h => oplus_left_top h)
+  rol_compute
+  rintro s t ⟨hx, ht, hl, hr⟩
+  simp [hx, ht, hl, hr, atom_singleton_iff]
+
 theorem leak_insecure : ⦃preLoop⦄ leakLoop ~ leakLoop ⦃⌈low = 1 ∧ low' = 0⌉ ⊕ₒ ⊤ₒ⦄ :=
-  quad_consequence (fun _ _ h => h)
-    (quad_atom_iff.mpr fun s s' ⟨hx, hx', hl, hl'⟩ => by
-      symexec [leakLoop, leakBody, hx, hx', hl, hl'])
-    fun _ _ h => oplus_left_top h
+  loop_leak_derivation.sound
 
 theorem not_NI_leakLoop : ¬ NI leakLoop := by
   intro hNI

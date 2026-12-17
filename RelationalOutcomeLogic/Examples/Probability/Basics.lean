@@ -311,18 +311,15 @@ theorem geometricLoop_unfold :
         (1 / 2 : ℝ≥0∞) • geometricLoop true := bind_fair geometricLoop
     _ = _ := by rw [geometricLoop_false]
 
-/-- The only finite-mass solution of the loop's mass equation has total mass one. -/
+/-- A live trial has potential two. Its expected remaining potential is one. -/
 theorem geometricLoop_isProbability : Weight.IsProbability (geometricLoop true) := by
-  have hm := congrArg Weight.mass geometricLoop_unfold
-  simp only [Weight.mass_add, Weight.mass_smul, Weight.mass_pure, mul_one] at hm
-  have hfinite : Weight.mass (geometricLoop true) ≠ ∞ :=
-    ne_of_lt (lt_of_le_of_lt (geometricLoop_isSubprob true) ENNReal.one_lt_top)
-  have htwo : (2 : ℝ≥0∞) * (1 / 2) = 1 := by
-    simpa only [one_div] using
-      ENNReal.mul_inv_cancel (a := 2) (by norm_num) (by norm_num)
-  have hdouble := congrArg (fun x : ℝ≥0∞ => 2 * x) hm
-  simp only [mul_add, ← mul_assoc, htwo, one_mul, two_mul] at hdouble
-  exact (ENNReal.add_left_inj hfinite).mp hdouble
+  apply loopSem_probability_of_potential _ geometricStep (fun _ => fair_isProbability)
+    (fun b => if b then 2 else 0)
+  · rintro _ rfl
+    simp only [geometricStep, fair, half, Weight.expectation_add, Weight.expectation_smul,
+      Weight.expectation_pure, Bool.false_eq_true, if_false, if_true]
+    rol_num
+  · norm_num
 
 /-- The retry loop terminates almost surely at false. -/
 theorem geometricLoop_true : geometricLoop true = Weight.pure false := by
@@ -407,7 +404,7 @@ theorem retry_opposite_spec :
 theorem retry_outputs_coupled :
     Coupled (fun a b : Bool => a = !b ∧ a ≠ true ∧ b ≠ false)
       (sem retryTrue true) (sem retryFalse false) :=
-  prhl_iff_quad.mpr retry_opposite_spec true false rfl
+  retry_opposite_derivation.sound_at (a := true) (b := false) (Coupled.pure rfl)
 
 theorem retryTrue_result : sem retryTrue true = Weight.pure false := by
   exact geometricLoop_true

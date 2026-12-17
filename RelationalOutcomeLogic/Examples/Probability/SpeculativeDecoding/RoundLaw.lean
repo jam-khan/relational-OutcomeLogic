@@ -148,7 +148,7 @@ theorem counting_above (p q : Model α) (K i : ℕ) (hi : K < i) (h : List α) :
     | zero => omega
     | succ i =>
       rw [counting_succ]
-      simp only [ih i (by omega), Weight.expectation_const, mul_zero]
+      simp only [ih i (by omega), Weight.expectation_const_zero]
 
 theorem counting_support_le (p q : Model α) (K i : ℕ) (h : List α)
     (hi : i ∈ Weight.support (counting p q K h)) : i ≤ K := by

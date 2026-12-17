@@ -1,6 +1,6 @@
 import RelationalOutcomeLogic.Generic.Refutation
 import RelationalOutcomeLogic.Generic.Asynchronous
-import RelationalOutcomeLogic.Generic.ProofSystem
+import RelationalOutcomeLogic.Generic.Execution
 import RelationalOutcomeLogic.Set.Language
 
 /-!
@@ -174,6 +174,14 @@ theorem quadSem_couple_of_atom {r : α → β → Prop} {s : γ → δ → Prop}
     (h : quadSem (kleisli k) (kleisli l) (atom r) (atom s)) :
     quadSem (kleisli k) (kleisli l) (couple r) (couple s) :=
   quadSem_couple_lift_iff.mpr fun x y hr => couple_of_atom _ _ (quadSem_atom_iff.mp h x y hr)
+
+/-- Check a product atom on each pair of states after certified execution. -/
+theorem Generic.Executes.atom {R S : α → β → Prop}
+    {c : Generic.Cmd Set α} {d : Generic.Cmd Set β} {k : α → Set α} {l : β → Set β}
+    (left : Generic.Executes c k) (right : Generic.Executes d l)
+    (check : ∀ a b, R a b → RelOL.atom S (k a) (l b)) :
+    Generic.Derives (RelOL.atom R) c d (RelOL.atom S) :=
+  left.derive right (quadSem_atom_iff.mpr check)
 
 /-- Two deterministic updates reduce a product atom to a statewise implication. -/
 theorem Generic.Derives.assign_atom {R S : α → β → Prop} {f : α → α} {g : β → β}

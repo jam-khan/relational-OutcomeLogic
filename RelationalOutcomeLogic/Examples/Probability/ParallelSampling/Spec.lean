@@ -1,3 +1,5 @@
+import RelationalOutcomeLogic.Prob.Sampling
+import RelationalOutcomeLogic.Prob.Conditioning
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Programs
 
 /-!
@@ -35,12 +37,10 @@ def acceptance (law : Weight (Job α)) : ℝ≥0∞ := Weight.mass (acceptedWeig
 def rejection (law : Weight (Job α)) : ℝ≥0∞ := ∑' j, if j.accepted then 0 else law j
 
 /-- The law of an accepted value. -/
-def conditional (law : Weight (Job α)) : Weight α := (acceptance law)⁻¹ • acceptedWeight law
+def conditional (law : Weight (Job α)) : Weight α := normalize (acceptedWeight law)
 
-/-- `n` independent draws from `μ`. -/
-def iid (μ : Weight α) : Nat → Weight (List α)
-  | 0 => Weight.pure []
-  | n + 1 => Weight.bind μ fun a => pushforward (a :: ·) (iid μ n)
+-- Keep the original qualified names available to clients of this study.
+export RelOL.Prob (iid iid_probability)
 
 theorem acceptance_eq (law : Weight (Job α)) :
     acceptance law = ∑' j, if j.accepted then law j else 0 := by
@@ -57,16 +57,8 @@ theorem acceptance_le_one {law : Weight (Job α)} (hlaw : Weight.IsProbability l
   le_self_add.trans ((acceptance_add_rejection law).trans hlaw).le
 
 theorem conditional_probability {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
-    (ha : 0 < acceptance law) : Weight.IsProbability (conditional law) := by
-  rw [Weight.IsProbability, conditional, Weight.mass_smul]
-  exact ENNReal.inv_mul_cancel ha.ne' (acceptance_le_one hlaw |>.trans_lt ENNReal.one_lt_top).ne
-
-theorem iid_probability {μ : Weight α} (hμ : Weight.IsProbability μ) (n : Nat) :
-    Weight.IsProbability (iid μ n) := by
-  induction n with
-  | zero => exact Weight.isProbability_pure _
-  | succ n ih =>
-    exact hμ.bind fun _ => by simpa only [Weight.IsProbability, mass_pushforward] using ih
+    (ha : 0 < acceptance law) : Weight.IsProbability (conditional law) :=
+  normalize_probability ha (ne_top_of_le_ne_top ENNReal.one_ne_top (acceptance_le_one hlaw))
 
 /-- Split a proposal on its acceptance decision. -/
 theorem bind_accept_split {β : Type} (law : Weight (Job α)) (g : α → Weight β)
@@ -230,8 +222,8 @@ theorem reference_values {law : Weight (Job α)} (hlaw : Weight.IsProbability la
         Weight.pure_bind, List.append_assoc, List.singleton_append]
     have ha' : acceptance law ≠ ⊤ := (acceptance_le_one hlaw |>.trans_lt ENNReal.one_lt_top).ne
     rw [refStep, bind_pushforward, hnext, bind_accept_split]
-    have hw : acceptedWeight law = acceptance law • conditional law := by
-      rw [conditional, smul_smul, ENNReal.mul_inv_cancel ha.ne' ha', one_smul]
+    have hw : acceptedWeight law = acceptance law • conditional law :=
+      (mass_smul_normalize ha').symm
     rw [hw, Weight.smul_bind, hcond, ← add_smul, add_comm, acceptance_add_rejection,
       show Weight.mass law = 1 from hlaw, one_smul]
   have h := bind_silent_loopSem_eq C (fun r' => r'.budget = none) Ref.Active (refStep law)

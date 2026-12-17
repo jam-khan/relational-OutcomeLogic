@@ -181,10 +181,10 @@ theorem optimal_error (δ : ℝ≥0∞) :
     have gap := h.eventGap_le (A := mismatch) (B := mismatch) (fun _ _ e => by rw [e])
     simpa [eventGap, mismatch_prob.1, mismatch_prob.2] using gap
   · intro bound
-    have error : Weight.eventProb bits mismatch = 1/2 := by
-      simp only [Weight.eventProb, Weight.expectation, ENNReal.tsum_prod', tsum_bool, bits]
-      norm_num [mismatch]
-      rol_num
+    have error := mismatch_prob.2
+    have redraw_id : observe true = id := funext fun ⟨a,b⟩ => observation true a b
+    have redraw_law : law true = bits := by rw [law, redraw_id]; exact Weight.bind_pure _
+    rw [redraw_law] at error
     apply (approxCouple_same_draw (R := Eq) bits (observe false) (observe true)
       mismatch ?_).mono (error.le.trans bound) (fun _ _ h => h)
     rintro ⟨a,b⟩ _ ok

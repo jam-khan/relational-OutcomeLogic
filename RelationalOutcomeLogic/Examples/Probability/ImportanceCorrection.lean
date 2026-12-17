@@ -20,7 +20,7 @@ def score (x : α) : Weight α := min (p x / q x) c • Weight.pure x
 
 def corrected := Weight.bind q (score p q c)
 
-def missing : Weight α := fun x => p x - min (p x) (q x * c)
+def missing : Weight α := excess p (fun x => q x * c)
 
 /-- Exact covered weight, including the case of a target-only outcome. -/
 theorem covered (hq : Weight.IsProbability q) (x : α) :
@@ -41,9 +41,8 @@ theorem covered (hq : Weight.IsProbability q) (x : α) :
 
 theorem split (hq : Weight.IsProbability q) :
     corrected p q c + missing p q c = p := by
-  funext x
-  rw [Pi.add_apply, covered p q c hq]
-  exact add_tsub_cancel_of_le (min_le_left _ _)
+  rw [show corrected p q c = _ from funext (covered p q c hq)]
+  exact common_add_excess p (fun x => q x * c)
 
 /-- The left program scores a rollout. On the right, the target decomposes
 into exactly matched mass and a precise one-sided residual. -/
@@ -51,10 +50,10 @@ theorem score_derivation (hq : Weight.IsProbability q) :
     Derives (exactly q p) (.act (score p q c)) .skip
       (oplus (couple Eq) (exactly 0 (missing p q c))) := by
   rol_step
-  rintro x y ⟨hx, hy⟩
-  rw [hx, hy]
-  exact ⟨corrected p q c, 0, corrected p q c, missing p q c, (add_zero _).symm,
-    (split p q c hq).symm, Coupled.refl _, exactly_self _ _⟩
+  change oplus _ _ (corrected p q c) p
+  simpa only [add_zero, split p q c hq] using
+    oplus_intro (P := couple Eq) (Coupled.refl (corrected p q c))
+      (exactly_self 0 (missing p q c))
 
 /-- Exact bias identity for any nonnegative observable, including indicators. -/
 theorem payoff (hq : Weight.IsProbability q) (f : α → ℝ≥0∞) :
@@ -87,10 +86,7 @@ theorem unclipped_iff (hq : Weight.IsProbability q) :
 budget for the two original probability laws. -/
 theorem clipping_gap (hp : Weight.IsProbability p) (hq : Weight.IsProbability q) (δ : ℝ≥0∞) :
     approxCouple δ Eq p q ↔ Weight.mass (missing p q 1) ≤ δ := by
-  have lost : missing p q 1 = excess p q := by
-    funext x
-    simp only [missing, mul_one, tsub_min, excess]
-  rw [lost, approxCouple_eq_iff hp hq]
+  simpa only [missing, mul_one] using approxCouple_eq_iff hp hq δ
 
 /-- Missing support cannot be fixed by increasing the cap. -/
 theorem absent_token (cap : ℝ≥0∞) :
@@ -169,7 +165,7 @@ theorem scored_contract (cap : ℝ≥0∞) :
   apply before.seq
   apply CostQuad.of_derivation
     (score_derivation (trained false) (trained true) cap (trained_law true).2.1)
-  all_goals intro _; simp only [Weight.expectation_const, mul_zero, add_zero, le_refl]
+  all_goals intro _; simp only [Weight.expectation_const_zero, add_zero, le_refl]
 
 /-- End-to-end criterion. Equality of scored output weights with the launch
 policy, including both attempt budgets, holds exactly at caps of 3/2 or higher. -/
@@ -188,7 +184,7 @@ theorem corrected_training_iff (cap : ℝ≥0∞) :
       ((rollout_repair cap).mpr enough)
     have zero : missing (trained false) (trained true) cap = 0 := by
       funext x
-      exact (tsub_min.trans (tsub_eq_zero_of_le (dom x)))
+      exact tsub_eq_zero_of_le (dom x)
     apply (scored_contract cap).post
     rw [zero]
     apply entail_trans _ oplus_couple_same
