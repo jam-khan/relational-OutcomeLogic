@@ -4,25 +4,10 @@ This Lean 4 library compares two programs by relating their entire sets of resul
 A single assertion can separate success from failure, track the mass of each branch and relate the results within it.
 The same command rules work for nondeterministic and probabilistic programs.
 
-## One proof
-
-Both programs sample from `k`. One branch keeps the sample. The other adds 1 on the left and 2 on the right.
-`oplus` records a separate relation for each branch. Here `choice` adds weights without normalizing.
-
-```lean
-import RelationalOutcomeLogic.Logic
-open RelOL
-
-example (k : ℕ → Weight ℕ) :
-    Generic.Derives (Generic.couple Eq)
-      (.seq (.act k) (.choice .skip (.assign (· + 1))))
-      (.seq (.act k) (.choice .skip (.assign (· + 2))))
-      (Generic.oplus (Generic.couple Eq) (Generic.couple fun x y => x + 1 = y)) := by
-  rol_seq (Generic.couple Eq) <;> rol_vcg
-```
-
 [Soundness](RelationalOutcomeLogic/Generic/ProofSystem.lean) (`Derives.sound`) turns a command proof into a valid semantic judgment.
 [Relative completeness](RelationalOutcomeLogic/Generic/Completeness.lean) (`derives_iff_quad`) gives the converse for iteration models with arbitrary semantic assertions.
+
+Logic library is still under-development.
 
 ## Ten case studies
 
