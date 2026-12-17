@@ -24,6 +24,17 @@ end Instances
 
 section Tactics
 
+example : (1 / 2 : ℝ≥0∞) - 1 / 3 = 1 / 6 := by rol_num
+example : (1 / 6 : ℝ≥0∞) < 1 / 3 := by rol_num
+example : (3 / 8 : ℝ≥0∞)⁻¹ = 8 / 3 := by rol_num
+
+-- Comparing only real projections would conflate zero with infinite weight.
+example : True := by
+  fail_if_success
+    suffices (∞ : ℝ≥0∞) = 0 by trivial
+    rol_num
+  trivial
+
 -- A coupling contains an existential joint. Opening it as an arbitrary
 -- shared witness would destroy the information needed by the sampling rule.
 example (c : Prob.Cmd Bool) (d : Prob.Cmd ℕ) (R S : Bool → ℕ → Prop)
@@ -340,7 +351,11 @@ run_cmd Elab.Command.liftCoreM do
     ``RelOL.Prob.OutcomeLoops.Boundary.overlapping_derivation,
     ``RelOL.Prob.OutcomeLoops.Boundary.self_loop_derivation,
     ``RelOL.Prob.OutcomeLoops.Boundary.unequal_termination_derivation,
-    ``RelOL.Prob.ParallelSampling.accounting_derivation]
+    ``RelOL.Prob.ParallelSampling.accounting_derivation,
+    ``RelOL.Prob.ExpertCapacity.random_quota_derivation,
+    ``RelOL.Prob.DropoutReplay.replay_derivation,
+    ``RelOL.Prob.DropoutReplay.seeded_derivation,
+    ``RelOL.Prob.ImportanceCorrection.score_derivation]
   let banned := [``Generic.sem, ``Generic.loopSem, ``Generic.loopIter,
     ``Derives.sound, ``Derives.complete, ``Generic.derives_iff_quad]
   for proof in proofs do

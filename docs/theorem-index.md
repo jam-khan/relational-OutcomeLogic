@@ -65,7 +65,8 @@ The check looks up only the targets of those arrows.
   `RelOL.Generic.bind_loopSem_eq_osum`, `RelOL.Generic.quad_while_fam`,
   `RelOL.Generic.quad_boundedRec`, `RelOL.Generic.quad_recursion_family`,
   `RelOL.Generic.quad_recursion_guarded`,
-  `RelOL.Algebra.Weighted.loopSem_support_invariant`
+  `RelOL.Algebra.Weighted.loopSem_support_invariant`,
+  `RelOL.Algebra.Weighted.loopIter_eq_of_rank`
 - [Language](../RelationalOutcomeLogic/Generic/Language.lean)
   `RelOL.Generic.Cmd`, `RelOL.Generic.Cmd.assign`, `RelOL.Generic.sem`,
   `RelOL.Generic.Cmd.truncate`, `RelOL.Generic.sem_truncate`, `RelOL.Generic.Cmd.quad_while_fuel`,
@@ -247,6 +248,11 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Generic.SumConverges.approxCouple`, `RelOL.Generic.SumConverges.approxCouple_of_sum`,
   `RelOL.Generic.Derives.up_to_bad`, `RelOL.Generic.Derives.event_gap`,
   `RelOL.Generic.Derives.approx_sample`
+- [Conditioning and optimal mismatch](../RelationalOutcomeLogic/Prob/Conditioning.lean)
+  `RelOL.Prob.normalize`, `RelOL.Prob.normalize_probability`, `RelOL.Prob.mass_smul_normalize`,
+  `RelOL.Prob.restrict_le`, `RelOL.Prob.fiberLaw`, `RelOL.Prob.pushforward_apply`,
+  `RelOL.Prob.bind_fiberLaw`, `RelOL.Prob.excess`, `RelOL.Prob.approxCouple_eq_iff`,
+  `RelOL.Prob.approxCouple_condition_iff`
 - [Cost](../RelationalOutcomeLogic/Prob/Cost.lean)
   `RelOL.Prob.costSem`, `RelOL.Prob.costSem_eq_running_add_terminal`,
   `RelOL.Prob.costSem_le_of_potential`, `RelOL.Prob.expectation_loopSem_add_potential`,
@@ -254,13 +260,17 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Prob.loopSem_probability_of_potential`, `RelOL.Prob.loopSem_probability_of_rank`,
   `RelOL.Prob.CostedKernel`, `RelOL.Prob.CostedKernel.run`,
   `RelOL.Prob.CostedKernel.loop_wp_eq_costSem`, `RelOL.Prob.CostQuad`,
-  `RelOL.Prob.CostQuad.of_pointwise`, `RelOL.Prob.CostQuad.of_derivation`,
+  `RelOL.Prob.CostQuad.of_pointwise`, `RelOL.Prob.CostQuad.of_derivation`, `RelOL.Prob.CostQuad.post`,
   `RelOL.Prob.CostQuad.at_pure`, `RelOL.Prob.CostQuad.reserve`,
   `RelOL.Prob.CostQuad.seq`, `RelOL.Prob.CostQuad.while_of_quad`, `RelOL.Prob.CostQuad.while_fam`
 - [Reconstruction](../RelationalOutcomeLogic/Prob/Reconstruction.lean)
   `RelOL.Prob.bind_loopSem_of_silent_probability`,
   `RelOL.Prob.bind_loopSem_of_silent_potential`, `RelOL.Prob.ProbabilisticObservation`,
   `RelOL.Prob.quad_reconstruct_while_probabilistic`
+- [Adaptive rejection and refill](../RelationalOutcomeLogic/Prob/Retry.lean)
+  `RelOL.Prob.Retry.pending`, `RelOL.Prob.Retry.run`, `RelOL.Prob.Retry.work`,
+  `RelOL.Prob.Retry.Trial`, `RelOL.Prob.Retry.adaptive`,
+  `RelOL.Prob.Retry.refill`, `RelOL.Prob.Retry.refill_exact`
 
 ## Tactics
 
@@ -268,7 +278,7 @@ The structural and command rules are the generic ones, exported into `RelOL`.
 `rol_vcg`, `rol_quad`, `rol_compute`, `rol_exec`, `relol`, `relol_step`, `relol_vcg`,
 `rol_seq`, `rol_sample`, `rol_rnd`, `rol_assign`, `rol_frame`, `rol_modifies`,
 `rol_stable`, `rol_while`, `rol_fuel`, `rol_entail`, `rol_support`,
-`rol_normalize` and `rol_converges`. See the [usage guide](../README.md#building-proofs-with-the-rules)
+`rol_normalize`, `rol_num`, `rol_finite` and `rol_converges`. See the [usage guide](../README.md#building-proofs-with-the-rules)
 and [regression checks](../scripts/DerivationGate.lean).
 [`symexec`](../RelationalOutcomeLogic/Generic/Language.lean) simplifies semantic
 goals with rules from the imported Set and Prob language modules.
@@ -505,6 +515,41 @@ applies to the uncapped collector.
   `RelOL.Prob.ParallelSampling.collector_population`, `RelOL.Prob.ParallelSampling.ordered_race`,
   `RelOL.Prob.ParallelSampling.adaptive_quad`, `RelOL.Prob.ParallelSampling.validate_quad`,
   `RelOL.Prob.ParallelSampling.validated_generation`
+
+### ML systems
+
+- [Expert capacity](../RelationalOutcomeLogic/Examples/Probability/ExpertCapacity.lean)
+  `RelOL.Prob.ExpertCapacity.quotaLaw`, `RelOL.Prob.ExpertCapacity.random_quota_derivation`,
+  `RelOL.Prob.ExpertCapacity.fixed_quota_iff`, `RelOL.Prob.ExpertCapacity.independent_local`,
+  `RelOL.Prob.ExpertCapacity.token_marginals`, `RelOL.Prob.ExpertCapacity.same_shard`,
+  `RelOL.Prob.ExpertCapacity.optimal_error`, `RelOL.Prob.ExpertCapacity.distinct`
+- [Rollout filtering](../RelationalOutcomeLogic/Examples/Probability/RolloutFiltering.lean)
+  `RelOL.Prob.RolloutFiltering.priced`, `RelOL.Prob.RolloutFiltering.refill_contract`,
+  `RelOL.Prob.RolloutFiltering.batch_contract`, `RelOL.Prob.RolloutFiltering.prompt_law`,
+  `RelOL.Prob.RolloutFiltering.prompt_preserved_iff`,
+  `RelOL.Prob.RolloutFiltering.independent_choice`, `RelOL.Prob.RolloutFiltering.exhaustion`,
+  `RelOL.Prob.RolloutFiltering.trained_apply`, `RelOL.Prob.RolloutFiltering.scheduling_bias`,
+  `RelOL.Prob.RolloutFiltering.work_and_cap`
+- [Nucleus sampling](../RelationalOutcomeLogic/Examples/Probability/NucleusSampling.lean)
+  `RelOL.Prob.NucleusSampling.nucleus_mass`, `RelOL.Prob.NucleusSampling.start`,
+  `RelOL.Prob.NucleusSampling.step`, `RelOL.Prob.NucleusSampling.retained`,
+  `RelOL.Prob.NucleusSampling.trial`, `RelOL.Prob.NucleusSampling.sampler`,
+  `RelOL.Prob.NucleusSampling.sampler_contract`, `RelOL.Prob.NucleusSampling.progress`,
+  `RelOL.Prob.NucleusSampling.safe_cap`, `RelOL.Prob.NucleusSampling.first_pass`,
+  `RelOL.Prob.NucleusSampling.fallback_repair`, `RelOL.Prob.NucleusSampling.premature_cap`
+- [Dropout replay](../RelationalOutcomeLogic/Examples/Probability/DropoutReplay.lean)
+  `RelOL.Prob.DropoutReplay.replay_derivation`, `RelOL.Prob.DropoutReplay.seeded_derivation`,
+  `RelOL.Prob.DropoutReplay.trace_equal`, `RelOL.Prob.DropoutReplay.marginals`,
+  `RelOL.Prob.DropoutReplay.mismatch_prob`, `RelOL.Prob.DropoutReplay.optimal_error`,
+  `RelOL.Prob.DropoutReplay.gradient_bias`
+- [Importance correction](../RelationalOutcomeLogic/Examples/Probability/ImportanceCorrection.lean)
+  `RelOL.Prob.ImportanceCorrection.covered`, `RelOL.Prob.ImportanceCorrection.score_derivation`,
+  `RelOL.Prob.ImportanceCorrection.payoff`, `RelOL.Prob.ImportanceCorrection.exact_iff`,
+  `RelOL.Prob.ImportanceCorrection.unclipped_iff`, `RelOL.Prob.ImportanceCorrection.clipping_gap`,
+  `RelOL.Prob.ImportanceCorrection.absent_token`, `RelOL.Prob.ImportanceCorrection.rollout_repair`,
+  `RelOL.Prob.ImportanceCorrection.lost_sixth`, `RelOL.Prob.ImportanceCorrection.rollout_error`,
+  `RelOL.Prob.ImportanceCorrection.scored_contract`,
+  `RelOL.Prob.ImportanceCorrection.corrected_training_iff`
 
 ## Renames
 

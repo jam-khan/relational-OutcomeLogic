@@ -616,6 +616,21 @@ theorem loopSem_pos {g : α → Prop} {s : α} (hg : g s) (k : α → Weight κ 
 theorem loopSem_neg {g : α → Prop} {s : α} (hg : ¬ g s) (k : α → Weight κ α) :
     loopSem g k s = Weighted.pure s := Generic.loopSem_neg hg k
 
+/-- A decreasing rank certifies a safe finite unrolling for a weighted loop.
+Fuel counts guard tests, including the test that reports an exit. -/
+theorem loopIter_eq_of_rank (g : α → Prop) (k : α → Weight κ α) (rank : α → ℕ)
+    (decr : ∀ s, g s → ∀ t ∈ support (k s), rank t < rank s)
+    (fuel : ℕ) (s : α) (enough : rank s < fuel) :
+    loopIter g k fuel s = loopSem g k s := by
+  induction fuel generalizing s with
+  | zero => exact (Nat.not_lt_zero _ enough).elim
+  | succ n ih =>
+    by_cases hg : g s
+    · rw [loopIter_succ_pos hg, loopSem_pos hg]
+      exact bind_congr_on_support _ fun t ht =>
+        ih t ((decr s hg t ht).trans_le (Nat.le_of_lt_succ enough))
+    · rw [loopIter_succ_neg hg, loopSem_neg hg]
+
 omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
 /-- One-way support preservation requires neither positivity nor a nontrivial scalar. -/
 theorem loopIter_support_invariant (g : α → Prop) (k : α → Weight κ α) (P : α → Prop)

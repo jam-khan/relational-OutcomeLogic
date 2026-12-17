@@ -8,7 +8,8 @@ weights, so assertions can distinguish programs with the same possible results
 but different probabilities.
 
 Read the [proof walkthrough](docs/walkthrough.md) to follow a goal from the
-first tactic to a checked result, including both ML case studies. The
+first tactic to a checked result. The [ML systems examples](docs/walkthrough.md#ml-systems)
+compare training and inference policies under different observations. The
 [theorem index](docs/theorem-index.md) links to the rules, examples and
 [renames](docs/theorem-index.md#renames). The package is `RelationalOutcomeLogic`.
 Most declarations live in `RelOL`, with unary Outcome Logic in `OL`.
@@ -126,6 +127,7 @@ the two meanings of `couple` distinct. The tactics do not import completeness.
 | `rol_entail` | Solve structural implications between assertions. |
 | `rol_support [defs]` | Simplify guards on restricted, scaled, summed or mapped inputs. |
 | `rol_normalize [defs]` | Simplify local outcome algebra, masses and expectations. |
+| `rol_num` | Check closed arithmetic on finite `ℝ≥0∞` values, including ratios and powers. |
 | `rol_converges` | Combine closure rules and reduce named totals to equalities or budget inequalities. |
 
 Use `both P Q` for two facts about the same outcomes and `oplus P Q` for two
@@ -142,7 +144,7 @@ recurrence and a strictly decreasing natural number. The family rule also
 works for unbounded retries.
 
 [The derivation check](scripts/DerivationGate.lean) follows the Lean dependencies
-of 23 example proofs, including their helper lemmas. It rejects
+of 27 example proofs, including their helper lemmas. It rejects
 dependencies on the completeness module, `Derives.sound`, `sem`, `loopSem` and
 `loopIter`. The examples use soundness afterwards to expose semantic contracts.
 
@@ -351,8 +353,13 @@ assign at least half their mass to false. The additive assertion
 | [Speculative decoding](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Case.lean) | Verify the output law and work budget, then see how packet sizes can reveal the draft model. |
 | [Grammar masks](RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Structured.lean) | Find a biased fallback and certify the corrected sampler. |
 | [Parallel sampling](RelationalOutcomeLogic/Examples/Probability/ParallelSampling/Case.lean) | Prove the population law and expected work for launch-order collection. Committing in completion order can bias the answer. |
+| [MoE expert capacity](RelationalOutcomeLogic/Examples/Probability/ExpertCapacity.lean) | Compute the smallest mismatch probability for fixed shard quotas. Recover the global sample law with randomized quotas. |
+| [Rollout filtering](RelationalOutcomeLogic/Examples/Probability/RolloutFiltering.lean) | Determine when a group filter preserves the prompt law, and how completion order changes retries and training data. |
+| [Dual-pivot top-p](RelationalOutcomeLogic/Examples/Probability/NucleusSampling.lean) | Verify the output law, expected passes and a safe cap. A premature fallback changes token probabilities. |
+| [Dropout replay](RelationalOutcomeLogic/Examples/Probability/DropoutReplay.lean) | Couple saved masks to a stack of stream offsets. Redrawing can preserve both marginals and bias the gradient. |
+| [Importance correction](RelationalOutcomeLogic/Examples/Probability/ImportanceCorrection.lean) | Split the target into covered and missing weight. Derive the exact clip needed to repair the rollout example. |
 
-In the two larger studies, `Case.lean` summarizes the results and assumptions.
+In speculative decoding and parallel sampling, `Case.lean` summarizes the results and assumptions.
 Read `Programs`, `Spec` and `Proof` for the derivation, then `Faults` for checked
 counterexamples. Speculative decoding starts with `Sampler` and develops
 the acceptance and emission laws in `RoundLaw`.
@@ -394,14 +401,17 @@ Prob/         Model        probability weights, expectation, restriction
               CertificateSearch  checked joints and finite event deficits
               Sampling     shared draws, bijections and independent sample reordering
               Approximate  additive couplings, failure events and probability gaps
+              Conditioning  normalized branches, conditional samples and optimal mismatch
               Cost         expected cost, potential bounds and equalities, termination, CostQuad
               Reconstruction  almost-sure silent phases
+              Retry        adaptive rejection and exact work for independent retries
 Subsumption   OL, RHL and pRHL embeddings
 Expressivity  derivability characterizations, logical variables and separations
 Tactics       syntax-directed rules, entailment, support and outcome algebra
 Examples/     Semirings, Expressivity, Set/{Basics, Noninterference, Translation, Compiler},
               Probability/{Basics, Loops, RejectionSampling, Prefetching, Boundaries, Search,
-              SpeculativeDecoding/, ParallelSampling/}
+              SpeculativeDecoding/, ParallelSampling/, ExpertCapacity, RolloutFiltering,
+              NucleusSampling, DropoutReplay, ImportanceCorrection}
 ```
 
 ## Scope

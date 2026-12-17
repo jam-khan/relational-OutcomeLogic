@@ -471,6 +471,14 @@ structure CostQuad (P : RAssn α β) (F : CostedKernel α γ) (G : CostedKernel 
 
 namespace CostQuad
 
+/-- Weaken the outcome assertion while keeping all four potential budgets. -/
+theorem post {P : RAssn α β} {Q R : RAssn γ δ}
+    {F : CostedKernel α γ} {G : CostedKernel β δ}
+    {preL : α → ℝ≥0∞} {preR : β → ℝ≥0∞} {postL : γ → ℝ≥0∞} {postR : δ → ℝ≥0∞}
+    (proof : CostQuad P F G Q preL preR postL postR) (imp : entail Q R) :
+    CostQuad P F G R preL preR postL postR :=
+  ⟨quad_consequence (entail_refl _) proof.outcome imp, proof.left, proof.right⟩
+
 /-- Attach pointwise local cost obligations to an outcome-rule application. -/
 theorem of_pointwise {P : RAssn α β} {F : CostedKernel α γ} {G : CostedKernel β δ}
     {Q : RAssn γ δ} {preL : α → ℝ≥0∞} {preR : β → ℝ≥0∞}

@@ -3,6 +3,8 @@ import RelationalOutcomeLogic.Prob.Sampling
 import RelationalOutcomeLogic.Prob.Cost
 import RelationalOutcomeLogic.Prob.Approximate
 import RelationalOutcomeLogic.Set.Frame
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Finiteness
 
 /-!
 # Constructing relational derivations
@@ -302,6 +304,32 @@ macro_rules
   | `(tactic| rol_vcg (active := $a) (exits := $e)) =>
     `(tactic| rol_while ($a) ($e) <;> (try intro) <;>
       first | exact fun _ _ h => h.2 | rol_vcg | skip)
+
+/-- Discharge finiteness for closed nonnegative arithmetic in `rol_num`. -/
+macro "rol_finite" : tactic => `(tactic| (
+  repeat' first
+    | apply ENNReal.mul_ne_top
+    | apply ENNReal.add_ne_top.mpr; constructor
+    | apply ENNReal.inv_ne_top.mpr; norm_num
+    | solve | finiteness
+    | solve | norm_num))
+
+/-- Check a closed equality or inequality of finite probability expressions.
+Prove finiteness before reducing the arithmetic to real numbers. -/
+macro "rol_num" : tactic => `(tactic| focus
+  first
+  | refine (ENNReal.toReal_eq_toReal_iff' ?_ ?_).mp ?_
+  | refine (ENNReal.toReal_le_toReal ?_ ?_).mp ?_
+  | refine (ENNReal.toReal_lt_toReal ?_ ?_).mp ?_
+  | apply ne_of_apply_ne ENNReal.toReal
+  all_goals solve
+    | rol_finite
+    | simp -failIfUnchanged (disch := solve
+          | rol_finite
+          | rw [ENNReal.div_le_iff (by norm_num) (by norm_num)] <;> norm_num
+          | norm_num)
+        only [ENNReal.toReal_add, ENNReal.toReal_mul, ENNReal.toReal_sub_of_le,
+          ENNReal.toReal_inv, ENNReal.toReal_div, ENNReal.toReal_pow] <;> norm_num)
 
 /-- Long spelling of `rol_step`. -/
 macro "relol_step" : tactic => `(tactic| rol_step)

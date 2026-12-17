@@ -44,7 +44,7 @@ export Generic (sem LoopFree sem_act sem_choice sem_while sem_ite_pos sem_ite_ne
   quad_reconstruction_of_observations quad_reconstruct_while_ranked)
 
 export Algebra.Weighted (loopIter_zero loopIter_succ_pos loopIter_succ_neg loopSem_pos
-  loopSem_neg loopIter_support_invariant loopSem_support_invariant
+  loopSem_neg loopIter_eq_of_rank loopIter_support_invariant loopSem_support_invariant
   loopSem_apply_eq_zero_of_guard bind_loopIter_le_observer bind_loopSem_ranked
   pushforward_loopSem bind_loopSem_reconstruction AsyncSchedule AsyncSchedule.kernel
   AsyncSchedule.isCoupling_loop AsyncSchedule.swap AsyncSchedule.sync coupled_loop_async

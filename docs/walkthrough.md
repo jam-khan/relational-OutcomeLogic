@@ -10,6 +10,7 @@ Then follow the same idea from a single draw to an entire decoder or a pool of w
 | Write a proof | [Command proofs](#command-proofs), [Kernel proofs](#kernel-proofs) and [Loops](#loops) |
 | Understand the metatheory | [Models and assertions](#models-and-assertions) and [What the metatheory guarantees](#what-the-metatheory-guarantees) |
 | Study the examples | [Sets](#sets), [Weights and probability](#weights-and-probability), [Speculative decoding](#speculative-decoding) and [Parallel sampling](#parallel-sampling) |
+| Follow a training or inference failure | [ML systems](#ml-systems) covers expert routing, rollout bias, top-p sampling, checkpoint replay and importance weighting. |
 | Check a result | [Reproducing the checks](#reproducing-the-checks) and the [theorem index](theorem-index.md) |
 
 ## A three-token failure
@@ -86,6 +87,10 @@ dependencies of the checked Lean declarations, including their helper lemmas.
 | --- | --- | --- |
 | [`decoder_cost_quad`](#speculative-decoding) | `quad_sample_map`, `quad_choice`, `quad_lifted`, `quad_recursion_guarded` | The residual identity, buffer transition and trace bounds |
 | [`collector_contract`](#parallel-sampling) | `accounting_derivation` through `Derives.sound` and the reconstruction in `run_quad` | Scheduler progress, expected work and the reference law |
+| [`sampler_contract`](#dual-pivot-top-p-sampling) | `CostQuad.of_pointwise` and `Retry.adaptive` | Pivot invariants and the minimum accepted mass |
+| [`seeded_derivation`](#dropout-replay) | `rol_rnd`, `rol_seq` and paired assignment | Reading the saved interval reconstructs the cached mask |
+| [`score_derivation`](#importance-correction) | `Derives.act_left` and an `oplus` postcondition | The target decomposes into weighted rollouts and missing mass |
+| [`corrected_training_iff`](#importance-correction) | `CostQuad.of_derivation`, `CostQuad.seq` and `CostQuad.post` | Exactly which caps eliminate the residual after refill |
 | [`costed_reporting_contract`](#search-retries-and-hidden-randomness) | `CostQuad.reserve` and `CostQuad.seq` | A potential for one trial and normalization |
 | [`search_derivation`](#search-retries-and-hidden-randomness) | `Derives.while_ranked`, `Derives.while_exact` and `Derives.pair` | The proposed hit distribution and the budget decrease |
 | [`full_sem_false`](#search-retries-and-hidden-randomness) | The same ranked proof through soundness | Specialization to the initial search state |
@@ -521,6 +526,183 @@ These are models of scheduling and sampling policies. They omit worker
 crashes, transport, wall-clock time and a correspondence proof to a deployed
 implementation.
 
+## ML systems
+
+The five examples below compare policies in exact discrete models. The linked
+systems motivate the choices of policy and observation. The Lean files define
+their own programs, including deliberate faulty variants. Establishing
+correspondence with a deployed kernel, floating-point implementation or
+particular random number generator remains separate work.
+
+Two reusable results do much of the work.
+
+* [Conditioning](../RelationalOutcomeLogic/Prob/Conditioning.lean) gives
+  `approxCouple_eq_iff`. For probability laws μ and ν, the smallest probability
+  that any joint execution must spend on unequal pairs is the sum of
+  `max(μ(x) - ν(x), 0)`. The upper bound pairs common mass identically and
+  couples the residuals independently. The lower bound tests the event
+  `μ(x) > ν(x)`. The proof works for arbitrary discrete laws. Conditioning on
+  a positive event costs exactly the mass of its complement.
+* [Retry](../RelationalOutcomeLogic/Prob/Retry.lean) gives `Retry.adaptive`.
+  Split each normalized trial into a retry kernel and a success weight
+  `c(i) • w`, where the factor is at least one and can vary with control
+  state `i`. For positive finite mass `m` of `w`, the pending observer
+  predicts `normalize w` and a returned value predicts itself. A trial
+  preserves this prediction in expectation. A potential of `1/m` while
+  pending and zero at exit pays for each pass and proves termination.
+  The silent-loop rule now transfers the prediction to the returned law.
+  For independent fresh trials, `Retry.refill_exact` proves equality in
+  the work bound by unfolding the stopped cost once.
+
+### Expert capacity
+
+[DeepSpeed's MoE layer](https://deepspeed.readthedocs.io/en/latest/_modules/deepspeed/moe/layer.html)
+offers random token selection when routing to experts.
+[ExpertCapacity](../RelationalOutcomeLogic/Examples/Probability/ExpertCapacity.lean)
+asks what happens if a globally uniform selection without replacement is
+implemented with fixed local quotas.
+
+Take four tokens, two per GPU, and two available slots. Choosing one token
+independently on each GPU gives four possible selections. A global draw has
+six. Every token is included with probability 1/2 in both programs
+(`token_marginals`). The global draw puts both slots on one GPU with probability
+1/3. The local policy makes this impossible (`same_shard`).
+
+`fixed_quota_iff` computes the optimal mismatch for any finite pool and feasible
+quota constraint by counting excluded subsets. The repair in
+`random_quota_derivation` first samples the counts in proportion to the number
+of selections realizing each count, then samples uniformly within that group.
+In the example, the first GPU gets 0, 1 or 2 slots with probabilities 1/6, 2/3
+and 1/6. The proof uses `bind_fiberLaw` to reassemble the distribution.
+It leaves efficient computation of those counts to an implementation.
+
+### Rollout filtering
+
+[TAILROLL](https://arxiv.org/abs/2611.22206) studies early termination of GRPO
+rollouts. [DAPO group filtering in verl](https://verl.readthedocs.io/en/v0.5.x/algo/dapo.html)
+discards groups with constant rewards. [RolloutFiltering](../RelationalOutcomeLogic/Examples/Probability/RolloutFiltering.lean)
+combines these concerns in a four-slot model.
+
+Each attempt draws a fresh fair prompt A or B and four independent fair
+binary rewards. A successes finish first. B has equal latencies. Compare
+keeping the first two launched with keeping the first two completed, breaking
+ties in launch order. Discard constant pairs and shuffle the remaining pair.
+On A the race passes precisely when there is one success among four.
+
+| Observation | Launch order | Completion order |
+| --- | ---: | ---: |
+| Pass probability on A | 1/2 | 1/4 |
+| Pass probability on B | 1/2 | 1/2 |
+| Overall pass probability | 1/2 | 3/8 |
+| Probability of A after refill | 1/2 | 1/3 |
+| Probability of order 01 after refill | 1/2 | 1/2 |
+| Expected groups attempted per retained pair | 2 | 8/3 |
+| No group retained after three attempts | 1/8 | 125/512 |
+
+`prompt_law` multiplies each prompt's prior by its pass rate and divides by
+the overall pass rate. `prompt_preserved_iff` makes the test precise for any
+prompt and group spaces. Each supported prompt must pass at the overall
+rate. `independent_choice` gives a safe scheduling case for two identically
+distributed worker groups chosen by an independent latency coin.
+
+`scheduling_bias` compares the actual unbounded loops. The order marginal
+admits an equality coupling while the prompt and order together do not.
+`batch_contract` extends the result of a refill to independent repetitions
+for any finite batch quota. `exhaustion` obtains the cap result from the
+finite approximants of the same loop. Work counts attempts, with no
+assumption about the relative duration of two attempts.
+
+### Dual-pivot top-p sampling
+
+[NucleusSampling](../RelationalOutcomeLogic/Examples/Probability/NucleusSampling.lean)
+models the [FlashInfer dual-pivot algorithm](https://flashinfer.ai/2025/03/10/sampling.html).
+For a normalized finite vocabulary and `0 < p ≤ 1`, keep a token if the mass
+of strictly heavier tokens is below `p`. This includes the entire boundary
+tie group. Sampling uses exact weights and a normalized categorical primitive.
+
+1. `start` brackets the cutoff between zero and the maximum weight. Each pass
+   samples above the lower pivot. After a rejection, `advance` tests the
+   midpoint between the sampled weight and the previous upper pivot.
+2. `retained` proves that restricting the live pool to eligible tokens gives
+   exactly the original nucleus. This establishes the common success weight
+   required by `Retry.adaptive`. `nucleus_mass` lower-bounds its mass by `p`.
+3. `sampler_contract` pairs the loop with one ideal normalized draw. It
+   bounds expected proposal passes by `1/p`. Independently, every rejection
+   eliminates at least the sampled token, so `safe_cap` permits one pass per
+   initially live token and a final guard test. This is a conservative cap.
+
+For weights `(0.6, 0.3, 0.1)` and `p = 0.8`, the most likely token should
+have probability 2/3. Returning it on the first rejection gives 7/10.
+`first_pass` connects this shortcut to the actual initial transition.
+`fallback_repair` shows why a fresh normalized nucleus draw works on rejection.
+
+### Dropout replay
+
+[Transformer Engine issue 3834](https://github.com/NVIDIA/TransformerEngine/issues/3834)
+reports inconsistent gradients during CUDA Graph replay.
+[DropoutReplay](../RelationalOutcomeLogic/Examples/Probability/DropoutReplay.lean)
+compares a cache of forward masks with a stack of saved tape offsets and widths.
+The trace records observations for the proof. Neither program reads it.
+
+`seeded_derivation` couples tapes once. At each operation `view_step` shows
+that reading each saved interval reconstructs the cached stack. This holds
+through nested checkpoints, intervening RNG advances and backward pops.
+`trace_equal` applies soundness to obtain equality of the joint trace and
+next cursor for any discrete tape law.
+
+For a fault, read the live cursor during backward instead. With two independent
+fair bits the individual masks still look fair, but the mismatch probability
+is 1/2. `optimal_error` proves this is tight. The scalar example takes
+`x = 1`, `y = 2 m x` and loss `y²/2`. The computed gradient is
+`4 m_forward m_backward`, so its expectation falls from 2 to 1.
+This loss was chosen to expose the effect of correlation.
+
+### Importance correction
+
+[ImportanceCorrection](../RelationalOutcomeLogic/Examples/Probability/ImportanceCorrection.lean)
+uses the one-sided clipping question from [verl rollout correction](https://verl.readthedocs.io/en/latest/algo/rollout_corr.html).
+Let P be the target and Q the rollout law. Score each sample by
+`min(P(x)/Q(x), c)`. Its raw contribution is `min(P(x), c Q(x))`, even when
+Q assigns zero probability to x.
+
+`score_derivation` applies the scoring action to Q and leaves P unchanged.
+Its `oplus` postcondition pairs the covered part exactly, then records zero
+on the rollout side against the missing weight on the target side.
+`payoff` reads this as an exact bias identity for any nonnegative observable.
+Without clipping, exact correction requires every target outcome to have
+rollout support. With a cap, `exact_iff` requires `P(x) ≤ c Q(x)` everywhere.
+
+Apply this to launch order as P and the completion race as Q.
+The largest ratio is 3/2 on A. At cap one, only 5/6 of the target weight
+is covered. `clipping_gap` identifies the missing 1/6 as the optimal
+mismatch probability between the original two training laws. Renormalizing
+the scored result would change the estimator studied here.
+
+The combined proof starts with `refill_contract`. Its intermediate assertion
+retains both normalized laws and their separate work budgets. `scored_contract`
+sequences it with `score_derivation` using `CostQuad.seq`. At any sufficient cap
+the residual vanishes, so `CostQuad.post` combines the two pieces into an
+equality coupling. Conversely, any such contract implies the ratio bound
+when evaluated at the initial states. Thus `corrected_training_iff` shows
+exactly when the weighted output agrees while still accounting for 8/3
+expected attempts on the race side and 2 on the launch side. The cost unit
+counts group attempts only. Scoring receives no additional charge.
+
+```lean
+import RelationalOutcomeLogic.Examples.Probability.ImportanceCorrection
+open RelOL RelOL.Prob
+open RelOL.Prob.RolloutFiltering RelOL.Prob.ImportanceCorrection
+
+#check corrected_training_iff
+
+example : approxCouple (1/6) Eq (trained false) (trained true) :=
+  (rollout_error _).mpr le_rfl
+
+example : Coupled Eq (corrected (trained false) (trained true) 2) (trained false) := by
+  apply (rollout_repair 2).mpr
+  rol_num
+```
+
 ## What the metatheory guarantees
 
 [Soundness](../RelationalOutcomeLogic/Generic/ProofSystem.lean) interprets
@@ -578,7 +760,7 @@ lake env lean scripts/DerivationGate.lean
 ```
 
 Use the second command to rerun just the tactic and dependency tests. The [derivation gate](../scripts/DerivationGate.lean)
-checks tactic examples and traverses the dependencies of 23 selected command
+checks tactic examples and traverses the dependencies of 27 selected command
 proofs. It rejects dependencies on command semantics, loop semantics, soundness
 and the completeness module in those proofs. Semantic corollaries can then
 use soundness. The gate checks a named set of proofs. For any other theorem,

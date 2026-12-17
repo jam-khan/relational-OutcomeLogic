@@ -28,8 +28,10 @@ import RelationalOutcomeLogic.Prob.Finite
 import RelationalOutcomeLogic.Prob.CertificateSearch
 import RelationalOutcomeLogic.Prob.Sampling
 import RelationalOutcomeLogic.Prob.Approximate
+import RelationalOutcomeLogic.Prob.Conditioning
 import RelationalOutcomeLogic.Prob.Cost
 import RelationalOutcomeLogic.Prob.Reconstruction
+import RelationalOutcomeLogic.Prob.Retry
 import RelationalOutcomeLogic.Subsumption
 import RelationalOutcomeLogic.Expressivity
 import RelationalOutcomeLogic.Tactics
@@ -58,6 +60,11 @@ import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Spec
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Proof
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Faults
 import RelationalOutcomeLogic.Examples.Probability.ParallelSampling.Case
+import RelationalOutcomeLogic.Examples.Probability.ExpertCapacity
+import RelationalOutcomeLogic.Examples.Probability.RolloutFiltering
+import RelationalOutcomeLogic.Examples.Probability.NucleusSampling
+import RelationalOutcomeLogic.Examples.Probability.DropoutReplay
+import RelationalOutcomeLogic.Examples.Probability.ImportanceCorrection
 
 /-! # Relational Outcome Logic
 
