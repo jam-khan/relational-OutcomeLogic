@@ -1,4 +1,5 @@
 import Kuno.Compiler.Expr
+import Kuno.Compiler.Bounds
 
 /-! Control-flow rules, guarded instructions and the common return convention. -/
 
@@ -135,6 +136,26 @@ theorem Span.bounds {a : Buffer g} (h : Span p i j (Compiler.bounds pin l a))
   · rw [he]
     intro ht u v hbad f
     exact hbad.fault (base_inv iv _ f) (no (of_decide_eq_false ht))
+
+theorem Span.checkedBase {a : Buffer g} {fact : Guard g} {idx : Expr 64 g}
+    (h : Span p i j (Compiler.checkedBase pin l a (guardedBy fact a idx)))
+    (iv : Inv pin e st s) (safe : ValidGuard fact st) (hx : val s .rax = idx.eval st.store)
+    (yes : (val s .rax).toNat < st.store.mem[a.val].size →
+      ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
+        val t pin.base = e.base a → Go p j t P)
+    (no : ¬ (val s .rax).toNat < st.store.mem[a.val].size →
+      Boundary pin e (stop st (.fault .bounds)) p k P) : Go p i s P := by
+  unfold Compiler.checkedBase at h
+  split at h
+  · rename_i cond
+    have lt : (val s .rax).toNat < st.store.mem[a.val].size := by
+      rw [hx]
+      cases idx <;> try contradiction
+      exact safe _ a (of_decide_eq_true cond)
+    apply h.frameLoad iv (iv.2.1.ptr a)
+    refine yes lt _ (base_inv iv _ s.status) ?_ ?_ ?_
+    all_goals unfold Pins.base; split <;> rfl
+  · exact h.bounds iv yes no
 
 theorem Span.chooseBranch {lt fall : Bool} {y n : String} {u v : Nat}
     (h : Span p i j (Compiler.chooseBranch lt fall y n))

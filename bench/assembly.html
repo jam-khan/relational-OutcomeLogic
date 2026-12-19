@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kuno and Clang · x86-64 sampler paths</title>
+<style>
+:root { color-scheme:light dark; --rule:color-mix(in srgb, CanvasText 14%, Canvas);
+  --kuno:light-dark(#006a62,#70e2d0); --clang:light-dark(#6941aa,#c4a4ff) }
+body { margin:auto; max-width:1220px; padding:clamp(12px,3vw,44px);
+  font:15px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+header, .bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+header { border-bottom:2px solid; padding-bottom:16px }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(22px,3vw,32px); letter-spacing:-.03em }
+h2 { font-size:18px; margin:18px 0 8px }
+p,small { color:color-mix(in srgb,CanvasText 75%,Canvas); font-size:14px }
+select { padding:8px; font:inherit; max-width:100%; border:1px solid; border-radius:5px }
+label { min-width:0; display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr)); gap:0 28px }
+table { width:100%; border-collapse:collapse; margin-bottom:8px }
+th { font-weight:550; text-align:left }
+td,th { padding:5px 0; border-bottom:1px solid var(--rule) }
+td:not(:first-child),th:not(:first-child) { width:23%; text-align:right; padding-right:6px; color:var(--ink) }
+td:nth-child(2),th:nth-child(2),.kuno { --ink:var(--kuno) }
+td:nth-child(3),th:nth-child(3),.clang { --ink:var(--clang) }
+td:not(:first-child) { background:linear-gradient(to right,color-mix(in srgb,var(--ink) 12%,Canvas) var(--w),transparent var(--w)) }
+section { margin-bottom:20px }
+article { min-width:0 }
+article h2 { color:var(--ink) }
+pre { margin:0; font:13px/1.65 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+pre span { display:block; border-bottom:1px solid var(--rule) }
+pre .loop { background:color-mix(in srgb,var(--ink) 8%,Canvas) }
+@media (max-width:480px) { select { min-height:44px } body {font-size:14px} }
+</style>
+<header>
+  <div><h1>Kuno and Clang −O3</h1><p>x86-64 Linux · One checked call on the same input</p></div>
+  <label>Sampler and input <select id="path"></select></label>
+</header>
+<section class="grid" aria-live="polite">
+  <article>
+    <h2>Code and execution</h2>
+    <table><thead><tr><th>Measure</th><th>Kuno</th><th>Clang</th></tr></thead><tbody id="counts"></tbody></table>
+    <p id="result"></p>
+  </article>
+  <article>
+    <h2>Memory accesses</h2>
+    <table><thead><tr><th>Region</th><th>Kuno</th><th>Clang</th></tr></thead><tbody id="memory"></tbody></table>
+    <p>Frame totals include scalars, descriptors, spills and outputs. Stack counts exclude the return address.</p>
+  </article>
+</section>
+<section id="model">
+  <h2>LLVM-MCA estimates</h2>
+  <table><thead><tr><th>CPU model and assumption</th><th>Kuno</th><th>Clang</th></tr></thead><tbody id="cycles"></tbody></table>
+  <p>One resolved path. The two settings vary whether loads may pass older stores. These estimates omit branch prediction and cache misses. Native timing is separate.</p>
+</section>
+<div class="bar">
+  <div><h2>Instruction listings</h2><p>Text offset, executions, instruction and memory events. Shading marks repeated instructions.</p></div>
+  <label>Show <select id="filter"><option value="hit">Executed instructions</option>
+    <option value="loop">Executed more than once</option><option value="frame">Frame accesses</option>
+    <option value="overwritten">Stores overwritten before read</option><option value="all">Entire functions</option></select></label>
+</div>
+<div class="grid">
+  <article class="kuno"><h2>Kuno</h2><pre id="kuno"></pre></article>
+  <article class="clang"><h2>Clang −O3</h2><pre id="clang"></pre></article>
+</div>
+<script id="data" type="application/json"><!--DATA--></script>
+<script>
+const $ = id => document.getElementById(id)
+const data = JSON.parse($('data').textContent)
+const key = r => r.entry + ' · ' + r.case
+for (const r of data.probes.filter(r => r.impl === 'kuno')) {
+  $('path').add(new Option(key(r), key(r), false, key(r) === 'weighted · labels256'))
+}
+function row(table, label, values) {
+  const tr = $(table).insertRow()
+  tr.insertCell().textContent = label
+  const max = Math.max(...values, 1)
+  for (const n of values) {
+    const cell = tr.insertCell()
+    cell.textContent = n.toLocaleString('en-US')
+    cell.style.setProperty('--w', 100 * n / max + '%')
+  }
+}
+function listings(pair) {
+  for (const r of pair) {
+    const pre = $(r.impl)
+    pre.replaceChildren()
+    const lines = data.listings[[r.entry, r.case, r.impl].join('-')]
+    for (const line of lines.trimEnd().split('\n')) {
+      const n = Number(line.split(/\s+/)[1])
+      const show = {all:true, hit:n>0, loop:n>1, frame:/\b(scalar|descriptor|spill|output) (read|write)/.test(line),
+                    overwritten:line.includes('overwritten before read')}
+      if (!show[$('filter').value]) continue
+      const span = document.createElement('span')
+      if (n>1) span.className = 'loop'
+      span.textContent = line
+      pre.append(span)
+    }
+    if (!pre.childElementCount) pre.textContent = 'No matching instructions'
+  }
+}
+function render() {
+  const matches = r => key(r) === $('path').value
+  const pair = data.probes.filter(matches)
+  const first = pair[0]
+  const symbols = data.static.filter(r => r.entry === first.entry)
+  const models = data.models.filter(matches)
+  for (const id of ['counts','memory','cycles']) $(id).replaceChildren()
+  row('counts', 'Function bytes', symbols.map(r => r.bytes))
+  row('counts', 'Static instructions', symbols.map(r => r.instructions))
+  for (const [k,label] of Object.entries({instructions:'Executed instructions', jcc:'Conditional jumps',
+        cmov:'Conditional moves', multiplies:'Multiplies', divides:'Divides'})) {
+    row('counts', label, pair.map(r => r[k]))
+  }
+  $('result').textContent = 'Both returned status ' + first.status + ' and consumed ' + first.words +
+    (first.words === 1 ? ' tape word.' : ' tape words.')
+  const accesses = region => pair.map(r => r[region+'_read'] + r[region+'_write'])
+  row('memory','All frame accesses',accesses('frame'))
+  row('memory','Scalar reads',pair.map(r => r.scalar_read))
+  row('memory','Scalar writes',pair.map(r => r.scalar_write))
+  row('memory','↳ Overwritten before read',pair.map(r => r.scalar_overwritten))
+  for (const [k,label] of Object.entries({descriptor:'Descriptors',spill:'Spills',output:'Outputs',
+                                          stack:'Stack',tape:'Tape',array:'Array data'})) {
+    row('memory',label,accesses(k))
+  }
+  $('model').hidden = !models.length
+  for (const cpu of new Set(models.map(r => r.cpu))) {
+    for (const noalias of [true,false]) {
+      const entries = models.filter(r => r.cpu === cpu && r.noalias === noalias)
+      if (noalias) row('cycles',cpu+' · micro-ops',entries.map(r => r.uops))
+      row('cycles',cpu+(noalias ? ' · cycles, loads may pass' : ' · cycles, loads wait'),entries.map(r => r.cycles))
+    }
+  }
+  listings(pair)
+}
+$('path').onchange = $('filter').onchange = render
+render()
+</script>
+</html>

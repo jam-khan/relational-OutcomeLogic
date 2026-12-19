@@ -1,0 +1,108 @@
+{
+  "gcc_bound": {
+    "control": "direct",
+    "selected": "direct",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "cached_bound": {
+    "control": "slot1",
+    "selected": "slot1",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_pair": {
+    "control": "slot2",
+    "selected": "sched_p97_global",
+    "workloads": {
+      "pair_1000": 0.9982236318559372,
+      "pair_hard": 1.033772744151487
+    },
+    "speedup": 1.0158426960807347
+  },
+  "mul_pair": {
+    "control": "slot5",
+    "selected": "sched_p97_regional",
+    "workloads": {
+      "pair_1000": 1.0004798455281443,
+      "pair_hard": 1.052162872123366
+    },
+    "speedup": 1.0259959784387236
+  },
+  "gcc_shuffle": {
+    "control": "sched_index_2",
+    "selected": "sched_p97_swap_2",
+    "workloads": {
+      "shuffle_1024": 1.0591917017995973,
+      "shuffle_31": 1.0226777372025055,
+      "shuffle_32768": 1.0599897862123622
+    },
+    "speedup": 1.0471406454430157
+  },
+  "mul_shuffle": {
+    "control": "sched_index_3",
+    "selected": "sched_p97_swap_6",
+    "workloads": {
+      "shuffle_1024": 1.0275199638140715,
+      "shuffle_31": 1.042621101713364,
+      "shuffle_32768": 1.0108051332354782
+    },
+    "speedup": 1.0268998078331668
+  },
+  "weighted": {
+    "control": "sched_mid_pivot",
+    "selected": "sched_p97_fuse_0_lo_hi",
+    "workloads": {
+      "weighted_16384": 2.20765950690803,
+      "weighted_256": 2.4672786867513627,
+      "weighted_8": 2.6692506861074126
+    },
+    "speedup": 2.440693365867471
+  },
+  "inverse": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "weighted_16384": 1.0,
+      "weighted_256": 1.0,
+      "weighted_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "speculative": {
+    "control": "sched_scan",
+    "selected": "sched_p97_guard",
+    "workloads": {
+      "spec_256": 1.0328189257197375,
+      "spec_4096": 1.0657266686930242,
+      "spec_8": 1.0417250966657794
+    },
+    "speedup": 1.0466650344097455
+  },
+  "spec_cdf": {
+    "control": "sched_mid_pivot",
+    "selected": "sched_p97_fuse_0_lo_hi",
+    "workloads": {
+      "spec_256": 2.3362580393407693,
+      "spec_4096": 2.2729778715062228,
+      "spec_8": 1.655003105389698
+    },
+    "speedup": 2.0636606187253026
+  },
+  "spec_reuse": {
+    "control": "sched_mid_pivot",
+    "selected": "sched_p97_fuse_0_mid_lo",
+    "workloads": {
+      "spec_256": 2.3943509297628074,
+      "spec_4096": 2.359334408365773,
+      "spec_8": 1.6526478014201875
+    },
+    "speedup": 2.1056484826301287
+  }
+}

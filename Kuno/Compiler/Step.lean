@@ -114,6 +114,13 @@ theorem Span.mov (h : Span p i j (one (.mov (reg r) (arg u))))
   exec_one h
   exact next
 
+theorem Span.cmov {cc : CondCode}
+    (h : Span p i j (one (.cmovcc cc (.low r _) (reg u))))
+    (next : Go p j (set s r (if cc.interp s.status then val s u else val s r)) P) :
+    Go p i s P := by
+  exec_one h
+  exact next
+
 theorem Span.zero (h : Span p i j (one (.mov (reg r) (lit 0))))
     (next : Go p j (set s r 0) P) : Go p i s P := by
   obtain ⟨hd, rfl⟩ := h.single

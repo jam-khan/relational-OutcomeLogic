@@ -7,6 +7,7 @@ import Kuno.Schedule.Pack
 import Kuno.Schedule.Recipe
 import Kuno.X64.Batch
 import Kuno.X64.Recycle
+import Kuno.X64.Vector
 
 /-!
 # Kuno samplers from source to Kraken x86-64

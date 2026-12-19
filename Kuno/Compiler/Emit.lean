@@ -103,6 +103,7 @@ def pairCode (g : Shape) (d : Nat) (l r : Program) :=
 structure Passes where
   direct : Bool := true
   fallthrough : Bool := true
+  reorder : Bool := false
   deriving Repr, DecidableEq
 
 /-- An offline choice of lowering strategy. A slot hint outside the shape
@@ -113,9 +114,12 @@ structure Plan where
   cache : Option Nat := none
   second : Option Nat := none
   regions : List (String × Passes) := []
+  allocations : List (String × List Nat) := []
+  guarded : Bool := false
+  select : Bool := false
   deriving Repr, DecidableEq
 
-def Plan.baseline : Plan := { outer := ⟨false, false⟩, loops := ⟨false, false⟩ }
+def Plan.baseline : Plan := { outer := ⟨false, false, false⟩, loops := ⟨false, false, false⟩ }
 def Plan.fast : Plan := {}
 
 private def slotHint (g : Shape) (index : Option Nat) : Option (Slot g) := do
@@ -128,6 +132,7 @@ def Plan.pinned (plan : Plan) (g : Shape) := slotHint g plan.cache
 structure Pins (g : Shape) where
   first : Option (Slot g)
   second : Option (Slot g)
+  deriving DecidableEq
 
 def Plan.allocate (plan : Plan) (g : Shape) : Pins g :=
   ⟨plan.pinned g, slotHint g plan.second⟩
@@ -186,12 +191,19 @@ def binary (pin : Pins g) (opt : Passes) (d : Nat)
     | some reg => l ++ one (alu (arg reg))
     | none => operands pin opt d b l r ++ one (alu (arg .rcx))
 
+/-- A commutative add can consume a resident left input after evaluating
+a complex right input. No intermediate word is written to the spill area. -/
+def addCode (pin : Pins g) (opt : Passes) (d : Nat)
+    (a b : Expr 64 g) (l r : Program) :=
+  match (if opt.reorder then resident pin opt a else none) with
+  | some src => r ++ one (.add (reg .rax) (arg src))
+  | none => binary pin opt d b l r (.add (reg .rax))
+
 def expr (pin : Pins g) (opt : Passes) (d : Nat) : Expr 64 g → Program
   | .lit v => imm v
   | .slot x => slotRead pin .rax x
   | .len a => get .rax (lenPos a)
-  | .add a b => binary pin opt d b (expr pin opt (d+1) a) (expr pin opt d b)
-      (.add (reg .rax))
+  | .add a b => addCode pin opt d a b (expr pin opt (d+1) a) (expr pin opt d b)
   | .sub a b => binary pin opt d b (expr pin opt (d+1) a) (expr pin opt d b)
       (.sub (reg .rax))
   | .mask a b => binary pin opt d b (expr pin opt (d+1) a) (expr pin opt d b)
@@ -229,7 +241,43 @@ def bounds (pin : Pins g) (l : String) (a : Buffer g) :=
   get pin.base (lenPos a) ++ check l .rax (arg pin.base) .c (leave (faultId .bounds)) ++
     get pin.base (ptrPos a)
 
-def op (pin : Pins g) (opt : Passes) (l : String) : Op 64 g → Program
+abbrev Guard (g : Shape) := List (Slot g × Buffer g)
+
+def guardOf (enabled : Bool) : Test 64 g → Guard g
+  | .lt (.slot x) (.len a) => if enabled then [(x, a)] else []
+  | _ => []
+
+/-- A successful load establishes a bound, except when it overwrites the
+index. Stores preserve all lengths. Forget facts across other statements. -/
+def after (enabled : Bool) (facts : Guard g) : Stmt 64 g → Guard g
+  | .op (.load dst a (.slot i)) =>
+    if enabled then ((i, a) :: facts).filter (fun t => t.1 != dst) else []
+  | .op (.store ..) => facts
+  | _ => []
+
+def guardedBy (fact : Guard g) (a : Buffer g) : Expr 64 g → Bool
+  | .slot x => decide ((x, a) ∈ fact)
+  | _ => false
+
+def checkedBase (pin : Pins g) (l : String) (a : Buffer g) (skipCheck : Bool) :=
+  if skipCheck then get pin.base (ptrPos a) else bounds pin l a
+
+def loadAt (pin : Pins g) (fact : Guard g) (l : String) (x : Slot g)
+    (a : Buffer g) (idx : Expr 64 g) :=
+  checkedBase pin l a (guardedBy fact a idx) ++
+    one (.mov (reg .rax) (.regOrMem (indexed pin.base .rax))) ++ assign pin x .rax
+
+/-- A grouped index computation and load need no intervening frame reload.
+Retain the index write, which is observable even if the load faults. -/
+def indexedLoad (pin : Pins g) (opt : Passes) (l : String) :
+    Stmt 64 g → Stmt 64 g → Option Program
+  | .op (.set x value), .op (.load y a (.slot i)) =>
+    if opt.reorder && x == i then
+      some (expr pin opt 0 value ++ assign pin x .rax ++ loadAt pin [] l y a (.slot i))
+    else none
+  | _, _ => none
+
+def op (pin : Pins g) (opt : Passes) (fact : Guard g) (l : String) : Op 64 g → Program
   | .skip => []
   | .set x e => expr pin opt 0 e ++ assign pin x .rax
   | .mulWide hi lo a b =>
@@ -241,11 +289,11 @@ def op (pin : Pins g) (opt : Passes) (l : String) : Op 64 g → Program
     expr pin opt 0 a ++ check l .rax (lit 0) .nz (leave (faultId .zeroCtz)) ++
       one (.tzcnt .rax (reg .rax)) ++ assign pin x .rax
   | .load x a i =>
-    expr pin opt 0 i ++ bounds pin l a ++ one (.mov (reg .rax) (.regOrMem (indexed pin.base .rax))) ++
-      assign pin x .rax
+    expr pin opt 0 i ++ loadAt pin fact l x a i
   | .store a i e =>
     if g.buffers.get a == .ro then leave (faultId .readOnly)
-    else pair pin opt i e ++ bounds pin l a ++ one (.mov (indexed pin.base .rax) (arg .rcx))
+    else pair pin opt i e ++ checkedBase pin l a (guardedBy fact a i) ++
+      one (.mov (indexed pin.base .rax) (arg .rcx))
   | .ret k es => fields pin opt 0 es ++ leave (doneId g k)
 
 def read (pin : Pins g) (opt : Passes) (l : String) (x : Slot g) (k : String)
@@ -264,29 +312,77 @@ def terminal : Stmt 64 g → Bool
 def joinJump (opt : Passes) (a : Stmt 64 g) (dest : String) : Program :=
   if opt.fallthrough && terminal a then [] else jump dest
 
-/-- Labels use the path through the syntax tree. A branch has one join
-and a loop has a single back edge, irrespective of how often it runs. -/
-def stmt (pin : Pins g) (opt : Passes) (loops : String → Passes) (l : String) :
-    Stmt 64 g → Program
-  | .op a => op pin opt (l ++ "ok") a
-  | .read x k es => read pin opt (l ++ "ok") x k es
-  | .seq a b => stmt pin opt loops (l ++ "a") a ++ stmt pin opt loops (l ++ "b") b
-  | .branch p a b =>
-    test pin opt opt.fallthrough (l ++ "t") (l ++ "yes") (l ++ "no") p ++ mark (l ++ "yes") ++
-      stmt pin opt loops (l ++ "a") a ++ joinJump opt a (l ++ "end") ++ mark (l ++ "no") ++
-      stmt pin opt loops (l ++ "b") b ++ mark (l ++ "end")
-  | .loop p a =>
-    let localOpt := loops l
-    mark (l ++ "head") ++
-      test pin localOpt localOpt.fallthrough (l ++ "t") (l ++ "yes") (l ++ "end") p ++
-      mark (l ++ "yes") ++ stmt pin localOpt loops (l ++ "a") a ++
-      jump (l ++ "head") ++ mark (l ++ "end")
-
 def preloadOne (r : Reg64) : Option (Slot g) → Program
   | none => []
   | some x => get r x.val
 
 def preload (pin : Pins g) := preloadOne .r11 pin.first ++ preloadOne .r10 pin.second
+
+/-- Only spill-free caller-save mirrors change at region boundaries. -/
+def repin (src dst : Pins g) : Program := if src = dst then [] else preload dst
+
+def region (outer inner : Pins g) (code : Program) :=
+  repin outer inner ++ code ++ repin inner outer
+
+structure Policy (g : Shape) where
+  loops : String → Passes
+  place : String → Pins g → Pins g
+  guarded : Bool
+  select : Bool
+
+def Plan.policy (plan : Plan) (g : Shape) (root : String) : Policy g where
+  loops label := (plan.regions.lookup (label.drop root.length).toString).getD plan.loops
+  place label pin :=
+    match plan.allocations.lookup (label.drop root.length).toString with
+    | none => pin
+    | some xs => ⟨slotHint g xs[0]?, slotHint g xs[1]?⟩
+  guarded := plan.guarded
+  select := plan.select
+
+/-- Convert two scalar updates to conditional moves. Compute the addition
+before the comparison and keep its result in RDX across the first update. -/
+def selectUpdates (pin : Pins g) (a b x u y v : Slot g) (k : W) : Program :=
+  slotRead pin .rax v ++ one (.add (reg .rax) (lit k)) ++
+    one (.mov (reg .rdx) (arg .rax)) ++
+    slotRead pin .rax a ++ slotRead pin .rcx b ++ one (.cmp (reg .rax) (arg .rcx)) ++
+    slotRead pin .rax x ++ slotRead pin .rcx u ++ one (.cmovcc .c (.low .rax _) (reg .rcx)) ++
+    assign pin x .rax ++ slotRead pin .rax y ++ one (.cmovcc .nc (.low .rax _) (reg .rdx)) ++
+    assign pin y .rax
+
+def selectCode (enabled : Bool) (pin : Pins g) :
+    Test 64 g → Stmt 64 g → Stmt 64 g → Option Program
+  | .lt (.slot a) (.slot b), .op (.set x (.slot u)), .op (.set y (.add (.slot v) (.lit k))) =>
+    if enabled && k.toNat < 128 then some (selectUpdates pin a b x u y v k) else none
+  | _, _, _ => none
+
+/-- Labels use the path through the syntax tree. A branch has one join
+and a loop has a single back edge, irrespective of how often it runs. -/
+def stmt (pin : Pins g) (opt : Passes) (policy : Policy g) (fact : Guard g) (l : String) :
+    Stmt 64 g → Program
+  | .op a => op pin opt fact (l ++ "ok") a
+  | .read x k es => read pin opt (l ++ "ok") x k es
+  | .seq a b =>
+    let pa := policy.place (l ++ "a") pin
+    let pb := policy.place (l ++ "b") pin
+    (indexedLoad pin opt (l ++ "ok") a b).getD (
+      region pin pa (stmt pa opt policy fact (l ++ "a") a) ++
+        region pin pb (stmt pb opt policy (after policy.guarded fact a) (l ++ "b") b))
+  | .branch p a b =>
+    let pa := policy.place (l ++ "a") pin
+    let pb := policy.place (l ++ "b") pin
+    (selectCode policy.select pin p a b).getD (
+      test pin opt opt.fallthrough (l ++ "t") (l ++ "yes") (l ++ "no") p ++ mark (l ++ "yes") ++
+      region pin pa (stmt pa opt policy (guardOf policy.guarded p) (l ++ "a") a) ++
+      joinJump opt a (l ++ "end") ++ mark (l ++ "no") ++
+      region pin pb (stmt pb opt policy [] (l ++ "b") b) ++ mark (l ++ "end"))
+  | .loop p a =>
+    let localOpt := policy.loops l
+    let pa := policy.place (l ++ "a") pin
+    mark (l ++ "head") ++
+      test pin localOpt localOpt.fallthrough (l ++ "t") (l ++ "yes") (l ++ "end") p ++
+      mark (l ++ "yes") ++
+      region pin pa (stmt pa localOpt policy (guardOf policy.guarded p) (l ++ "a") a) ++
+      jump (l ++ "head") ++ mark (l ++ "end")
 
 def enter (pin : Pins g) :=
   one (.mov (reg .r8) (arg .rdx)) ++ one (.mov (reg .r9) (lit 0)) ++ preload pin
@@ -296,10 +392,8 @@ lowering keeps a defensive status-zero exit. -/
 def compileWith (plan : Plan) (name : String) (e : Entry 64 g) : Program :=
   let pin := plan.allocate g
   let root := ".L" ++ name ++ "_"
-  let loops := fun label : String =>
-    (plan.regions.lookup (label.drop root.length).toString).getD plan.loops
   mark name ++ enter pin ++
-    stmt pin plan.outer loops root e.body ++
+    stmt pin plan.outer (plan.policy g root) [] root e.body ++
     (if plan.outer.fallthrough then [] else leave 0)
 
 /-- The standard lowering. Use `Plan.baseline` to reproduce the spill-every-pair emitter. -/

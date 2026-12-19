@@ -61,8 +61,60 @@ def examples():
         ["find", "scan", "loop"], ["promote", "scan", "guard"], ["pin", "2"]])
 
 
+def adaptive(trees):
+    """Use Lean's data flow and structural matches to propose lowering combinations."""
+    for entry, rows in trees.items():
+        def recipe(name, steps):
+            return dict(entry=entry, name="p97_" + name, steps=steps)
+
+        loops = [r for r in rows if "loop" in r["find"]]
+        global_pins = rows[0]["allocation"]
+        # A fixed allocation captures reuse across short loops. Test regional
+        # borrowing separately when at least one loop has a different ranking.
+        common = [["guarded"], ["defaults", "compact", "compact"]]
+        yield recipe("global", common + [["allocate"]])
+        if any(r["allocation"] != global_pins for r in loops):
+            yield recipe("regional", common + [["allocate"], ["allocate-loops"]])
+        scan = next((r for r in loops if r["loads"] and "guard" in r["roles"]
+                     and "search" not in r["find"]), None)
+        if scan:
+            key = str(scan["find"]["loop"])
+            yield recipe("guard", [["find", "scan", "loop", key],
+                                   ["promote", "scan", "guard"], ["allocate"], ["guarded"]])
+            if scan["stores"]:
+                # Pin the loop counter and an actual load index. Both can be
+                # reused by the stores even when the two addresses alias.
+                guard = scan["roles"]["guard"]
+                indices = {i for row in rows if "load" in row["find"] for i in row["reads"]}
+                for i in sorted(indices - {guard}):
+                    yield recipe(f"swap_{i}", [["pin", str(guard)], ["pin", str(i)], ["guarded"]])
+        for r in loops:
+            if "search" not in r["find"]:
+                continue
+            index = str(r["find"]["search"])
+            find = [["find", "bs", "search", index]]
+            body = next(row for row in rows if row["path"] == r["path"] + "a")
+            fuse = [["find", "body", "seq", str(body["find"]["seq"])], ["group", "body"]]
+            for a, b in [("lo", "hi"), ("mid", "pivot"), ("mid", "lo")]:
+                pins = [["promote", "bs", a], ["promote", "bs", b]]
+                steps = find + pins + [["lower", "bs", "compact"]]
+                if r["roles"]["lo"] in (r["roles"][a], r["roles"][b]):
+                    yield recipe(f"compact_{index}_{a}_{b}", steps)
+                yield recipe(f"select_{index}_{a}_{b}", steps + [["select"]])
+                yield recipe(f"fuse_{index}_{a}_{b}", steps + fuse + [["select"]])
+            yield recipe(f"borrow_{index}", find + [["allocate"], ["allocate", "bs"],
+                                                     ["lower", "bs", "compact"], ["select"]])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
+    parser.add_argument("--expanded", action="store_true", help="add dataflow-guided schedules")
     args = parser.parse_args()
-    print(json.dumps(inspect(args.inspect) if args.inspect else list(examples()), indent=2))
+    if args.inspect:
+        result = inspect(args.inspect)
+    else:
+        result = list(examples())
+        if args.expanded:
+            result.extend(adaptive(inspect("all")))
+    print(json.dumps(result, indent=2))

@@ -4,9 +4,10 @@
 import argparse
 import csv
 import gzip
+import json
 from math import ceil, comb
 from pathlib import Path
-from statistics import median
+from statistics import geometric_mean, median
 
 
 def interval(xs):
@@ -35,6 +36,41 @@ def groups(path):
     return results
 
 
+def schedule_report(path):
+    """Report only hold-out pairs from a saved comparison. Keep entry weights equal."""
+    def read(name):
+        return json.loads((path / (name + ".json")).read_text())
+
+    run, choices, scores = read("run"), read("comparison"), read("scores")
+    n = run["rounds_per_split"]
+    elapsed = {}
+    with gzip.open(path / "rounds.csv.gz", "rt") as file:
+        for r in csv.DictReader(file):
+            key = r["entry"], r["workload"], r["plan"], int(r["round"])
+            if key in elapsed:
+                raise ValueError(f"duplicate result {key}")
+            elapsed[key] = int(r["elapsed_ns"])
+    print(f'{run["timing"]}, {n} held-out rounds, control {run.get("control", "fixed")}')
+    print("entry           control/pick  baseline/pick  pick/clang  selected bytes")
+    totals, size = [], 0
+    for entry, result in choices.items():
+        pick = result["selected"]
+
+        def ratio(a, b):
+            return geometric_mean(median(elapsed[entry, w, a, i] / elapsed[entry, w, b, i]
+                                         for i in range(n, 2*n)) for w in result["workloads"])
+
+        row = (ratio(result["control"], pick), ratio("baseline", pick), ratio(pick, "clang"))
+        if abs(row[0] - result["speedup"]) > 1e-10:
+            raise ValueError(f"paired ratios disagree for {entry}")
+        count = scores[entry][pick]["bytes"]
+        size += count
+        totals.append(row)
+        print(f"{entry:15} {row[0]:12.3f} {row[1]:14.3f} {row[2]:11.3f} {count:15}")
+    a, b, c = map(geometric_mean, zip(*totals))
+    print(f"{'geomean':15} {a:12.3f} {b:14.3f} {c:11.3f} {size:15} total")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", nargs="?", type=Path,
@@ -43,6 +79,10 @@ def main():
     parser.add_argument("--other", default="tuned")
     parser.add_argument("--cost", type=int, choices=[0, 1, 8])
     args = parser.parse_args()
+    if (args.directory / "comparison.json").is_file():
+        if args.base != "kuno" or args.other != "tuned" or args.cost is not None:
+            parser.error("schedule comparisons take their choices from comparison.json")
+        return schedule_report(args.directory)
     print(f"{args.base} / {args.other}  (nanoseconds and 64-bit words per complete call)")
     print("workload          cost    base     other   ratio   95% interval     words    setup ns  payback")
     found = False

@@ -1,0 +1,216 @@
+[
+  {
+    "entry": "gcc_pair",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p97_regional",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p97_swap_2",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p97_swap_6",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p97_guard",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_fuse_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  }
+]

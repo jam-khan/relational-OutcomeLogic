@@ -32,7 +32,7 @@ private theorem miss {x : Slot g} {slot : Option (Slot g)} {u v : W}
 theorem Span.assign {x : Slot g} {r : Reg64} {v : W}
     (h : Span p i j (Compiler.assign pin x r)) (iv : Inv pin e st s) (hv : val s r = v)
     (next : ∀ t, Inv pin e { st with store := st.store.put x v } t →
-      (val t .rax = val s .rax ∧ val t .rdx = val s .rdx) → Go p j t P) : Go p i s P := by
+      (val t .rax = val s .rax ∧ val t .rdx = val s .rdx ∧ t.status = s.status) → Go p j t P) : Go p i s P := by
   subst v
   obtain ⟨_, h, b⟩ := h.cut
   obtain ⟨_, store, a⟩ := h.cut
@@ -43,22 +43,48 @@ theorem Span.assign {x : Slot g} {r : Reg64} {v : W}
     split at b
     · rename_i hb
       apply b.mov
-      refine next _ ⟨iv.1, iv.2.1.put x _, hit ha, ?_⟩ ⟨rfl, rfl⟩
+      refine next _ ⟨iv.1, iv.2.1.put x _, hit ha, ?_⟩ ⟨rfl, rfl, rfl⟩
       cases r <;> exact hit hb
     · rename_i hb
       rw [b.empty]
-      exact next _ ⟨iv.1, iv.2.1.put x _, hit ha, miss hb iv.2.2.2⟩ ⟨rfl, rfl⟩
+      exact next _ ⟨iv.1, iv.2.1.put x _, hit ha, miss hb iv.2.2.2⟩ ⟨rfl, rfl, rfl⟩
   · rename_i ha
     rw [a.empty]
     split at b
     · rename_i hb
       apply b.mov
-      exact next _ ⟨iv.1, iv.2.1.put x _, miss ha iv.2.2.1, hit hb⟩ ⟨rfl, rfl⟩
+      exact next _ ⟨iv.1, iv.2.1.put x _, miss ha iv.2.2.1, hit hb⟩ ⟨rfl, rfl, rfl⟩
     · rename_i hb
       rw [b.empty]
-      exact next _ ⟨iv.1, iv.2.1.put x _, miss ha iv.2.2.1, miss hb iv.2.2.2⟩ ⟨rfl, rfl⟩
+      exact next _ ⟨iv.1, iv.2.1.put x _, miss ha iv.2.2.1, miss hb iv.2.2.2⟩ ⟨rfl, rfl, rfl⟩
 
-theorem Span.op {a : Op 64 g} (h : Span p i j (Compiler.op pin opt l a))
+theorem Span.loadAt {x : Slot g} {a : Buffer g} {idx : Expr 64 g} {fact : Guard g}
+    (h : Span p i j (Compiler.loadAt pin fact l x a idx)) (safe : ValidGuard fact st)
+    (iv : Inv pin e st s) (ha : st.active = true) (hx : val s .rax = idx.eval st.store)
+    (next : Boundary pin e { st with store := (Op.load x a idx).eval st.store } p j P) :
+    Go p i s P := by
+  obtain ⟨_, h, hp⟩ := h.cut
+  obtain ⟨_, hc, hf⟩ := h.cut
+  apply hc.checkedBase (k := j) iv safe hx
+  · intro bound t' ht' ax _ base
+    rw [hx] at bound
+    have someVal := Array.getElem?_eq_getElem bound
+    simp only [Op.eval, someVal] at next
+    have readCell := ht'.2.1.data a _ _ someVal
+    simp only [Env.addr, BitVec.ofNat_toNat, BitVec.setWidth_eq] at readCell
+    rw [← congrArg (index (e.base a)) (ax.trans hx), ← base] at readCell
+    refine hf.fetch (x := st.store.mem[a.val][(idx.eval st.store).toNat]) ?_ ?_
+    · exact readCell
+    refine hp.assign (x := x) (e := e) (st := st) ?_ rfl ?_
+    · exact ht'
+    exact fun u hu _ => next.resume ha u hu
+  · intro bound
+    rw [hx] at bound
+    simp only [Op.eval, Array.getElem?_eq_none (Nat.le_of_not_gt bound)] at next
+    exact next
+
+theorem Span.op {a : Op 64 g} {fact : Guard g}
+    (h : Span p i j (Compiler.op pin opt fact l a)) (safe : ValidGuard fact st)
     (iv : Inv pin e st s) (ha : st.active = true) (hd : opDepth a ≤ e.cap)
     (next : Boundary pin e { st with store := a.eval st.store } p j P) : Go p i s P := by
   cases a with
@@ -112,7 +138,7 @@ theorem Span.op {a : Op 64 g} (h : Span p i j (Compiler.op pin opt l a))
       · exact ht
       intro u hu eq
       refine hr.assign (x := r) hu (v := a.eval st.store % b.eval st.store) ?_ ?_
-      · rw [eq.2]
+      · rw [eq.2.1]
         rfl
       exact fun z hz' _ => next.resume ha z hz'
     · intro z
@@ -140,28 +166,9 @@ theorem Span.op {a : Op 64 g} (h : Span p i j (Compiler.op pin opt l a))
       simp only [Op.eval, nb, beq_self_eq_true, ↓reduceIte] at next
       exact next
   | load x a idx =>
-    obtain ⟨_, h, hp⟩ := h.cut
-    obtain ⟨_, h, hf⟩ := h.cut
-    obtain ⟨_, he, hc⟩ := h.cut
+    obtain ⟨_, he, hl⟩ := h.cut
     apply evalExpr opt idx st (Nat.zero_add _ ▸ hd) he iv
-    intro t ht _ hx
-    apply hc.bounds (k := j) ht
-    · intro bound t' ht' ax _ base
-      rw [hx] at bound
-      have someVal := Array.getElem?_eq_getElem bound
-      simp only [Op.eval, someVal] at next
-      have readCell := ht'.2.1.data a _ _ someVal
-      simp only [Env.addr, BitVec.ofNat_toNat, BitVec.setWidth_eq] at readCell
-      rw [← congrArg (index (e.base a)) (ax.trans hx), ← base] at readCell
-      refine hf.fetch (x := st.store.mem[a.val][(idx.eval st.store).toNat]) ?_ ?_
-      · exact readCell
-      refine hp.assign (x := x) (e := e) (st := st) ?_ rfl ?_
-      · exact ht'
-      exact fun u hu _ => next.resume ha u hu
-    · intro bound
-      rw [hx] at bound
-      simp only [Op.eval, Array.getElem?_eq_none (Nat.le_of_not_gt bound)] at next
-      exact next
+    exact fun _ ht _ hx => hl.loadAt safe ht ha hx next
   | store a idx b =>
     cases perm : g.buffers.get a with
     | ro =>
@@ -174,7 +181,7 @@ theorem Span.op {a : Op 64 g} (h : Span p i j (Compiler.op pin opt l a))
       obtain ⟨_, hp, hc⟩ := h.cut
       apply hp.pair iv hd
       intro t ht hx hy
-      apply hc.bounds (k := j) ht
+      apply hc.checkedBase (k := j) ht safe hx
       · intro bound t' ht' ax cx base
         rw [hx] at bound
         rw [ite_eq_left bound] at next

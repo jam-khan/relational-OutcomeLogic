@@ -194,13 +194,13 @@ static Word repetitions(const Work *w) {
 
 #ifdef KUNO_SEARCH
 // Every variant in a group implements the same entry and uses the same inputs.
-static void compare(const Work *w, const Group *g, unsigned rounds) {
+static void compare(const Work *w, const Group *g, unsigned rounds, Word start) {
     const Variant *vs = g->variants;
     unsigned count = g->count;
     Word calls = repetitions(w);
     setup(w, 1);
     for (unsigned round = 0; round < rounds; ++round) {
-        Word seed = mix(80000 + round);
+        Word seed = mix(start + round);
         fill(seed, CAP, 1);
         Sample ref = run(w, vs, calls, CAP, seed, 0);
         for (unsigned j = 0; j < count; ++j) {
@@ -214,13 +214,14 @@ static void compare(const Work *w, const Group *g, unsigned rounds) {
 }
 
 int main(int argc, char **argv) {
-    int rounds = argc == 2 ? atoi(argv[1]) : 0;
+    int rounds = argc == 2 || argc == 3 ? atoi(argv[1]) : 0;
+    Word start = argc == 3 ? strtoull(argv[2], NULL, 10) : 80000;
     require(rounds >= 2 && rounds <= 2000, "expected 2 to 2000 rounds");
     puts("entry,workload,plan,round,position,calls,words,elapsed_ns,checksum");
     for (unsigned k = 0; k < sizeof(groups)/sizeof(*groups); ++k)
         for (unsigned i = 0; i < sizeof(workloads)/sizeof(*workloads); ++i)
             if (workloads[i].kind == groups[k].kind)
-                compare(workloads + i, groups + k, rounds);
+                compare(workloads + i, groups + k, rounds, start);
     return 0;
 }
 #else

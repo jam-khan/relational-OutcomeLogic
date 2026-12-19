@@ -186,6 +186,20 @@ theorem evalExpr (opt : Passes) (a : Expr 64 g) (st : State 64 g) (hd : d + dept
     simp only [depth] at hd
     intro p wf i j s P h iv next
     simp only [expr] at h
+    try
+      unfold addCode at h
+      split at h
+      · rename_i r hr
+        split at hr <;> try contradiction
+        obtain ⟨_, hb, hc⟩ := h.cut
+        apply ib (d := d) (by omega) hb iv
+        intro t ht keep hx
+        have src : Source t (arg r) (a.eval st.store) := .inl ⟨r, rfl, resident_value hr ht⟩
+        apply hc.add src
+        intro f
+        refine next _ (by exact ht) (by exact keep) ?_
+        change val t .rax + a.eval st.store = _
+        rw [hx, BitVec.add_comm, Expr.eval]
     apply evalBinary (b := b) (opt := opt) (by omega)
       (ia (d := d+1) (by omega)) (ib (d := d) (by omega)) h iv
     intro k t src hc ht keep hx hy

@@ -23,6 +23,19 @@ if command -v clang >/dev/null 2>&1; then
     -o .lake/build/kuno-compiled-x64.o
   clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-pack-x64.S \
     -o .lake/build/kuno-pack-x64.o
+  clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-vector-x64.S \
+    -o .lake/build/kuno-vector-x64.o
+  case "$(uname -sm)" in
+    "Darwin arm64"|"Linux x86_64"|"Linux aarch64")
+      vector_sources=(bench/vector.c)
+      if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
+        vector_sources+=(.lake/build/kuno-vector-x64.o)
+      fi
+      clang -std=c11 -O3 -Wall -Werror "${vector_sources[@]}" \
+        -o .lake/build/kuno-vector-bench
+      .lake/build/kuno-vector-bench --check
+      ;;
+  esac
   clang -target x86_64-unknown-linux-gnu -O3 -std=c11 -ffreestanding -Wall -Werror \
     -I.lake/build -c clients/epoch.c -o .lake/build/kuno-epoch.o
   if command -v objdump >/dev/null 2>&1; then
@@ -32,11 +45,12 @@ if command -v clang >/dev/null 2>&1; then
         python3 bench/stress.py
         # Exercise the selector and reproduce the object from just the saved choices.
         plans=.lake/build/check-plans
-        python3 bench/schedules.py > .lake/build/check-schedules.json
+        python3 bench/schedules.py --expanded > .lake/build/check-schedules.json
         python3 bench/optimize.py --schedules .lake/build/check-schedules.json \
-          --objective size --output "$plans"
+          --control phase9 --objective size --output "$plans"
         python3 bench/optimize.py --apply "$plans/selection.json" --output "$plans/replay"
         cmp "$plans/selected.o" "$plans/replay/selected.o"
+        python3 bench/assembly.py --object "$plans/selected.o" --output "$plans/assembly"
         ;;
     esac
   fi

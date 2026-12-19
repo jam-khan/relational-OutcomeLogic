@@ -20,6 +20,7 @@ private def number (s : String) : Except String Nat := do
 
 private def passes : String → Except String Passes
   | "fast" => pure {}
+  | "compact" => pure { reorder := true }
   | "baseline" => pure Plan.baseline.outer
   | "branch" => pure { direct := false }
   | "direct" => pure { fallthrough := false }
@@ -32,7 +33,14 @@ def parseCommand : List String → Except String Command
   | ["unroll", key] => pure (.edit key .unroll)
   | ["group", key] => pure (.edit key .group)
   | ["swap", key] => pure (.edit key .swap)
+  | ["dead", key] => pure (.edit key .dead)
+  | ["hoist", key] => pure (.edit key .hoist)
   | ["forward", key] => pure (.edit key .forward)
+  | ["allocate"] => pure .allocate
+  | ["allocate", key] => pure (.allocateAt key)
+  | ["allocate-loops"] => pure .allocateLoops
+  | ["guarded"] => pure .guarded
+  | ["select"] => pure .select
   | ["pin", i] => do return .pin (← number i)
   | ["promote", key, role] => pure (.promote key role)
   | ["lower", key, opt] => do return .lower key (← passes opt)
@@ -53,7 +61,9 @@ def Recipe.script (r : Recipe) : Except String Script := do
 def inspectTree {g : Lang.Shape} (tree : Code g) : Json := Id.run do
   let mut rows := #[]
   let mut counts : List String := []
+  let ranges := flow [] [] tree
   for (p, c) in walk [] tree do
+    let (before, after) := (ranges.lookup p).getD ([], [])
     let info := effects c
     let patterns := [kind c] ++ if (searchRoles c).isSome then ["search"] else []
     let queries := Json.mkObj (patterns.map fun pat => (pat, toJson (counts.count pat)))
@@ -61,6 +71,8 @@ def inspectTree {g : Lang.Shape} (tree : Code g) : Json := Id.run do
     rows := rows.push (Json.mkObj [
       ("path", toJson (pathString p)), ("find", queries),
       ("roles", Json.mkObj ((roles c).map fun (r, i) => (r, toJson i))),
+      ("liveIn", toJson before), ("liveOut", toJson after),
+      ("allocation", toJson (allocateSlots c)),
       ("reads", toJson info.reads), ("writes", toJson info.writes),
       ("loads", toJson info.loads), ("stores", toJson info.stores),
       ("tape", toJson info.tape), ("mayFault", toJson info.fault),

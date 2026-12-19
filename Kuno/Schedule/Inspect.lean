@@ -29,7 +29,7 @@ def Effects.merge (a b : Effects) : Effects where
 private def reads (es : List (Expr 64 g)) : List Nat :=
   ((es.flatMap inputs).map Fin.val).eraseDups
 
-private def guardReads : Test 64 g → List Nat
+def guardReads : Test 64 g → List Nat
   | .lt a b | .eq a b => reads [a, b]
   | .neg t => guardReads t
   | .both p q => (guardReads p ++ guardReads q).eraseDups

@@ -1,0 +1,46 @@
+{
+  "seed_start": 97000,
+  "control": "phase9",
+  "objective": "speed",
+  "timing": "ARM64 translation (experimental)",
+  "rounds_per_split": 32,
+  "workloads": null,
+  "plans": null,
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "candidates": 225,
+  "entry_points": [
+    "gcc_bound",
+    "cached_bound",
+    "gcc_pair",
+    "mul_pair",
+    "gcc_shuffle",
+    "mul_shuffle",
+    "weighted",
+    "inverse",
+    "speculative",
+    "spec_cdf",
+    "spec_reuse"
+  ],
+  "duplicates": {
+    "kuno_gen_spec_cdf__sched_p97_compact_0_lo_hi": "sched_p97_global",
+    "kuno_gen_spec_cdf__sched_p97_borrow_0": "sched_p97_select_0_lo_hi",
+    "kuno_gen_spec_reuse__sched_p97_compact_0_lo_hi": "sched_p97_global",
+    "kuno_gen_spec_reuse__sched_p97_borrow_0": "sched_p97_select_0_lo_hi",
+    "kuno_gen_weighted__sched_p97_compact_0_lo_hi": "sched_p97_global",
+    "kuno_gen_weighted__sched_p97_borrow_0": "sched_p97_select_0_lo_hi"
+  },
+  "image_sha256": "a9a88b38d96f347de5f81732aba757c0ec34aa6930c452e29b464af138011a6f",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "sha256": {
+    "kuno-plans.jsonl": "908fa00197283a0132609972ab531584debd6b8d4850f8a4e478db3e14312141",
+    "kuno-ports.h": "4411a873340c01919fa5d3ead442d9463f862c7bc51a1a1a5d86847c47b996a3",
+    "kernels.c": "d476f077c723d7093a37690e92ad8590d9d44dbeee7b283b7cdc582222aeadd4",
+    "kernels.h": "33d1e061a8382bbb9f88919973d5bd69cbb9e99d0f2e5d12294b56bf326e8ac0",
+    "measure.c": "339d5b81109130f187cf444c39e839fd541d70ebc18404eaac6d59c3d22d07ca",
+    "arm64.py": "b57de39bfa6d5f72fef8a04776b01c0d4d5f50b120c9b2305b29f61c002e62a6",
+    "run.py": "0f850c1bd5992a8738483ec6085a3f410df4e947e0bfe83dc4bf43e1478dd7b6",
+    "optimize.py": "9ba8d3db61d9ac1495119db80247b3ecb31eb107f937d0616598d58202e9d87c",
+    "schedules.py": "0aeab0e9c093aeaa2618d3f7453531915ec791ecf1e37a84889833d5e5c0b8eb",
+    "schedules.json": "0eac4107e128cbc6ecbd99c1c522702bbb97c2eb504cc3c308d750c4013082ec"
+  }
+}

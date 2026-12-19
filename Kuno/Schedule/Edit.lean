@@ -1,4 +1,4 @@
-import Kuno.Schedule.Rewrite
+import Kuno.Schedule.Motion
 
 /-! Addressing and checked local rewrites. A path is relative to the current
 tree. Keep a named cursor across edits to follow the same occurrence. -/
@@ -15,7 +15,7 @@ inductive Side where
 abbrev Path := List Side
 
 inductive Action where
-  | peel | unroll | group | swap | forward
+  | peel | unroll | group | swap | forward | dead | hoist
   deriving BEq, Repr
 
 structure Edit where
@@ -36,6 +36,12 @@ def lookup : Code g → Path → Option (Code g)
 track its first copy. Grouping destroys one internal sequence node. -/
 def Action.forwardPath (act : Action) (path : Path) : Except String Path :=
   match act, path with
+  | .dead, .left :: _ => throw "dead would destroy a named write"
+  | .dead, .right :: r => pure r
+  | .hoist, [] => pure [.left, .right]
+  | .hoist, [.body] => throw "hoist would destroy a named sequence"
+  | .hoist, .body :: .left :: r => pure (.left :: .left :: r)
+  | .hoist, .body :: .right :: r => pure (.left :: .right :: .body :: r)
   | .peel, r => pure (.left :: .right :: r)
   | .unroll, .body :: r => pure (.body :: .left :: r)
   | .group, .left :: r => pure (.left :: .left :: r)
@@ -73,15 +79,45 @@ private def loads (x y : Slot g) (a b : Buffer g) (i j : Expr 64 g) :
     else throw "load indices differ"
   else throw "loads address different buffers"
 
+private def kill (x y : Slot g) (a b : Expr 64 g) :
+    Except String (Change (.seq (.op (.set x a)) (.op (.set y b)))) := do
+  if eq : x = y then
+    if live : x ∈ inputs b then throw "replacement reads the old slot"
+    else return eq ▸ (⟨_, deadSet (a := a) live⟩ :
+      Change (.seq (.op (.set x a)) (.op (.set x b))))
+  else throw "assignments write different slots"
+
+private def stored (a b : Buffer g) (i j v : Expr 64 g) (x : Slot g) :
+    Except String (Change (.seq (.op (.store a i v)) (.op (.load x b j)))) := do
+  if eq : a = b then
+    if same : i = j then
+      return eq ▸ same ▸ (⟨_, forwardStore x a i v⟩ :
+        Change (.seq (.op (.store a i v)) (.op (.load x a i))))
+    else throw "store and load indices differ"
+  else throw "store and load address different buffers"
+
+private def motion (p : Test 64 g) (x : Slot g) (e : Expr 64 g) (body : Code g) :
+    Except String (Change (.loop p (.seq (.op (.set x e)) body))) := do
+  if guard : x ∈ testInputs p then throw "loop guard reads the destination"
+  else if self : x ∈ inputs e then throw "assignment depends on its own destination"
+  else if clean : ∀ y ∈ writes body, y ∉ x :: inputs e then
+    return ⟨_, hoist guard self clean⟩
+  else throw "loop changes the destination or an input"
+
 def Action.run (act : Action) (c : Code g) : Except String (Change c) :=
   match c, act with
   | .loop p a, .peel => pure ⟨_, Schedule.peel p a⟩
   | .loop p a, .unroll => pure ⟨_, Schedule.unroll p a⟩
   | .seq a (.seq b d), .group => pure ⟨_, Schedule.group a b d⟩
   | .seq (.op (.set x a)) (.op (.set y b)), .swap => swapSets x y a b
+  | .seq (.op (.set x a)) (.op (.set y b)), .dead => kill x y a b
+  | .loop p (.seq (.op (.set x e)) body), .hoist => motion p x e body
+  | .seq (.op (.store a i v)) (.op (.load x b j)), .forward => stored a b i j v x
   | .seq (.op (.load x a i)) (.op (.load y b j)), .forward => loads x y a b i j
   | _, .swap => throw "swap requires two scalar assignments. Group adjacent assignments first"
-  | _, .forward => throw "forward requires two adjacent loads"
+  | _, .forward => throw "forward requires a load or store followed by a load"
+  | _, .dead => throw "dead requires two adjacent scalar assignments"
+  | _, .hoist => throw "hoist requires a loop starting with a scalar assignment"
   | _, .group => throw "group requires a right-nested sequence"
   | _, _ => throw "expected a loop"
 

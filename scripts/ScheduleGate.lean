@@ -88,6 +88,56 @@ private def checkLegality : IO Unit := do
   bad (parseCommand ["remove_check", "mem"]) "unknown command"
   bad (parseCommand ["find","x","load","-1"]) "unsigned"
 
+private def loopEntry : Entry 64 { trialShape with requests := [("More", 1)] } where
+  body := .seq (.loop (.lt (.slot i) (.len a))
+    (block [.op (.set x (.add (.len a) (.lit 1))), .read y "More" [.slot x],
+      .op (.set i (.add (.slot i) (.lit 1)))])) (done "OK" [.slot i])
+  checked := by rfl
+
+private def checkEdits : IO Unit := do
+  let change ← IO.ofExcept (Kuno.Schedule.run loopEntry [
+    .find "loop" "loop" 0, .find "init" "set" 0, .find "read" "read" 0,
+    .allocateAt "loop", .edit "loop" .hoist, .promote "init" "dst"])
+  unless change.plan.cache == some 1 && change.plan.allocations.map Prod.fst == ["aab"] do
+    throw (IO.userError "lost a cursor through guarded motion")
+  for n in [0,1,3] do
+    for tape in [[], [3], [3,0,9]] do
+      let buf := #[Array.replicate n 0]
+      let old := loopEntry.run 64 [0] tape buf
+      unless old.isSome && change.entry.run 64 [0] tape buf == old do
+        throw (IO.userError "hoist changed a zero-trip loop or checkpoint")
+  let loop (guard : Slot trialShape) (v : Expr 64 trialShape) (dst : Slot trialShape) : Code _ :=
+    .loop (.lt (.slot guard) (.len a))
+      (.seq (.op (.set x v)) (.op (.set dst (.lit 2))))
+  bad (Action.hoist.run (loop x (.slot i) y)) "guard"
+  bad (Action.hoist.run (loop i (.slot x) y)) "depends"
+  bad (Action.hoist.run (loop i (.slot y) y)) "changes"
+  bad (Action.hoist.run (loop i (.slot i) x)) "changes"
+  let pair (z : Slot trialShape) (value : Expr 64 trialShape) : Code _ :=
+    .seq (.op (.set x (.lit 11))) (.op (.set z value))
+  let killed ← IO.ofExcept (Action.dead.run (pair x (.slot i)))
+  unless kind killed.out == "set" do throw (IO.userError "dead write still present")
+  bad (Action.dead.run (pair x (.slot x))) "reads"
+  bad (Action.dead.run (pair y (.slot i))) "different"
+  bad (Action.dead.forwardPath [.left]) "destroy"
+  let forward ← IO.ofExcept (Action.forward.run
+    (.seq (.op (.store a (.slot i) (.len a))) (.op (.load x a (.slot i)))))
+  unless (effects forward.out).loads.isEmpty && (effects forward.out).stores == [0] do
+    throw (IO.userError "store forwarding failed")
+  bad (Action.forward.run (.seq (.op (.store a (.slot i) (.lit 7)))
+    (.op (.load x a (.slot y))))) "indices"
+
+private def checkAllocation : IO Unit := do
+  let cycle : Code trialShape := .loop (.lt (.slot i) (.lit 16))
+    (.seq (.op (.set i (.slot x))) (.op (.set x (.slot y))))
+  unless (liveIn cycle []).mergeSort == [0, 1, 2] do
+    throw (IO.userError "back edge missed a loop-carried read")
+  unless liveIn independentSets.body [] == [0] do throw (IO.userError "live-in kill failed")
+  let c ← IO.ofExcept (Kuno.Schedule.run weighted [.allocate, .allocateLoops, .select])
+  unless c.plan.allocations.length == 2 && c.plan.select do
+    throw (IO.userError "allocation missed loop regions")
+  bad (Kuno.Schedule.run weighted [.find "set" "set" 0, .allocateAt "set"]) "loop"
+
 private def checkLaw : IO Unit := do
   bad (Pack.select 2 true []) "public cursor"
   bad (Pack.select 1 false []) "two words"
@@ -107,5 +157,7 @@ private def checkLaw : IO Unit := do
 def main : IO Unit := do
   checkCursors
   checkLegality
+  checkEdits
+  checkAllocation
   checkLaw
-  IO.println "Schedules checked: cursor forwarding, dependency rejection, load faults and packing"
+  IO.println "Schedules checked: cursors, data flow, motion, guarded edits, faults and packing"

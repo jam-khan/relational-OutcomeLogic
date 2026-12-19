@@ -89,7 +89,7 @@ def declarations(plans):
     return "\n".join([*lines, "static const Group groups[] = {", *groups, "};", ""])
 
 
-def measure(out, plans, image, rounds):
+def measure(out, plans, image, rounds, seed):
     (out / "candidates.h").write_text(declarations(plans))
     if platform.machine() in ("arm64", "aarch64"):
         target = "ARM64 translation (experimental)"
@@ -113,7 +113,7 @@ def measure(out, plans, image, rounds):
     replay(groups, objects, out)
     subprocess.run([*CC, "-I", out, "-DKUNO_SEARCH", HERE / "measure.c", *objects,
                     "-o", out / "compare"], check=True)
-    data = subprocess.check_output([out / "compare", str(2 * rounds)])
+    data = subprocess.check_output([out / "compare", str(2 * rounds), str(seed)])
     (out / "rounds.csv.gz").write_bytes(gzip.compress(data, mtime=0))
     times = {}
     for r in csv.DictReader(io.StringIO(data.decode())):
@@ -154,6 +154,18 @@ def search(args, catalog):
     unknown = set(args.plans or []) - {p for _, p in plans}
     if unknown:
         raise ValueError(f"unavailable plans: {sorted(unknown)}")
+    # Keep the original control pool intact. A new tactic that emits an
+    # existing body should not get a second chance to win on timing noise.
+    duplicates = {}
+    if args.control == "phase9":
+        bodies = {(e, r["assembly"]): p for (e, p), r in plans.items()
+                  if not p.startswith("sched_p97_")}
+        for (e, p), record in list(plans.items()):
+            if p.startswith("sched_p97_"):
+                old = bodies.setdefault((e, record["assembly"]), p)
+                if old != p:
+                    duplicates[names(e, p)] = old
+                    del plans[e, p]
     image = functions(plans)
     assemble(image, out / "candidates.S")
     sizes = dict(text_sizes(out / "candidates.o"))
@@ -161,7 +173,7 @@ def search(args, catalog):
         raise ValueError("could not read candidate symbol sizes")
     target, times = None, {}
     if args.objective == "speed":
-        target, times = measure(out, plans, image, args.rounds)
+        target, times = measure(out, plans, image, args.rounds, args.seed)
     elif args.workloads:
         raise ValueError("--workloads needs --objective speed")
     unknown = set(args.workloads or []) - {w for _, _, w, _ in times}
@@ -185,7 +197,8 @@ def search(args, catalog):
         pick = choose(choices)
         if args.schedules and target:
             # The control gets the same training rounds, objective and tie break.
-            old = choose({p: v for p, v in choices.items() if not p.startswith("sched_")})
+            exclude = "sched_p97_" if args.control == "phase9" else "sched_"
+            old = choose({p: v for p, v in choices.items() if not p.startswith(exclude)})
             paired = {w: median(times[entry, old, w, i] / times[entry, pick, w, i]
                                 for i in range(args.rounds, 2 * args.rounds)) for w in workloads}
             comparison[entry] = dict(control=old, selected=pick, workloads=paired,
@@ -201,13 +214,14 @@ def search(args, catalog):
         sources.extend([HERE / "schedules.py", args.schedules])
     if comparison:
         saved = geometric_mean(v["speedup"] for v in comparison.values())
-        print(f"Paired speedup over tuning without schedules: {saved:.3f}x")
+        print(f"Paired speedup over {args.control}: {saved:.3f}x")
         save(out / "comparison.json", comparison)
     save(out / "scores.json", scores)
     save(out / "run.json", {
-        "objective": args.objective, "timing": target, "rounds_per_split": args.rounds if target else 0,
+        "seed_start": args.seed if target else None,
+        "control": args.control, "objective": args.objective, "timing": target, "rounds_per_split": args.rounds if target else 0,
         "workloads": args.workloads, "plans": args.plans, "platform": platform.platform(),
-        "candidates": len(plans), "entry_points": entries,
+        "candidates": len(plans), "entry_points": entries, "duplicates": duplicates,
         "image_sha256": hashlib.sha256((out / "candidates.S").read_bytes()).hexdigest(),
         "compiler": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
         "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}})
@@ -221,13 +235,18 @@ def main():
     mode.add_argument("--apply", type=Path, help="rebuild a saved selection without timing")
     mode.add_argument("--objective", choices=["speed", "size"], help="default: speed")
     parser.add_argument("--schedules", type=Path, help="check agent recipes in Lean and add them to the search")
+    parser.add_argument("--control", choices=["fixed", "phase9"], default="fixed",
+                        help="compare against fixed plans or all plans except sched_p97_*")
     parser.add_argument("--native-x64", action="store_true", help="require an x86-64 Linux timing host")
     parser.add_argument("--only", choices=CONTRACTS, nargs="+", help="limit exported entries")
     parser.add_argument("--plans", nargs="+", help="limit search plans, always including baseline")
     parser.add_argument("--workloads", nargs="+", help="score only these benchmark cases")
+    parser.add_argument("--seed", type=int, default=80000, help="first input seed before mixing")
     parser.add_argument("--rounds", type=int, help="paired rounds per split (default: 16)")
     parser.add_argument("--output", type=Path, default=BUILD / "plans")
     args = parser.parse_args()
+    if not 0 <= args.seed <= (1 << 64) - 2000:
+        parser.error("--seed must leave room for 2000 unsigned 64-bit seeds")
     if args.native_x64 and (sys.platform != "linux" or platform.machine() != "x86_64"):
         parser.error("--native-x64 requires an x86-64 Linux host")
     if args.apply:

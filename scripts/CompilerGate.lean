@@ -2,6 +2,7 @@ import Kuno.Schedule.Recipe
 import Kuno.Schedule.Pack
 import Kuno.Lang.Tuned
 import Kuno.X64.Program
+import Kuno.X64.Vector
 import Kraken.X64.PrintATT
 
 /-! Differential execution with independent hand translations. The extra
@@ -331,6 +332,32 @@ private def stress : Entry 64 stressShape where
     (.op (.ret "Other" []))
   checked := by rfl
 
+-- When the index changes, neither the original guard nor a successful
+-- load justifies indexing the other buffer or the same one at a new slot value.
+private def reindex : Entry 64 stressShape where
+  body := .branch (.lt (.slot i%0) (.len i%0))
+    (block [.op (.load i%0 i%0 (.slot i%0)), .op (.load i%1 i%0 (.slot i%0)),
+      .op (.store i%1 (.slot i%0) (.slot i%1)), done "OK" [.slot i%0, .slot i%1]])
+    (done "Other" [])
+  checked := by rfl
+
+private def aliasSelect : Entry 64 stressShape where
+  body := block [.op (.set i%1 (.lit 10)),
+    .branch (.lt (.slot i%0) (.slot i%1)) (.op (.set i%0 (.slot i%1)))
+      (.op (.set i%0 (.add (.slot i%0) (.lit 1)))),
+    done "OK" [.slot i%0, .slot i%1]]
+  checked := by rfl
+
+private def checkOptimizations : IO Unit := do
+  let tests := [kernel "alias_select" aliasSelect
+      ([0, 9, 10, top].map fun x => {args := [x], buffers := [[], []]}),
+    kernel "reindex" reindex
+      ([0, 1, 2, 3, top].map fun x => {args := [x], buffers := [[2, top, 0], [3]]})]
+  for k in tests do
+    for c in k.trials do
+      let plan : Plan := { guarded := true, select := true, cache := some 0, second := some 1 }
+      let _ ← IO.ofExcept (checkCompiled k c plan)
+
 private def zeroCount : Entry 64 drawSig where
   body := .seq (.op (.ctz i%2 (.slot i%0))) (.op (.ret "Sample" [.slot i%2]))
   checked := by rfl
@@ -466,7 +493,8 @@ private def schedules (file : String) : IO Unit := do
         s!"{r.entry}/{id} on {repr c}: {msg}")
     rows := rows.push (Json.mkObj [
       ("entry", toJson r.entry), ("id", toJson id), ("steps", toJson r.steps),
-      ("cache", toJson a.plan.cache), ("second", toJson a.plan.second),
+      ("allocations", toJson a.plan.allocations), ("guarded", toJson a.plan.guarded),
+      ("select", toJson a.plan.select), ("cache", toJson a.plan.cache), ("second", toJson a.plan.second),
       ("cases", toJson k.trials.length), ("assembly", toJson (toATT prog))])
   IO.println (Json.compress (.arr rows))
 
@@ -489,8 +517,39 @@ private def checkPack : IO Unit := do
   IO.FS.writeFile ".lake/build/kuno-pack.jsonl" ("\n".intercalate cases.toList ++ "\n")
   IO.println s!"Checked {cases.size} packing calls including short tapes"
 
+open Kuno.Schedule in
+private def checkVector : IO Unit := do
+  let prog := Kuno.X64.Vector.kernel
+  let layout ← IO.ofExcept (checkedLayout prog)
+  let exe := layout.toLayout.apply prog
+  let data := [0, top, 1, 2^32, 0x87654321abcdef01, 0x1122334455667788]
+  let mut count := 0
+  for blocks in [0,1,2,3,7,16] do
+    let tape := (List.range (2*blocks)).map fun i => data.getD (i % data.length) 0
+    let mut want := []
+    for u in tape do
+      let .done "Pair" [a,b] := (Pack.out [u.toBitVec.toFin]).control |
+        throw (IO.userError "packed sampler did not return a pair")
+      want := want ++ [UInt64.ofBitVec a, UInt64.ofBitVec b]
+    for offset in [0,8] do
+      let dst := work + offset
+      let mem := words (words ∅ sp [ra]) (src + offset) tape
+      let m := words mem dst (List.replicate (4*blocks) 0)
+      let t ← IO.ofExcept (execute exe "kuno_unpack_pairs"
+        (caller m [src + offset, dst, blocks.toUInt64]))
+      unless t.dmem == words mem dst want do throw (IO.userError "wrong vector output or frame")
+      count := count + 1
+  let asm := ".text\n.globl kuno_unpack_pairs\n" ++ toATT prog ++
+    "\n.section .note.GNU-stack,\"\",@progbits\n"
+  IO.FS.writeFile ".lake/build/kuno-vector-x64.S" asm
+  IO.println s!"Checked {count} Kraken SIMD calls against the packed sampler"
+
 def main (args : List String) : IO Unit := do
   if let ["--inspect", name] := args then
+    if name == "all" then
+      let info := (production ++ tuned).map fun k =>
+        (k.name, Kuno.Schedule.inspectTree k.entry.body)
+      return ← IO.println (Lean.Json.compress (Lean.Json.mkObj info))
     let k ← findKernel name
     return ← IO.println (Lean.Json.compress (Kuno.Schedule.inspectTree k.entry.body))
   if let ["--schedules", file] := args then
@@ -498,6 +557,8 @@ def main (args : List String) : IO Unit := do
   unless args == [] || args == ["--all-plans"] do
     throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans or no arguments")
   checkPack
+  checkOptimizations
+  checkVector
   catalog (args == ["--all-plans"])
   let mut lines := #[]
   for k in suite do

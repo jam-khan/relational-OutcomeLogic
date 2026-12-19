@@ -1,4 +1,4 @@
-import Kuno.Schedule.Inspect
+import Kuno.Schedule.Liveness
 import Kuno.Compiler.Decode
 
 /-! A schedule can be computed by arbitrary policy code. Each successful
@@ -32,6 +32,11 @@ structure Session (f : Entry 64 g) where
   tree : Change f.body := ⟨f.body, .refl _⟩
   cursors : List (String × Path) := []
   registers : List Nat := []
+  auto : Bool := false
+  regional : Bool := false
+  localLoops : List String := []
+  guarded : Bool := false
+  select : Bool := false
   regions : List (String × Passes) := []
   outer : Passes := {}
   loops : Passes := {}
@@ -86,9 +91,17 @@ def finish (s : Session f) : Except String (Artifact f) := do
   let regions ← s.regions.mapM fun (name, opt) => do
     let path ← s.path name
     return (pathString path, opt)
+  let localPaths ← s.localLoops.mapM s.path
+  let mut allocations := []
+  for (path, code) in walk [] s.tree.out do
+    if !path.isEmpty && kind code == "loop" && (s.regional || localPaths.contains path) then
+      allocations := (pathString path, allocateSlots code) :: allocations
+  let registers := if s.auto || localPaths.contains [] then
+    allocateSlots s.tree.out s.registers else s.registers
   let plan : Plan := {
-    outer := s.outer, loops := s.loops, cache := s.registers[0]?
-    second := s.registers[1]?, regions }
+    outer := s.outer, loops := s.loops, cache := registers[0]?
+    second := registers[1]?, regions, allocations
+    guarded := s.guarded, select := s.select }
   if ok : s.tree.out.valid = true then
     if small : budget s.tree.out ≤ budget f.body then
       return ⟨⟨s.tree.out, ok⟩, plan, s.tree.sound, small⟩
@@ -100,6 +113,11 @@ end Session
 inductive Command where
   | find (name pattern : String) (nth : Nat)
   | edit (name : String) (action : Action)
+  | allocate
+  | allocateLoops
+  | allocateAt (name : String)
+  | guarded
+  | select
   | pin (slot : Nat)
   | promote (name role : String)
   | lower (name : String) (opt : Passes)
@@ -111,6 +129,13 @@ abbrev Script := List Command
 def Command.apply (s : Session f) : Command → Except String (Session f)
   | .find key pat n => s.find key (matchesKind pat) n
   | .edit key a => s.edit key a
+  | .allocate => pure { s with auto := true }
+  | .allocateLoops => pure { s with regional := true }
+  | .allocateAt key => do
+    unless kind (← s.focus key) == "loop" do throw s!"'{key}' must point to a loop"
+    return { s with localLoops := key :: s.localLoops }
+  | .guarded => pure { s with guarded := true }
+  | .select => pure { s with select := true }
   | .pin i => s.pin i
   | .promote key role => s.promote key role
   | .lower key opt => s.lower key opt

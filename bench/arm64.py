@@ -26,6 +26,10 @@ def instruction(line, previous, promoted):
     op, _, args = line.partition(" ")
     if op in BRANCH and (op == "jmp" or previous.startswith("cmpq ")):
         return BRANCH[op] + " " + args
+    if op in ("cmovb", "cmovae"):
+        src, dst = (REG[s] for s in args.split(", "))
+        cond = "lo" if op == "cmovb" else "hs"
+        return f"csel {dst},{src},{dst},{cond}"
     if line == "ret":
         return "mov x0,x3\nmov x1,x2\nret"
     if line == "incq %r9":
