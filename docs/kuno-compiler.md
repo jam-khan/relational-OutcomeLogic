@@ -28,6 +28,7 @@ For every finite derivation `Exec f.body start finish`, a machine initialized ac
 | [`simulate` and `compile_correct`](../Kuno/Compiler/Correct.lean) | Induct on the source execution, including retries. A return inside a nested loop exits the whole procedure. |
 | [`compile_decode` and `implements_of_run`](../Kuno/Compiler/Decode.lean) | Recover the exact tag, fields, cursor and arrays. [`Entry.exit_declared`](../Kuno/Lang/Run.lean) excludes fall-through and undeclared exits. |
 | [`finite_correct` and `rank_fused`](../Kuno/Compiler/Law.lean) | Lift a total tape specification to the pRelOL finite law. The rank sampler and the division-eliminating rewrite compile to functions with the same decoded answer on every representable tape. |
+| [`Speculative.compiled_law`](../Kuno/Compiler/Speculative.lean) | For equal-total integer draft and target tables, uniform input triples give the target token law under the generated call. |
 
 The pair theorem assumes positive bounds whose product fits in one word. The two compiled pair samplers can use different layouts and workspaces. Their common result includes `PairStart` on exhaustion. The separate-draw algorithm can exhaust at a different cursor and needs a different theorem. See [the four-bit example](kuno-language.md).
 
@@ -64,11 +65,11 @@ For `kuno_gen_mul`, allocate six words and set slots 0 and 1 to the bound and th
 lake env lean --run scripts/CompilerGate.lean
 ```
 
-[CompilerGate](../scripts/CompilerGate.lean) runs 655 comparisons. Ten entries use the original [three proved routines](../Kuno/X64/Program.lean) and [seven additional hand translations](../scripts/KunoReference.S). Five more entries use those routines with caller-side thresholds, rank splitting or sequential calls on the unread suffix. The gate checks the complete decoded result and private slot contents against the source, then compares the projection exposed by the hand ABI. Ten additional tests cover faults, nested spills, two buffers, short circuiting and shift distances 0 and 63.
+[CompilerGate](../scripts/CompilerGate.lean) runs 655 comparisons. Ten entries use the original [three proved routines](../Kuno/X64/Program.lean) and [seven additional hand translations](../scripts/KunoReference.S). Five more entries use those routines with caller-side thresholds, rank splitting or sequential calls on the unread suffix. The gate checks the complete decoded result and private slot contents against the source, then compares the projection exposed by the hand ABI. The [five library samplers](kuno-ports.md) add 358 calls checked against the source. Ten additional tests cover faults, nested spills, two buffers, short circuiting and shift distances 0 and 63.
 
-The gate checks that every generated program admits a well-formed layout. It round-trips the AT&T text through Kraken’s parser and writes `.lake/build/kuno-compiled-x64.S` and `.lake/build/kuno-compiled.jsonl`. The default assembly exports 15 functions. With Clang available, `check.sh` cross-assembles them to an x86-64 Linux object.
+The gate checks that every generated program admits a well-formed layout. It round-trips the AT&T text through Kraken’s parser and writes `kuno-compiled-x64.S`, `kuno-compiled.jsonl` and the C header `kuno-ports.h` under `.lake/build`. The default assembly exports 20 functions. With Clang available, `check.sh` cross-assembles them and compiles the [epoch client](../clients/epoch.c) to x86-64 Linux objects.
 
-The optional [byte-level check](../scripts/check-x64.py) enables two additional test functions with `KUNO_TEST`, rejects unresolved text relocations and executes all 665 vectors using Unicorn. It requires Clang and a host that allows the emulator to allocate executable memory.
+The optional [byte-level check](../scripts/check-x64.py) enables two additional test functions with `KUNO_TEST`, rejects unresolved text relocations and executes all 1,023 vectors using Unicorn. It requires Clang and a host that allows the emulator to allocate executable memory.
 
 ```sh
 uv run --no-project --with unicorn==2.1.4 --with pyelftools==0.32 python scripts/check-x64.py

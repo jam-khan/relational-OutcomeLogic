@@ -19,13 +19,15 @@ local macro:max "v%" n:num : term => `(Expr.slot i%$n)
 
 variable {w : Nat} {g : Shape}
 
-private def block (xs : List (Stmt w g)) : Stmt w g :=
+/-- Sequence a nonempty list without adding a trailing operation. -/
+def block (xs : List (Stmt w g)) : Stmt w g :=
   match xs with
   | [] => .op .skip
   | [x] => x
   | x :: y :: ys => .seq x (block (y :: ys))
 
-private def done (tag : String) (fields : List (Expr w g)) : Stmt w g :=
+/-- Finish the entire entry, including from inside a loop. -/
+def done (tag : String) (fields : List (Expr w g)) : Stmt w g :=
   .op (.ret tag fields)
 
 private def again (body : Stmt w g) (reject : Test w g) : Stmt w g :=
@@ -36,7 +38,7 @@ private def threshold (n : Expr w g) (tmp t : Slot g) : Stmt w g :=
 
 /-- Read and retry with a precomputed threshold. The destination doubles as
 the input temporary. The low half is live until the rejection test. -/
-private def draw (n t : Expr w g) (x low : Slot g) (tag : String) (fields : List (Expr w g)) :
+def draw (n t : Expr w g) (x low : Slot g) (tag : String) (fields : List (Expr w g)) :
     Stmt w g :=
   again (.seq (.read x tag fields) (.op (.mulWide x low (slot x) n))) (.lt (slot low) t)
 
@@ -189,14 +191,21 @@ def cdf : Entry 64 tableSig where
     done "Miss" [v%0]]
   checked := by rfl
 
-/-- Binary search on cumulative weights. Slots 1 and 2 delimit a half-open range. -/
+/-- First cumulative weight strictly above the ticket, or the end index.
+The result is in `lo`. The table may omit the final total. -/
+def upperBound (table : Buffer g) (ticket : Expr 64 g) (lo hi mid tmp : Slot g) : Stmt 64 g :=
+  block [
+    .op (.set lo (lit 0)), .op (.set hi (.len table)),
+    .loop (.lt (slot lo) (slot hi)) (block [
+      .op (.set mid (.add (slot lo) (.shr (.sub (slot hi) (slot lo)) i%1))),
+      .op (.load tmp table (slot mid)),
+      .branch (.lt ticket (slot tmp)) (.op (.set hi (slot mid)))
+        (.op (.set lo (.add (slot mid) (lit 1))))])]
+
+/-- Search the full table and also report the residual or excess ticket. -/
 def search : Entry 64 tableSig where
   body := block [
-    .op (.set i%1 (lit 0)), .op (.set i%2 (.len i%0)),
-    .loop (.lt v%1 v%2) (block [
-      .op (.set i%3 (.add v%1 (.shr (.sub v%2 v%1) i%1))),
-      .op (.load i%4 i%0 v%3),
-      .branch (.lt v%0 v%4) (.op (.set i%2 v%3)) (.op (.set i%1 (.add v%3 (lit 1))))]),
+    upperBound i%0 v%0 i%1 i%2 i%3 i%4,
     .branch (.lt (lit 0) v%1)
       (.seq (.op (.load i%4 i%0 (.sub v%1 (lit 1)))) (.op (.set i%0 (.sub v%0 v%4))))
       (.op .skip),

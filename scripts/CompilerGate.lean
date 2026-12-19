@@ -1,5 +1,5 @@
 import Kuno.Compiler.Decode
-import Kuno.Lang.Programs
+import Kuno.Lang.Production
 import Kuno.X64.Program
 import Kraken.X64.PrintATT
 
@@ -63,6 +63,48 @@ private def suite : List Kernel :=
    kernel "below" (below 64) (draws (ns.map fun n => [n])),
    kernel "rank" (rank 64) binary, kernel "fused" (fused 64) binary,
    kernel "separate" (separate 64) binary, kernel "second" (second 64) binary]
+
+private def proposed (q p : List UInt64) : List Trial :=
+  let recovery := (q.zip p).foldl (fun r (a,b) => r + (b.toNat - a.toNat)) 0
+  (List.range q.length).flatMap fun i =>
+    (List.range (q.getD i 0).toNat).flatMap fun u =>
+      (List.range (max 1 recovery)).map fun v =>
+        {args := [i.toUInt64, u.toUInt64, v.toUInt64], buffers := [q,p]}
+
+/-- The exact same cases feed the pinned library runners in check-ports.py. -/
+private def production : List Kernel :=
+  let bounds := [1, 2, 3, 10, (2:UInt64)^32, top/2 + 2, top]
+  let stream := (List.range 24).map fun i => (i.toUInt64+1) * 11400714819323198485
+  let tables : List (UInt64 × List UInt64) :=
+    [(1, []), (6, [2,2,5]), (6, [0,2,2,6]), (top/2+2, [0,1,1]), (top, [top-1])]
+  [kernel "gcc_bound" gccBound (draws (bounds.map fun n => [n])),
+   kernel "gcc_pair" gccPair (draws [[1,1], [2,3], [3,4], [1000,999], [2^31+1,2^32-1]]),
+   kernel "gcc_shuffle" gccShuffle ([0,1,2,3,4,5,8,9,16,31].flatMap fun n =>
+     [[], [0], [1], [0, top, 1], stream.take 3, stream, [0,0] ++ stream].map fun tape =>
+       {args := [1], tape, buffers := [(List.range n).map Nat.toUInt64]}),
+   kernel "weighted" weighted (tables.flatMap fun (n, xs) =>
+     tapes.map fun tape => {args := [n, threshold n], tape, buffers := [xs]}),
+   kernel "speculative" speculative (
+     proposed [4,0,0] [2,1,1] ++ proposed [1,3,2] [2,0,4] ++ proposed [0,2,2] [0,2,2] ++
+     [{args := [0,top-1,top-1], buffers := [[top,0],[0,top]]},
+      {args := [0,0,0], buffers := [[0,1],[1,0]]},
+      {args := [0,1,1], buffers := [[2,0],[1,1]]}])]
+
+-- Invalid intervals have no corresponding library call. Reject them before a read.
+#guard (gccBound.run 32 [0] [1]).map Result.control == some (.done "Invalid" [])
+#guard (gccPair.run 32 [0, 3] [1]).map Result.control == some (.done "Invalid" [])
+#guard (gccPair.run 32 [2^32, 2^32] [1]).map Result.control == some (.done "Invalid" [])
+
+/-- On rejection the decision ticket is either 2 or 3. Reusing the high bit
+always picks the last token. Re-indexing the surviving interval reaches both. -/
+private def reuse (recovery : Nat → Nat) := (List.range 4).map fun u => do
+  let r ← speculative.run 32 [0, .ofNat 64 u, .ofNat 64 (recovery u)] []
+    #[#[4, 0, 0], #[2, 1, 1]]
+  let .done _ [y] := r.control | none
+  return y.toNat
+
+#guard reuse (· / 2) == [some 0, some 0, some 2, some 2]
+#guard reuse (· - 2) == [some 0, some 0, some 1, some 2]
 
 private def symbol (k : Kernel) := "kuno_gen_" ++ k.name
 private def code (k : Kernel) := compile (symbol k) k.entry
@@ -236,7 +278,7 @@ private def faults := [
 
 open Lean Meta Kraken.Parser in
 run_meta do
-  for k in suite ++ probes do
+  for k in suite ++ production ++ probes do
     let prog := code k
     let parsed ← Meta.parse (toATT prog)
     unless parsed == prog do
@@ -255,6 +297,21 @@ private def vector (k : Kernel) (c : Trial) (r : Result 64) :=
     ("pos", toJson (outPos k.shape 0)), ("slots", toJson k.shape.slots),
     ("fields", toJson ((payload r.control).map BitVec.toNat))]
 
+/-- IDs and workspace indices for the C client come from the compiled signature. -/
+private def declarations (k : Kernel) : String :=
+  let id := symbol k
+  let base := id.toUpper
+  let scalar := k.shape.slots
+  let out := outPos k.shape 0
+  let sizes := s!"#define {base}_WORDS {frameWords k.entry}\n#define {base}_OUTPUT {out}\n"
+  let desc := s!"#define {base}_SIZES {scalar}\n#define {base}_PTRS {scalar + k.shape.buffers.length}\n"
+  let tag := fun (name : String) (exit : Control 64) =>
+    s!"#define {base}_{name.toUpper} {(status k.shape exit).toNat}\n"
+  let tags := k.shape.results.map (fun t => tag t.1 (.done t.1 [])) ++
+    k.shape.requests.map (fun t => tag t.1 (.need t.1 []))
+  s!"extern KunoResult {id}(uint64_t *, const uint64_t *, uint64_t);\n" ++
+    sizes ++ desc ++ String.join tags
+
 def main : IO Unit := do
   let mut lines := #[]
   for k in suite do
@@ -266,17 +323,28 @@ def main : IO Unit := do
         throw (IO.userError s!"hand {k.name} {repr c}: got {actual}, expected {want}")
       lines := lines.push (vector k c r)
   let compared := lines.size
-  for k in probes ++ faults do
+  for k in production ++ probes ++ faults do
     for c in k.trials do
       let r ← IO.ofExcept ((checkCompiled k c).mapError fun s => s!"{k.name} {repr c}: {s}")
+      -- Compare the lazy division paths with the existing eager Kuno algorithms.
+      let args := c.args.map UInt64.toBitVec
+      let tape := c.tape.map (fun x => x.toBitVec.toFin)
+      if k.name == "gcc_bound" && (below 64).run 512 args tape != some r then
+        throw (IO.userError s!"threshold mismatch {repr c}")
+      if k.name == "gcc_pair" && (fused 64).run 512 args tape != some r then
+        throw (IO.userError s!"pair mismatch {repr c}")
       lines := lines.push (vector k c r)
-  let all := suite ++ probes
+  let all := suite ++ production ++ probes
   let prog := all.flatMap code
   let _ ← IO.ofExcept (checkedLayout prog)
   let render := fun (ks : List Kernel) =>
     String.join (ks.map fun k => s!".globl {symbol k}\n") ++ toATT (ks.flatMap code) ++ "\n"
-  let assembly := ".text\n" ++ render suite ++ "#ifdef KUNO_TEST\n" ++ render probes ++ "#endif\n"
+  let assembly := ".text\n" ++ render (suite ++ production) ++
+    "#ifdef KUNO_TEST\n" ++ render probes ++ "#endif\n"
   IO.FS.writeFile ".lake/build/kuno-compiled-x64.S" assembly
+  let header := "#pragma once\n#include <stdint.h>\ntypedef struct { uint64_t status, cursor; } KunoResult;\n"
+  IO.FS.writeFile ".lake/build/kuno-ports.h" (header ++ String.join (production.map declarations))
   IO.FS.writeFile ".lake/build/kuno-compiled.jsonl" ("\n".intercalate lines.toList ++ "\n")
   IO.println (s!"Checked {compared} source, compiled and hand calls across {suite.length} entries, " ++
-    s!"plus {lines.size - compared} compiler edge cases")
+    s!"plus {(production.map (·.trials.length)).sum} port calls and " ++
+    s!"{lines.size - compared - (production.map (·.trials.length)).sum} compiler edge cases")

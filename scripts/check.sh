@@ -20,6 +20,8 @@ lake env lean --run scripts/CompilerGate.lean
 if command -v clang >/dev/null 2>&1; then
   clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-compiled-x64.S \
     -o .lake/build/kuno-compiled-x64.o
+  clang -target x86_64-unknown-linux-gnu -O3 -std=c11 -ffreestanding -Wall -Werror \
+    -I.lake/build -c clients/epoch.c -o .lake/build/kuno-epoch.o
 fi
 python3 scripts/check-index.py
 echo "OK: build, axioms, derivations, tactics, source and generated x86-64 execution, documentation and theorem index checked"
