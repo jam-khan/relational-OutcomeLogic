@@ -1,0 +1,53 @@
+{
+  "target": "x86_64-unknown-linux-gnu",
+  "march": "x86-64",
+  "c_flags": [
+    "-O3",
+    "-Wall",
+    "-Werror",
+    "-std=c11",
+    "-I",
+    ".lake/build",
+    "-target",
+    "x86_64-unknown-linux-gnu",
+    "-march=x86-64",
+    "-ffreestanding",
+    "-fPIC"
+  ],
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "disassembler": "Apple LLVM version 17.0.0",
+  "object_sha256": {
+    "kuno": "67da3762d632b0081ad2fb7f360844dda375345e8cb045dd9feb7757cea1dd29",
+    "clang": "4debb0a590fd412153c101f9d7a4aad9d064f61d5f30b4855ecf2835a9566e62"
+  },
+  "gate_pairs": 702,
+  "probe_pairs": 20,
+  "simulations": 160,
+  "unicorn": "2.1.4",
+  "pyelftools": "0.32",
+  "mca": "LLVM version 17.0.6",
+  "iterations": 1,
+  "noalias": [
+    true,
+    false
+  ],
+  "cpus": [
+    "skylake",
+    "znver3"
+  ],
+  "sha256": {
+    "kuno-ports.h": "4411a873340c01919fa5d3ead442d9463f862c7bc51a1a1a5d86847c47b996a3",
+    "kernels.c": "d476f077c723d7093a37690e92ad8590d9d44dbeee7b283b7cdc582222aeadd4",
+    "kernels.h": "33d1e061a8382bbb9f88919973d5bd69cbb9e99d0f2e5d12294b56bf326e8ac0",
+    "assembly.py": "b650aae49743e9efd5a7fce766740ec425f5db5bce8c332d869216f50f5a702a",
+    "selection.json": "398b642a6bb4889436e80d4a93783436ec428d2bcf2d3236f38c3ac3f3a7b89e",
+    "optimize.py": "3a2bb5023e7b05c1c7ec477e84f06d8b5d4bf4b645926bbc9c74f57dce3e16a9",
+    "kuno-plans.jsonl": "908fa00197283a0132609972ab531584debd6b8d4850f8a4e478db3e14312141",
+    "selected-schedules.json": "b8f3bd9ab078d882e9d9662767a0edea6bb16804d86d0e9cacdc76080a93b14e",
+    "kuno-compiled.jsonl": "eac363daaa9b23d253852fe37359bcb91039542d7722f5700c0a1bdd5ad98515",
+    "x64_paths.py": "363e08d26ef16b0771c77da5bb16ec7bdbfface952f8cbad0c85d38019ffc5c6",
+    "x64_replay.py": "85c404905a454dd228eac5dc43c11bb76ef0ccd547ac2983ee58b5501442e9a7",
+    "stress.py": "8d5201566ee50d099e4a04768602ba46ec0b1163db66d2892fa041248504f0dd",
+    "assembly.html": "95ac4a6c07f8f9bac9928ceffda3808782e41da839dee68d16535a6e64ae575b"
+  }
+}

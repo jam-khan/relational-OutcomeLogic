@@ -87,6 +87,12 @@ private def checkLegality : IO Unit := do
     .find "tail" "seq" 1, .find "root" "seq" 0, .edit "root" .group]) "destroy"
   bad (parseCommand ["remove_check", "mem"]) "unknown command"
   bad (parseCommand ["find","x","load","-1"]) "unsigned"
+  bad (parseCommand ["lower", "x", "compact+unknown"]) "unknown lowering modifier"
+  let cmd ← IO.ofExcept (parseCommand ["lower", "bs", "compact+temps+fold"])
+  let a ← IO.ofExcept (Kuno.Schedule.run weighted [.find "bs" "search" 0, cmd])
+  let [(_, opt)] := a.plan.regions | throw (IO.userError "missing loop override")
+  unless opt.reorder && opt.temps && opt.foldInputs && !a.plan.outer.temps && !a.plan.loops.foldInputs do
+    throw (IO.userError "operand policy escaped the selected loop")
 
 private def loopEntry : Entry 64 { trialShape with requests := [("More", 1)] } where
   body := .seq (.loop (.lt (.slot i) (.len a))

@@ -1,0 +1,108 @@
+{
+  "gcc_bound": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "cached_bound": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_pair": {
+    "control": "sched_p97_global",
+    "selected": "sched_p97_global",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "mul_pair": {
+    "control": "fast",
+    "selected": "sched_p910_fold",
+    "workloads": {
+      "pair_1000": 0.9916411027597535,
+      "pair_hard": 1.1093852546315583
+    },
+    "speedup": 1.0488622489575303
+  },
+  "gcc_shuffle": {
+    "control": "sched_p98_swap_2_buf0",
+    "selected": "sched_p910_temps_fold",
+    "workloads": {
+      "shuffle_1024": 1.2287107159233477,
+      "shuffle_31": 1.2750168848832897,
+      "shuffle_32768": 1.2669120326627974
+    },
+    "speedup": 1.2567165881964297
+  },
+  "mul_shuffle": {
+    "control": "sched_p98_swap_2_buf0",
+    "selected": "sched_p910_temps_fold",
+    "workloads": {
+      "shuffle_1024": 1.2665730155111938,
+      "shuffle_31": 1.1555615666599497,
+      "shuffle_32768": 1.284701482869068
+    },
+    "speedup": 1.2342652878280351
+  },
+  "weighted": {
+    "control": "sched_p98_fuse_0_lo_hi",
+    "selected": "sched_p910_fold",
+    "workloads": {
+      "weighted_16384": 1.0149398229649185,
+      "weighted_256": 1.0290213866477642,
+      "weighted_8": 1.0007592818354039
+    },
+    "speedup": 1.0148412392874562
+  },
+  "inverse": {
+    "control": "fast",
+    "selected": "sched_p910_fold",
+    "workloads": {
+      "weighted_16384": 0.9999098734711463,
+      "weighted_256": 0.9998171639046104,
+      "weighted_8": 0.9993645828356283
+    },
+    "speedup": 0.9996971783497824
+  },
+  "speculative": {
+    "control": "sched_p98_guard_buf0",
+    "selected": "sched_p910_temps",
+    "workloads": {
+      "spec_256": 1.2465896313533613,
+      "spec_4096": 1.382847159315419,
+      "spec_8": 1.0826918714918692
+    },
+    "speedup": 1.2312158265918285
+  },
+  "spec_cdf": {
+    "control": "sched_p98_fuse_0_lo_hi",
+    "selected": "sched_p910_fold",
+    "workloads": {
+      "spec_256": 0.9898848959332478,
+      "spec_4096": 0.9971032735138927,
+      "spec_8": 0.980732010735178
+    },
+    "speedup": 0.9892173619720478
+  },
+  "spec_reuse": {
+    "control": "sched_p98_fuse_0_lo_hi",
+    "selected": "sched_p98_fuse_0_lo_hi",
+    "workloads": {
+      "spec_256": 1.0,
+      "spec_4096": 1.0,
+      "spec_8": 1.0
+    },
+    "speedup": 1.0
+  }
+}

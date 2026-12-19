@@ -6,8 +6,9 @@ import Kraken.X64.Syntax
 
 The caller supplies a writable word frame, a tape pointer and a word count.
 R8 retains the count, R9 is the cursor. Expressions produce RAX. Binary
-operations load simple right operands directly into RCX by default and
-spill complex operands. RDX holds a high word or remainder. A plan may
+operations load simple right operands directly into RCX by default.
+An optional pass also keeps complex operands there across accumulator-only
+expressions. RDX holds a high word or remainder. A plan may
 pin scalar slots or a buffer descriptor in R11 and R10. Optional write-back
 keeps pinned scalars in registers until a change of allocation or an exit.
 With two such scalars their frame cells can save R12 and R13 for a buffer.
@@ -106,6 +107,8 @@ structure Passes where
   direct : Bool := true
   fallthrough : Bool := true
   reorder : Bool := false
+  temps : Bool := false
+  foldInputs : Bool := false
   deriving Repr, DecidableEq
 
 /-- An offline choice of lowering strategy. A slot hint outside the shape
@@ -124,7 +127,9 @@ structure Plan where
   propagate : Bool := false
   deriving Repr, DecidableEq
 
-def Plan.baseline : Plan := { outer := ⟨false, false, false⟩, loops := ⟨false, false, false⟩ }
+def Plan.baseline : Plan :=
+  let slow : Passes := { direct := false, fallthrough := false }
+  { outer := slow, loops := slow }
 def Plan.fast : Plan := {}
 
 private def slotHint (g : Shape) (index : Option Nat) : Option (Slot g) := do
@@ -219,19 +224,29 @@ def assign (pin : Pins g) (x : Slot g) (r : Reg64) :=
   commit pin x r ++ (if pin.first = some x then one (.mov (reg .r11) (arg r)) else []) ++
     (if pin.second = some x then one (.mov (reg .r10) (arg r)) else [])
 
-/-- A leaf on the right can load RCX after the whole left operand. All
-other pairs retain the recursive spill discipline. -/
+/-- A leaf on the right can load RCX after the whole left operand. -/
 def right (pin : Pins g) : Expr 64 g → Option Program
   | .lit v => some (one (.mov (reg .rcx) (lit v)))
   | .slot x => some (slotRead pin .rcx x)
   | .len a => some (lengthRead pin .rcx a)
   | _ => none
 
+/-- Check the actual left fragment, including any nested operand choices.
+Only accumulator instructions can run while RCX holds a live right value. -/
+def freeRCX (code : Program) : Bool := code.all fun
+  | .instr (.regular .W64 .W64 (.mov (.reg .rax) _))
+  | .instr (.regular .W64 .W64 (.add (.reg .rax) _))
+  | .instr (.regular .W64 .W64 (.sub (.reg .rax) _))
+  | .instr (.regular .W64 .W64 (.and (.reg .rax) _))
+  | .instr (.regular .W64 .W64 (.shr (.reg .rax) _)) => true
+  | _ => false
+
 def operands (pin : Pins g) (opt : Passes) (d : Nat)
     (b : Expr 64 g) (l r : Program) : Program :=
   match (if opt.direct then right pin b else none) with
   | some load => l ++ load
-  | none => pairCode g d l r
+  | none => if opt.temps && freeRCX l then r ++ one (.mov (reg .rcx) (arg .rax)) ++ l
+            else pairCode g d l r
 
 /-- Small nonnegative immediates have an exact signed byte encoding. -/
 def immediate (opt : Passes) : Expr 64 g → Option W
@@ -242,21 +257,34 @@ def immediate (opt : Passes) : Expr 64 g → Option W
 retain their original instruction sequences. -/
 def resident (pin : Pins g) (opt : Passes) : Expr 64 g → Option Reg64
   | .slot x =>
-    if opt.direct && (pin.second.isSome || pin.writeBack) then
+    if opt.direct && (pin.second.isSome || pin.writeBack || opt.foldInputs) then
       if pin.first = some x then some .r11
       else if pin.second = some x then some .r10 else none
     else none
   | .len a => if opt.direct && pin.hasLength a then some pin.lenReg else none
   | _ => none
 
-def binary (pin : Pins g) (opt : Passes) (d : Nat)
-    (b : Expr 64 g) (l r : Program) (alu : Operand .W64 → Operation .W64) : Program :=
+/-- A borrowed scalar cell can contain a caller's saved register, so use
+the frame only for unpinned scalars and immutable lengths. -/
+def frameInput (pin : Pins g) : Expr 64 g → Option Nat
+  | .slot x => if pin.first = some x ∨ pin.second = some x then none else some x.val
+  | .len a => some (lenPos a)
+  | _ => none
+
+def directSource (pin : Pins g) (opt : Passes) (b : Expr 64 g) : Option (Operand .W64) :=
   match immediate opt b with
-  | some v => l ++ one (alu (lit v))
+  | some v => some (lit v)
   | none =>
     match resident pin opt b with
-    | some reg => l ++ one (alu (arg reg))
-    | none => operands pin opt d b l r ++ one (alu (arg .rcx))
+    | some r => some (arg r)
+    | none => if opt.foldInputs then (frameInput pin b).map (fun n => .regOrMem (frame n))
+              else none
+
+def binary (pin : Pins g) (opt : Passes) (d : Nat)
+    (b : Expr 64 g) (l r : Program) (alu : Operand .W64 → Operation .W64) : Program :=
+  match directSource pin opt b with
+  | some src => l ++ one (alu src)
+  | none => operands pin opt d b l r ++ one (alu (arg .rcx))
 
 /-- A commutative add can consume a resident left input after evaluating
 a complex right input. No intermediate word is written to the spill area. -/
@@ -288,10 +316,19 @@ def chooseBranch (lt fall : Bool) (y n : String) : Program :=
   if fall then one (.jcc (if lt then .nc else .nz) n)
   else one (.jcc (if lt then .c else .z) y) ++ jump n
 
+/-- Compare a pinned value in place. Evaluating a complex right input
+leaves the pin intact even when the expression uses both temporaries. -/
+def comparison (pin : Pins g) (opt : Passes) (a b : Expr 64 g) : Program :=
+  match (if opt.foldInputs then resident pin opt a else none) with
+  | some r =>
+    match directSource pin opt b with
+    | some src => one (.cmp (reg r) src)
+    | none => expr pin opt 0 b ++ one (.cmp (reg r) (arg .rax))
+  | none => binary pin opt 0 b (expr pin opt 1 a) (expr pin opt 0 b) (.cmp (reg .rax))
+
 def compareTo (pin : Pins g) (opt : Passes) (a b : Expr 64 g)
     (lt fall : Bool) (y n : String) :=
-  binary pin opt 0 b (expr pin opt 1 a) (expr pin opt 0 b) (.cmp (reg .rax)) ++
-    chooseBranch lt fall y n
+  comparison pin opt a b ++ chooseBranch lt fall y n
 
 def test (pin : Pins g) (opt : Passes) (fall : Bool) (l y n : String) :
     Test 64 g → Program

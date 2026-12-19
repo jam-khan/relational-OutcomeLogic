@@ -127,30 +127,83 @@ theorem Span.zero (h : Span p i j (one (.mov (reg r) (lit 0))))
   apply step_at hd
   exact next
 
-/-- An arithmetic source is either the prepared right operand or a literal. -/
-def Source (s : MachineData) (src : Operand .W64) (v : W) : Prop :=
-  (∃ r, src = arg r ∧ val s r = v) ∨ src = lit v
+def Has (m : DataMem) (a x : W) : Prop :=
+  Mem.loadInt m a 8 = some (Int.ofBytes (Int.toBytes 8 x.toInt))
+
+def write (m : DataMem) (a x : W) := Mem.storeInt m a 8 x.toInt
+
+def offset (base : W) (i : Nat) := base + num (8*i)
+def index (base idx : W) := base + idx * 8
+
+private theorem load {a : W} {cont : W → MachineData → Effects}
+    {Q : MachineState → Prop} (h : Has s.dmem a x) (next : (cont x s).All Q) :
+    (s.load a .W64 cont).All Q := by
+  unfold MachineData.load
+  rw [Kraken.Effects.All_require_read_access]
+  unfold Has at h
+  simp only [Width.bytes, Width.bits, h, BitVec.ofInt_ofBytes_toBytes 64 8 rfl]
+  exact next
+
+private theorem store {a v : W} {cont : MachineData → Effects}
+    {Q : MachineState → Prop} (h : Has s.dmem a x)
+    (next : (cont { s with dmem := write s.dmem a v }).All Q) :
+    (s.store a (w := .W64) v cont).All Q := by
+  unfold MachineData.store
+  rw [Kraken.Effects.All_require_write_access]
+  unfold Has at h
+  simp only [Width.bytes, h]
+  exact next
+
+private theorem take64 (x : W) : x.take 64 = x := by simp [BitVec.take]
+
+local macro "addr" : tactic => `(tactic| (
+  simp only [frame, indexed, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, take64,
+    ConstExpr.interp!, BitVec.ofInt_add, BitVec.ofInt_mul, Width.bits, Width.bytes,
+    Int.add_zero, BitVec.ofInt_toInt, Int64.toInt_ofBitVec, Int64.toInt_zero, BitVec.add_zero] ))
+
+/-- Arithmetic and comparisons may consume a live register, an exact
+literal, or an initialized word at a fixed frame offset. -/
+inductive Source (s : MachineData) (src : Operand .W64) (v : W) : Prop where
+  | reg (r : Reg64) (operand : src = arg r) (value : val s r = v)
+  | imm (operand : src = lit v)
+  | cell (n : Nat) (operand : src = .regOrMem (frame n))
+      (value : Has s.dmem (offset (val s .rdi) n) v)
 
 variable {src : Operand .W64} {v : W}
 
 theorem Span.add (h : Span p i j (one (.add (reg .rax) src))) (hv : Source s src v)
     (next : ∀ f, Go p j { set s .rax (val s .rax + v) with status := f } P) :
     Go p i s P := by
-  rcases hv with ⟨reg', rfl, rfl⟩ | rfl <;> exec_one h
+  rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩ <;> exec_one h
   · rw [BitVec.add_comm (s.regs.get64 reg')]
     exact next _
   · rw [BitVec.add_comm v]
+    exact next _
+  · addr
+    apply load cell
+    rw [BitVec.add_comm v]
     exact next _
 
 theorem Span.sub (h : Span p i j (one (.sub (reg .rax) src))) (hv : Source s src v)
     (next : ∀ f, Go p j { set s .rax (val s .rax - v) with status := f } P) :
     Go p i s P := by
-  rcases hv with ⟨reg', rfl, rfl⟩ | rfl <;> exec_one h <;> exact next _
+  rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩ <;> exec_one h
+  · exact next _
+  · exact next _
+  · addr
+    apply load cell
+    exact next _
 
 theorem Span.mask (h : Span p i j (one (.and (reg .rax) src))) (hv : Source s src v)
     (next : ∀ f, Go p j { set s .rax (val s .rax &&& v) with status := f } P) :
     Go p i s P := by
-  rcases hv with ⟨reg', rfl, rfl⟩ | rfl <;> exec_one h <;> intro <;> exact next _
+  rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩ <;> exec_one h
+  · intro; exact next _
+  · intro; exact next _
+  · addr
+    apply load cell
+    intro
+    exact next _
 
 theorem Span.inc (h : Span p i j (one (.inc (reg .r9))))
     (next : ∀ f, Go p j { set s .r9 (val s .r9 + 1) with status := f } P) :
@@ -262,53 +315,23 @@ theorem Span.cmp (h : Span p i j (one (.cmp (reg r) (arg u))))
   exec_one h
   exact next _ (diff _ _) (cf _ _)
 
-theorem Span.compare (h : Span p i j (one (.cmp (reg .rax) src))) (hv : Source s src v)
-    (next : ∀ f : StatusFlags, f.zf = (val s .rax == v) → f.cf = (val s .rax).ult v →
+theorem Span.compare (h : Span p i j (one (.cmp (reg r) src))) (hv : Source s src v)
+    (next : ∀ f : StatusFlags, f.zf = (val s r == v) → f.cf = (val s r).ult v →
       Go p j { s with status := f } P) : Go p i s P := by
-  rcases hv with ⟨reg', rfl, rfl⟩ | rfl
+  rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩
   · exact h.cmp next
-  exec_one h
-  exact next _ (diff _ _) (cf _ _)
+  · exec_one h
+    exact next _ (diff _ _) (cf _ _)
+  · exec_one h
+    addr
+    apply load cell
+    exact next _ (diff _ _) (cf _ _)
 
 theorem Span.cmpZero (h : Span p i j (one (.cmp (reg r) (lit 0))))
     (next : ∀ f : StatusFlags, f.zf = (val s r == 0) →
       Go p j { s with status := f } P) : Go p i s P := by
   exec_one h
   exact next _ (diff _ _)
-
-def Has (m : DataMem) (a x : W) : Prop :=
-  Mem.loadInt m a 8 = some (Int.ofBytes (Int.toBytes 8 x.toInt))
-
-def write (m : DataMem) (a x : W) := Mem.storeInt m a 8 x.toInt
-
-def offset (base : W) (i : Nat) := base + num (8*i)
-def index (base idx : W) := base + idx * 8
-
-private theorem load {a : W} {cont : W → MachineData → Effects}
-    {Q : MachineState → Prop} (h : Has s.dmem a x) (next : (cont x s).All Q) :
-    (s.load a .W64 cont).All Q := by
-  unfold MachineData.load
-  rw [Kraken.Effects.All_require_read_access]
-  unfold Has at h
-  simp only [Width.bytes, Width.bits, h, BitVec.ofInt_ofBytes_toBytes 64 8 rfl]
-  exact next
-
-private theorem store {a v : W} {cont : MachineData → Effects}
-    {Q : MachineState → Prop} (h : Has s.dmem a x)
-    (next : (cont { s with dmem := write s.dmem a v }).All Q) :
-    (s.store a (w := .W64) v cont).All Q := by
-  unfold MachineData.store
-  rw [Kraken.Effects.All_require_write_access]
-  unfold Has at h
-  simp only [Width.bytes, h]
-  exact next
-
-private theorem take64 (x : W) : x.take 64 = x := by simp [BitVec.take]
-
-local macro "addr" : tactic => `(tactic| (
-  simp only [frame, indexed, AddrExpr.interp, BitVec.toAddressSize, BitVec.signed, take64,
-    ConstExpr.interp!, BitVec.ofInt_add, BitVec.ofInt_mul, Width.bits, Width.bytes,
-    Int.add_zero, BitVec.ofInt_toInt, Int64.toInt_ofBitVec, Int64.toInt_zero, BitVec.add_zero] ))
 
 theorem Span.get {n : Nat} (h : Span p i j (Compiler.get r n))
     (hm : Has s.dmem (offset (val s .rdi) n) x)

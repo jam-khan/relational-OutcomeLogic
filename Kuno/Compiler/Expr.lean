@@ -44,11 +44,22 @@ theorem Stable.spill {m t u : DataMem} (h : Stable e d m t)
     exact h'.tmp i (by omega) v (valid.other (d := .tmp d) hd (Nat.lt_trans hi hd)
       (by simp [Nat.ne_of_lt hi]) (h.tmp i hi v hv))
 
+private theorem freeLeft {l r : Program} (h : freeRCX (l ++ r) = true) : freeRCX l = true :=
+  (Bool.and_eq_true_iff.mp (by simpa only [freeRCX, List.all_append] using h :
+    (freeRCX l && freeRCX r) = true)).1
+
+private theorem freeRight {l r : Program} (h : freeRCX (l ++ r) = true) : freeRCX r = true :=
+  (Bool.and_eq_true_iff.mp (by simpa only [freeRCX, List.all_append] using h :
+    (freeRCX l && freeRCX r) = true)).2
+
+/-- Every expression returns its value in RAX. The optional RCX guarantee
+lets the enclosing expression reuse that register without another spill. -/
 def Eval (pin : Pins g) (e : Env g) (st : State 64 g)
     (d : Nat) (code : Program) (x : W) : Prop :=
   ∀ {p : Program} [WellFormedLayout p] {i j : Nat} {s : MachineData} {P : MachineState → Prop},
     Span p i j code → Inv pin e st s →
-    (∀ t, Inv pin e st t → Stable e d s.dmem t.dmem → val t .rax = x → Go p j t P) → Go p i s P
+    (∀ t, Inv pin e st t → Stable e d s.dmem t.dmem → val t .rax = x →
+      (freeRCX code = true → val t .rcx = val s .rcx) → Go p j t P) → Go p i s P
 
 theorem evalPair {l r : Program} (hd : d < e.cap) (hl : Eval pin e st (d+1) l x)
     (hr : Eval pin e st d r y) (h : Span p i j (pairCode g d l r)) (iv : Inv pin e st s)
@@ -58,14 +69,14 @@ theorem evalPair {l r : Program} (hd : d < e.cap) (hl : Eval pin e st (d+1) l x)
   obtain ⟨_, h, ha⟩ := h.cut
   obtain ⟨_, hb, hspill⟩ := h.cut
   apply hr hb iv
-  intro t ht keep hy
+  intro t ht keep hy _
   obtain ⟨_, hv⟩ := ht.2.1.space (.tmp d) hd
   apply hspill.frameStore ht hv
   rw [hy]
   have hw := ht.2.1.aux (x := y) (d := .tmp d) hd (.inl ⟨d, rfl⟩)
   refine hl ha ?_ ?_
   · exact ⟨ht.1, hw, ht.2.2⟩
-  intro u hu keep' hx
+  intro u hu keep' hx _
   have load := keep'.tmp d (Nat.lt_succ_self _) y (written ..)
   apply hc.frameLoad hu load
   exact next _ hu (keep.spill hd ht.2.1.valid keep') hx rfl
@@ -150,11 +161,45 @@ theorem evalOperands {l r : Program} {b : Expr 64 g} (hd : d < e.cap)
     split at eq
     · obtain ⟨_, ha, hb⟩ := h.cut
       apply hl ha iv
-      intro t ht keep hx
+      intro t ht keep hx _
       apply hb.right eq ht
       exact next _ ht ⟨keep.out, fun i hi => keep.tmp i (by omega)⟩ hx rfl
     · contradiction
-  · exact evalPair hd hl hr h iv next
+  · split at h
+    · rename_i free
+      obtain ⟨_, h, ha⟩ := h.cut
+      obtain ⟨_, hb, save⟩ := h.cut
+      apply hr hb iv
+      intro t ht keep hy _
+      apply save.mov
+      apply hl (s := set t .rcx (val t .rax)) ha ht
+      intro u hu keep' hx preserved
+      refine next u hu ⟨?_, ?_⟩ hx ((preserved (Bool.and_eq_true_iff.mp free).2).trans hy)
+      · exact fun i hi v hv => keep'.out i hi v (keep.out i hi v hv)
+      · exact fun i hi v hv => keep'.tmp i (by omega) v (keep.tmp i hi v hv)
+    · exact evalPair hd hl hr h iv next
+
+private theorem operands_busy {l r : Program} {b : Expr 64 g}
+    (h : freeRCX (operands pin opt d b l r) = true) : False := by
+  unfold operands at h
+  split at h
+  · rename_i load eq
+    have free := freeRight h
+    split at eq <;> try contradiction
+    cases b <;> simp only [right, Option.some.injEq, reduceCtorEq] at eq
+    all_goals subst load
+    · contradiction
+    · unfold slotRead at free
+      split at free
+      · contradiction
+      split at free <;> contradiction
+    · unfold lengthRead at free
+      split at free <;> contradiction
+  · split at h
+    · have := freeRight (freeLeft h)
+      contradiction
+    · have := freeRight h
+      contradiction
 
 theorem resident_value {b : Expr 64 g} {r : Reg64} (h : resident pin opt b = some r)
     (iv : Inv pin e st s) : val s r = b.eval st.store := by
@@ -175,84 +220,107 @@ theorem resident_value {b : Expr 64 g} {r : Reg64} (h : resident pin opt b = som
     rw [Expr.eval, iv.2.1.size]
     exact iv.length (Bool.and_eq_true_iff.mp hr).2
 
+theorem direct_value {b : Expr 64 g} {src : Operand .W64}
+    (h : directSource pin opt b = some src) (iv : Inv pin e st s) :
+    Source s src (b.eval st.store) := by
+  unfold directSource at h
+  split at h
+  · rename_i v eq
+    obtain rfl := Option.some.inj h
+    cases b <;> simp only [immediate, reduceCtorEq] at eq
+    split at eq <;> try contradiction
+    obtain rfl := Option.some.inj eq
+    exact .imm rfl
+  split at h
+  · rename_i r eq
+    exact .reg r (Option.some.inj h).symm (resident_value eq iv)
+  split at h <;> try contradiction
+  obtain ⟨n, hn, rfl⟩ := Option.map_eq_some_iff.mp h
+  apply Source.cell n rfl
+  rw [iv.1.1]
+  cases b <;> simp only [frameInput, reduceCtorEq, Option.some.injEq] at hn
+  · split at hn <;> try contradiction
+    rename_i miss
+    obtain rfl := Option.some.inj hn
+    exact iv.2.1.slot _ (fun p => miss p.2)
+  · subst n
+    rw [Expr.eval, iv.2.1.size]
+    exact iv.2.1.len _
+
 theorem evalBinary {l r : Program} {b : Expr 64 g} {alu : Operand .W64 → Operation .W64}
     (hd : d < e.cap) (hl : Eval pin e st (d+1) l x) (hr : Eval pin e st d r (b.eval st.store))
     (h : Span p i j (binary pin opt d b l r alu)) (iv : Inv pin e st s)
     (next : ∀ k t src, Span p k j (one (alu src)) → Inv pin e st t →
       Stable e d s.dmem t.dmem → val t .rax = x → Source t src (b.eval st.store) →
+      (freeRCX (binary pin opt d b l r alu) = true → val t .rcx = val s .rcx) →
       Go p k t P) : Go p i s P := by
-  unfold binary at h
+  unfold binary at h next
   split at h
-  · rename_i v eq
-    have same : b.eval st.store = v := by
-      cases b <;> simp only [immediate, reduceCtorEq] at eq
-      split at eq
-      · exact Option.some.inj eq
-      · contradiction
+  · rename_i src eq
+    rw [eq] at next
     obtain ⟨_, ha, hc⟩ := h.cut
     apply hl ha iv
-    intro t ht keep hx
-    exact next _ t _ hc ht ⟨keep.out, fun i hi => keep.tmp i (by omega)⟩ hx
-      (.inr (congrArg lit same.symm))
-  · split at h
-    · rename_i r eq
-      obtain ⟨_, ha, hc⟩ := h.cut
-      apply hl ha iv
-      intro t ht keep hx
-      exact next _ t _ hc ht ⟨keep.out, fun i hi => keep.tmp i (by omega)⟩ hx
-        (.inl ⟨r, rfl, resident_value eq ht⟩)
-    · obtain ⟨_, hab, hc⟩ := h.cut
-      apply evalOperands hd hl hr hab iv
-      exact fun t ht keep hx hy => next _ t _ hc ht keep hx (.inl ⟨.rcx, rfl, hy⟩)
+    intro t ht keep hx preserve
+    exact next _ t src hc ht ⟨keep.out, fun i hi => keep.tmp i (by omega)⟩ hx
+      (direct_value eq ht) (fun h => preserve (freeLeft h))
+  · rename_i miss
+    rw [miss] at next
+    obtain ⟨_, hab, hc⟩ := h.cut
+    apply evalOperands hd hl hr hab iv
+    exact fun t ht keep hx hy => next _ t _ hc ht keep hx (.reg .rcx rfl hy)
+      (fun h => False.elim (operands_busy (freeLeft h)))
 
 theorem evalExpr (opt : Passes) (a : Expr 64 g) (st : State 64 g) (hd : d + depth a ≤ e.cap) :
     Eval pin e st d (expr pin opt d a) (a.eval st.store) := by
   induction a generalizing d with
   | lit x =>
     intro p wf i j s P h iv next
-    exact h.imm (next _ iv (.refl ..) rfl)
+    exact h.imm (next _ iv (.refl ..) rfl (fun _ => rfl))
   | slot x =>
     intro p wf i j s P h iv next
-    exact h.slotRead iv (next _ iv (.refl ..) rfl)
+    exact h.slotRead iv (next _ iv (.refl ..) rfl (fun _ => rfl))
   | len a =>
     intro p wf i j s P h iv next
     apply h.lengthRead iv
-    exact next _ iv (.refl ..) (by rw [Expr.eval, iv.2.1.size]; rfl)
+    exact next _ iv (.refl ..) (by rw [Expr.eval, iv.2.1.size]; rfl) (fun _ => rfl)
   | shr a n ih =>
     intro p wf i j s P h iv next
     obtain ⟨_, ha, hs⟩ := h.cut
     apply ih hd ha iv
-    intro t ht keep hx
+    intro t ht keep hx preserve
     apply hs.shift
     intro f
-    refine next _ ?_ ?_ ?_
+    refine next _ ?_ ?_ ?_ (fun h => preserve (freeLeft h))
     · exact ht
     · exact keep
     exact congrArg (fun z : W => z >>> n.val) hx
   | add a b ia ib | sub a b ia ib | mask a b ia ib =>
     simp only [depth] at hd
     intro p wf i j s P h iv next
-    simp only [expr] at h
+    simp only [expr] at h next
     try
-      unfold addCode at h
+      unfold addCode at h next
       split at h
       · rename_i r hr
+        rw [hr] at next
         split at hr <;> try contradiction
         obtain ⟨_, hb, hc⟩ := h.cut
         apply ib (d := d) (by omega) hb iv
-        intro t ht keep hx
-        have src : Source t (arg r) (a.eval st.store) := .inl ⟨r, rfl, resident_value hr ht⟩
+        intro t ht keep hx preserve
+        have src : Source t (arg r) (a.eval st.store) := .reg r rfl (resident_value hr ht)
         apply hc.add src
         intro f
-        refine next _ (by exact ht) (by exact keep) ?_
+        refine next _ (by exact ht) (by exact keep) ?_ (fun h => preserve (freeLeft h))
         change val t .rax + a.eval st.store = _
         rw [hx, BitVec.add_comm, Expr.eval]
+      rename_i hr
+      rw [hr] at next
     apply evalBinary (b := b) (opt := opt) (by omega)
       (ia (d := d+1) (by omega)) (ib (d := d) (by omega)) h iv
-    intro k t src hc ht keep hx hy
+    intro k t src hc ht keep hx hy preserve
     first | apply hc.add hy | apply hc.sub hy | apply hc.mask hy
     intro f
-    refine next _ ?_ ?_ ?_
+    refine next _ ?_ ?_ ?_ preserve
     · exact ht
     · exact keep
     rw [Expr.eval, ← hx]
@@ -286,7 +354,7 @@ theorem Span.fields {es : List (Expr 64 g)} {n : Nat} (h : Span p i j (Compiler.
     obtain ⟨_, h, htail⟩ := h.cut
     obtain ⟨_, ha, hout⟩ := h.cut
     apply evalExpr opt a st (by simpa using hd.1) ha iv
-    intro t ht keep hx
+    intro t ht keep hx _
     obtain ⟨_, old⟩ := ht.2.1.space (.out n) lt
     apply hout.frameStore ht old
     rw [hx]

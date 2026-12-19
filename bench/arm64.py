@@ -48,10 +48,15 @@ def instruction(line, previous, promoted):
             if dst.startswith("["):
                 return f"str {src},{dst}"
             return f"mov {dst},{src}"
+        # A folded x86 frame operand still needs a load on Arm. x8 is
+        # scratch within one translation, also used for the divq quotient.
+        load = ""
+        if src.startswith("["):
+            load, src = f"ldr x8,{src}\n", "x8"
         if op == "cmpq":
-            return f"cmp {dst},{src}"
+            return load + f"cmp {dst},{src}"
         name = "lsr" if op == "shrq" else op[:-1]
-        return f"{name} {dst},{dst},{src}"
+        return load + f"{name} {dst},{dst},{src}"
     raise ValueError(f"unhandled instruction or flag dependency: {line}")
 
 

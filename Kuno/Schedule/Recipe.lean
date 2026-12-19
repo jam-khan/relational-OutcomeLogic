@@ -18,13 +18,24 @@ private def number (s : String) : Except String Nat := do
   let some i := s.toNat? | throw s!"expected an unsigned slot or occurrence, got '{s}'"
   return i
 
-private def passes : String → Except String Passes
+private def basePasses : String → Except String Passes
   | "fast" => pure {}
   | "compact" => pure { reorder := true }
   | "baseline" => pure Plan.baseline.outer
   | "branch" => pure { direct := false }
   | "direct" => pure { fallthrough := false }
   | s => throw s!"unknown lowering '{s}'"
+
+/-- Modifiers work for the whole entry or a single selected loop. -/
+private def passes (s : String) : Except String Passes := do
+  let base :: mods := s.splitOn "+" | throw "missing lowering"
+  let mut opt ← basePasses base
+  for mod in mods do
+    match mod with
+    | "temps" => opt := { opt with temps := true }
+    | "fold" => opt := { opt with foldInputs := true }
+    | _ => throw s!"unknown lowering modifier '{mod}'"
+  return opt
 
 def parseCommand : List String → Except String Command
   | ["find", key, pattern] => pure (.find key pattern 0)

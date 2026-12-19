@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "fast",
+  "cached_bound": "fast",
+  "gcc_pair": "sched_p97_global",
+  "mul_pair": "sched_p910_fold",
+  "gcc_shuffle": "sched_p910_temps_fold",
+  "mul_shuffle": "sched_p910_temps_fold",
+  "weighted": "sched_p910_fold",
+  "inverse": "sched_p910_fold",
+  "speculative": "sched_p910_temps",
+  "spec_cdf": "sched_p910_fold",
+  "spec_reuse": "sched_p98_fuse_0_lo_hi"
+}

@@ -24,7 +24,7 @@ For every [lowering plan](kuno-plans.md) and every finite derivation `Exec f.bod
 | [Instruction rules](../Kuno/Compiler/Step.lean) | Split a program into fragments, resolve jumps using unique labels, and prove arithmetic, memory and return steps under Kraken’s `step1`. |
 | [Memory](../Kuno/Compiler/Memory.lean) | Relate source slots, arrays, remaining tape and return address to individual little-endian cells. Preserve every byte outside permitted writes. |
 | [Register allocation](../Kuno/Compiler/Allocation.lean) | Keep pinned scalars current in registers, cache immutable buffer descriptors, and restore the complete memory image on reallocation or exit. |
-| [Expressions](../Kuno/Compiler/Expr.lean) | Load simple operands directly, encode small constants inline and spill complex right operands. Preserve earlier spills and output fields. |
+| [Expressions](../Kuno/Compiler/Expr.lean) | Prove when a right operand can stay in RCX, when an instruction can read a frame cell directly and when a spill is needed. Preserve earlier spills and output fields. |
 | [Bounds facts](../Kuno/Compiler/Bounds.lean) and [instruction selection](../Kuno/Compiler/Select.lean) | Justify removing redundant bounds checks and index reloads, and replacing a scalar branch with conditional moves. |
 | [Control flow](../Kuno/Compiler/Control.lean) and [operations](../Kuno/Compiler/Operations.lean) | Implement comparisons, short circuiting, checked arithmetic, bounds, requests and all exits. |
 | [`simulate`, `compileWith_spec` and `compile_correct`](../Kuno/Compiler/Correct.lean) | Induct on the source execution, including retries. A return inside a nested loop exits the whole procedure. |

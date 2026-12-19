@@ -363,7 +363,36 @@ private def exits : Entry 64 exitShape where
     (done "Other" [])
   checked := by rfl
 
+-- Both subtractions have a complex right input. The first can keep it
+-- in RCX. The second needs RCX to materialize the left input's large literal.
+private def pressure : Entry 64 stressShape where
+  body :=
+    let rhs := Expr.add (.slot i%0) (.lit 7)
+    let diff := fun k => Expr.sub (.add (.slot i%0) (.lit k)) rhs
+    .branch (.lt (.slot i%0) rhs)
+      (done "OK" [diff 127, diff 128])
+      (done "OK" [.mask (.slot i%0) (.len i%0), .sub (.len i%0) (.slot i%0)])
+  checked := by rfl
+
+private def checkTemporaries : IO Unit := do
+  let k := kernel "pressure" pressure
+    ([0, 1, 128, 2^63, top].map fun x => {args := [x], buffers := [[0, 1, 2], []]})
+  for opt in [({ temps := true } : Passes), { foldInputs := true },
+      { temps := true, foldInputs := true, reorder := true }] do
+    let base : Plan := { outer := opt, loops := opt }
+    let pinned := { base with cache := some 0, second := some 1, writeBack := true, buffer := some 0 }
+    for c in k.trials do
+      for plan in [base, pinned] do
+        let _ ← IO.ofExcept (checkCompiled k c plan)
+  let pin := Plan.fast.allocate stressShape
+  let opt : Passes := { temps := true }
+  let lower := fun k => pair pin opt (.add (.slot i%0) (.lit k)) (.add (.slot i%0) (.lit 7))
+  let spill := ins (.mov (frame (tmpPos stressShape 0)) (arg .rax))
+  if (lower 127).contains spill || !(lower 128).contains spill then
+    throw (IO.userError "incorrect RCX lifetime or missing spill fallback")
+
 private def checkOptimizations : IO Unit := do
+  checkTemporaries
   let tests := [kernel "alias_select" aliasSelect
       ([0, 9, 10, top].map fun x => {args := [x], buffers := [[], []]}),
     kernel "reindex" reindex
@@ -373,7 +402,8 @@ private def checkOptimizations : IO Unit := do
   let plan : Plan := { guarded := true, select := true, cache := some 0, second := some 1 }
   let wb := { plan with writeBack := true, propagate := true }
   let both := { wb with buffer := some 0 }
-  let plans := [plan, wb, both, { both with second := some 0 },
+  let fused : Passes := { foldInputs := true, temps := true }
+  let plans := [plan, wb, both, { both with outer := fused, loops := fused }, { both with second := some 0 },
     { wb with second := none, buffer := some 0 },
     { wb with cache := none, second := none, buffer := some 0 },
     { wb with allocations := [("a", [1,2]), ("ab", [0,1]), ("abb", [2,3])] },

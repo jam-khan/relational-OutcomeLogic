@@ -1,0 +1,297 @@
+[
+  {
+    "entry": "gcc_pair",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "compact+fold",
+        "compact+fold"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p910_temps_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+temps+fold",
+        "fast+temps+fold"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p910_temps_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+temps+fold",
+        "fast+temps+fold"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "inverse",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p910_temps",
+    "steps": [
+      [
+        "defaults",
+        "fast+temps",
+        "fast+temps"
+      ],
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  }
+]

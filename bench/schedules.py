@@ -143,20 +143,48 @@ def write_back(trees, policies):
                     yield recipe(f"{tag}_s{slot}", steps + [["pin", str(slot)], ["write-back"]])
 
 
+def operand_policies():
+    """Vary only operand lowering on each archived 9.8 allocation."""
+    earlier = ROOT / "bench/results/phase98-m4"
+    choices = json.loads((earlier / "selection.json").read_text())
+    recipes = {(r["entry"], "sched_" + r["name"]): r["steps"]
+               for r in json.loads((earlier / "selected-schedules.json").read_text())}
+    for entry, choice in choices.items():
+        if choice == "fast":
+            steps = []
+        elif choice.startswith("slot"):
+            steps = [["pin", choice.removeprefix("slot")]]
+        else:
+            steps = recipes[entry, choice]
+        for suffix in ("+temps", "+fold", "+temps+fold"):
+            lowered = [["defaults", "fast" + suffix, "fast" + suffix]]
+            for step in steps:
+                if step[0] == "lower":
+                    lowered.append(["lower", step[1], step[2] + suffix])
+                elif step[0] == "defaults":
+                    lowered[0] = ["defaults", step[1] + suffix, step[2] + suffix]
+                else:
+                    lowered.append(step)
+            yield dict(entry=entry, name="p910" + suffix.replace("+", "_"), steps=lowered)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
     parser.add_argument("--expanded", action="store_true", help="add dataflow-guided schedules")
     parser.add_argument("--phase98", action="store_true", help="include all earlier recipes and write-back policies")
+    parser.add_argument("--phase910", action="store_true", help="include 9.8 plus paired operand policies")
     args = parser.parse_args()
     if args.inspect:
         result = inspect(args.inspect)
     else:
         result = list(examples())
-        if args.expanded or args.phase98:
+        if args.expanded or args.phase98 or args.phase910:
             trees = inspect("all")
             previous = list(adaptive(trees))
             result.extend(previous)
-            if args.phase98:
+            if args.phase98 or args.phase910:
                 result.extend(write_back(trees, previous))
+            if args.phase910:
+                result.extend(operand_policies())
     print(json.dumps(result, indent=2))

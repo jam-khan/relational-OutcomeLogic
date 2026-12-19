@@ -52,7 +52,7 @@ theorem Span.op {a : Op 64 g} {fact : Guard g}
   | set x a =>
     obtain ⟨_, he, hp⟩ := h.cut
     apply evalExpr opt a st (Nat.zero_add _ ▸ hd) he iv
-    intro t ht _ hx
+    intro t ht _ hx _
     apply hp.assign (x := x) ht hx
     exact fun u hu _ => next.resume ha u hu
   | mulWide hi lo a b =>
@@ -108,7 +108,7 @@ theorem Span.op {a : Op 64 g} {fact : Guard g}
     obtain ⟨_, h, hz⟩ := h.cut
     obtain ⟨_, he, hc⟩ := h.cut
     apply evalExpr opt a st (Nat.zero_add _ ▸ hd) he iv
-    intro t ht _ hx
+    intro t ht _ hx _
     apply hc.checkNZ (k := j) ht
     · intro nz flags
       have nb : a.eval st.store ≠ 0 := hx ▸ nz
@@ -126,7 +126,7 @@ theorem Span.op {a : Op 64 g} {fact : Guard g}
   | load x a idx =>
     obtain ⟨_, he, hl⟩ := h.cut
     apply evalExpr opt idx st (Nat.zero_add _ ▸ hd) he iv
-    exact fun _ ht _ hx => hl.loadAt safe ht ha hx next
+    exact fun _ ht _ hx _ => hl.loadAt safe ht ha hx next
   | store a idx b =>
     cases perm : g.buffers.get a with
     | ro =>

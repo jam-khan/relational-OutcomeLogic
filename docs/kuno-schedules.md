@@ -1,6 +1,6 @@
 # Kuno — Verified schedules
 
-The [Phase 9.8 results](#phase-98-results) compare register allocation and bounds checking against [Phase 9.7](#phase-97-results). The [x86-64 assembly comparison](kuno-assembly.md) traces Kuno and Clang on identical inputs.
+The [operand experiments](#phase-910a-temporaries-and-instruction-selection) build on the [Phase 9.8 register and bounds policies](#phase-98-results). The [x86-64 assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
@@ -63,6 +63,8 @@ Save the example as `.lake/build/example.json`. Use `python3 bench/optimize.py -
 | `select` | Lower a supported pair of pure assignments to conditional moves. Other branches keep their usual lowering. |
 | `pin slot` or `promote key role` | Allocate up to two distinct scalar slots for the whole entry. The first uses R11, the second R10. |
 | `defaults outer loops` or `lower key mode` | Choose `compact`, `fast`, `direct`, `branch` or `baseline`. Compact mode reorders additions with a resident operand and forwards a grouped index computation to its load. A named override covers a guard and its body up to nested loops. |
+
+Append `+temps` to a mode to keep a temporary in RCX where safe. Append `+fold` to use frame operands and compare pinned registers in place. For example, `["lower", "bs", "compact+temps+fold"]` enables both in the selected search loop. In Lean the corresponding passes are `{ reorder := true, temps := true, foldInputs := true }`.
 
 Paths are inspection results. Use the named cursors for edits. Unknown names, missing matches, dependency conflicts, excess register requests and invalid final entries produce errors. For example, swapping `x = 1` with `y = x` fails because the second statement reads the slot written by the first. [Regression tests](../scripts/ScheduleGate.lean) include these failures and check that named cursors follow moved code.
 
@@ -235,3 +237,55 @@ cmp "$out/selected.o" "$out/assembly/replay/selected.o"
 ```
 
 The [55,936 timing rows](../bench/results/phase98-m4/rounds.csv.gz), [scores](../bench/results/phase98-m4/scores.json), [recipes](../bench/results/phase98-m4/schedules.json), [selection](../bench/results/phase98-m4/selection.json) and [winning scripts](../bench/results/phase98-m4/selected-schedules.json) retain the original run. For the archived comparison pass `--selection bench/results/phase98-m4/selection.json`. See the [assembly guide](kuno-assembly.md#reproduce) for LLVM-MCA options. Unicorn checked 17,632 candidate calls, 530 candidate probes and 702 Lean inputs plus 20 probes each on the selected object and Clang. The [manifest](../bench/results/phase98-x64/manifest.json) records both object hashes.
+
+## Phase 9.10a temporaries and instruction selection
+
+The [emitter](../Kuno/Compiler/Emit.lean) checks whether the instructions for a left expression leave RCX free. If they do, `+temps` moves the computed right value there until the operation consumes it. Otherwise the compiler spills as before. [`evalExpr`](../Kuno/Compiler/Expr.lean) proves the register guarantee recursively. For instance, adding 127 to a slot can use an immediate while the same expression with 128 needs RCX under the current encoding policy.
+
+The `+fold` pass lets arithmetic and comparisons read unpinned frame cells directly and can compare a pinned left operand in place. [`direct_value`](../Kuno/Compiler/Expr.lean) excludes reading a stale scalar cell even when the caller's saved register occupies it. Both choices preserve [`Artifact.correct`](../Kuno/Schedule/Program.lean), including the exact final scalar values, cursor, faults and buffer effects.
+
+### Results
+
+The [experiment](../bench/results/phase910a-m4/run.json) kept all 303 Phase 9.8 candidates and tried each modifier separately and together on each of the 11 archived selections. Of the 33 recipes, 16 emitted new bodies. Both searches trained on the same 32 rounds with the 2% size tie break. The [paired comparison](../bench/results/phase910a-m4/comparison.json) uses 32 held-out rounds on prefilled inputs. **Timings measure the experimental M4 ARM64 translation.** A folded memory operand still needs a load on Arm.
+
+| Entry | Speedup over 9.8 search | Time / Clang `-O3` time |
+|---|---:|---:|
+| `gcc_shuffle` | 1.257× | 2.053× |
+| `mul_shuffle` | 1.234× | 2.659× |
+| `speculative` | 1.231× | 1.758× |
+| `weighted` | 1.015× | 2.128× |
+| `spec_cdf` | 0.989× | 1.509× |
+| **All eleven, geometric mean** | **1.066×** | **1.481×** |
+
+The control took 1.579× Clang time in this run. The [selected code](../bench/results/phase910a-m4/selection.json) is 2.243× faster than the original emitter on the same measurements. In the [per-plan results](../bench/results/phase910a-x64/probe-plans.csv), combining both passes reduced recovery to 4,198 x86 instructions, yet `+temps` alone won the M4 timing search. Keeping these choices independent lets the selector adapt to the target.
+
+| Checked x86-64 input | Instructions, 9.8 → selected | Expression spill accesses | Frame accesses |
+|---|---:|---:|---:|
+| `gcc_shuffle`, 31 rows | 1,278 → 1,202 | 60 → 0 | 325 → 265 |
+| `mul_shuffle`, 31 rows | 1,140 → 1,062 | 90 → 0 | 370 → 280 |
+| `speculative`, recovery | 4,871 → 4,604 | 534 → 0 | 1,760 → 1,226 |
+| `weighted`, 256 labels | 256 → 245 | 0 → 0 | 75 → 75 |
+
+Unicorn checked [18,605 calls on Lean inputs](../bench/results/phase910a-x64/vector-plans.csv.gz) and 556 targeted calls across 319 variants. The exported functions had zero expression spill accesses on all [702 Lean inputs](../bench/results/phase910a-x64/vectors.csv.gz) and [20 targeted calls](../bench/results/phase910a-x64/probes.csv). Other expressions may still spill. The [annotated comparison](../bench/results/phase910a-x64/comparison.html) and [CPU models](../bench/results/phase910a-x64/models.csv) help identify remaining costs. For example, 951 of the 1,226 frame accesses in recovery touch scalar slots.
+
+The next local step is to keep values in registers across adjacent operations and loop iterations. Native Intel and AMD timings and hardware counters (Phase 9.9) are deferred to the paper evaluation.
+
+### Reproduce Phase 9.10a
+
+After `./scripts/check.sh`, run the following from the repository root.
+
+```sh
+out=.lake/build/phase910
+mkdir -p "$out"
+python3 bench/schedules.py --phase910 > "$out/schedules.json"
+python3 bench/optimize.py --control phase98 --seed 101100 --rounds 32 \
+  --schedules "$out/schedules.json" --output "$out"
+python3 bench/report.py "$out"
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/trace_plans.py "$out" --all-inputs
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/assembly.py --selection "$out/selection.json" --mca --output "$out/assembly"
+cmp "$out/selected.o" "$out/assembly/replay/selected.o"
+```
+
+For a timing-free replay use `python3 bench/report.py bench/results/phase910a-m4` to read the [58,816 saved rounds](../bench/results/phase910a-m4/rounds.csv.gz). Pass `--selection bench/results/phase910a-m4/selection.json` to the assembly driver to rebuild the archived winners. See the [assembly guide](kuno-assembly.md#reproduce) for model options.

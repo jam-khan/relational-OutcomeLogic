@@ -157,8 +157,9 @@ def search(args, catalog):
     # Keep the original control pool intact. A new tactic that emits an
     # existing body should not get a second chance to win on timing noise.
     duplicates = {}
-    generations = ("sched_p97_", "sched_p98_")
-    exclude = {"fixed": "sched_", "phase9": generations, "phase97": "sched_p98_"}[args.control]
+    generations = ("sched_p97_", "sched_p98_", "sched_p910_")
+    exclude = {"fixed": "sched_", "phase9": generations, "phase97": generations[1:],
+               "phase98": generations[2:]}[args.control]
     if args.control != "fixed":
         bodies = {(e, r["assembly"]): p for (e, p), r in plans.items()
                   if not p.startswith(generations)}
@@ -238,7 +239,7 @@ def main():
     mode.add_argument("--apply", type=Path, help="rebuild a saved selection without timing")
     mode.add_argument("--objective", choices=["speed", "size"], help="default: speed")
     parser.add_argument("--schedules", type=Path, help="check agent recipes in Lean and add them to the search")
-    parser.add_argument("--control", choices=["fixed", "phase9", "phase97"], default="fixed",
+    parser.add_argument("--control", choices=["fixed", "phase9", "phase97", "phase98"], default="fixed",
                         help="compare against fixed plans or an earlier schedule pool")
     parser.add_argument("--native-x64", action="store_true", help="require an x86-64 Linux timing host")
     parser.add_argument("--only", choices=CONTRACTS, nargs="+", help="limit exported entries")

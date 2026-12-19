@@ -46,7 +46,7 @@ theorem Span.indexedLoad {a b : Stmt 64 g} {opt : Passes} {l : String} {normal :
         obtain ⟨_, he, store⟩ := h.cut
         rw [budget, maxBound] at hd
         apply evalExpr opt value st (Nat.zero_add _ ▸ hd.1) he iv
-        intro t ht _ hx
+        intro t ht _ hx _
         apply store.assign ht hx
         intro z hz regs
         refine read.loadAt (st := { st with store := st.store.put x (value.eval st.store) })
@@ -76,7 +76,7 @@ private theorem Span.updates {a b x u y v : Slot g} {k : W}
   obtain ⟨_, h, mov⟩ := h.cut
   obtain ⟨_, lv, add⟩ := h.cut
   apply lv.slotRead iv
-  apply add.add (v := k) (.inr rfl)
+  apply add.add (v := k) (.imm rfl)
   intro flags
   apply mov.mov
   apply la.slotRead (st := st) (e := e) (by exact iv)

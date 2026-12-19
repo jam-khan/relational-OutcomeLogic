@@ -215,6 +215,38 @@ theorem Span.chooseBranch {lt fall : Bool} {y n : String} {u v : Nat}
     · cases hz : s.status.zf <;> simpa [CondCode.interp, hz] using next
     · cases hc : s.status.cf <;> simpa [CondCode.interp, hc] using next
 
+theorem Span.comparison {a b : Expr 64 g}
+    (h : Span p i j (Compiler.comparison pin opt a b))
+    (iv : Inv pin e st s) (hd : pairDepth a b ≤ e.cap)
+    (next : ∀ t, Inv pin e st t →
+      t.status.zf = (a.eval st.store == b.eval st.store) →
+      t.status.cf = (a.eval st.store).ult (b.eval st.store) → Go p j t P) : Go p i s P := by
+  simp only [pairDepth, maxBound] at hd
+  unfold Compiler.comparison at h
+  split at h
+  · rename_i r hr
+    split at hr <;> try contradiction
+    split at h
+    · rename_i src hs
+      apply h.compare (direct_value hs iv)
+      intro f zf cf
+      rw [resident_value hr iv] at zf cf
+      exact next _ iv zf cf
+    · obtain ⟨_, he, hc⟩ := h.cut
+      apply evalExpr opt b st (by omega) he iv
+      intro t ht _ hx _
+      apply hc.cmp
+      intro f zf cf
+      rw [resident_value hr ht, hx] at zf cf
+      exact next _ ht zf cf
+  · apply evalBinary (b := b) (opt := opt) (d := 0) (by omega)
+      (evalExpr opt a st (by omega)) (evalExpr opt b st (by omega)) h iv
+    intro k t src hc ht _ hx hz _
+    apply hc.compare hz
+    intro f zf cf
+    rw [hx] at zf cf
+    exact next _ ht zf cf
+
 theorem Span.compareTo {a b : Expr 64 g} {lt fall : Bool} {y n : String} {u v : Nat}
     (h : Span p i j (Compiler.compareTo pin opt a b lt fall y n))
     (iv : Inv pin e st s) (hd : pairDepth a b ≤ e.cap)
@@ -222,15 +254,9 @@ theorem Span.compareTo {a b : Expr 64 g} {lt fall : Bool} {y n : String} {u v : 
     (next : Continue pin e st p (if (if lt then (a.eval st.store).ult (b.eval st.store)
       else a.eval st.store == b.eval st.store) then u else v) P) : Go p i s P := by
   obtain ⟨_, h, hb⟩ := h.cut
-  simp only [pairDepth, maxBound] at hd
-  apply evalBinary (b := b) (opt := opt) (d := 0) (by omega)
-    (evalExpr opt a st (by omega)) (evalExpr opt b st (by omega)) h iv
-  intro k t src hc ht _ hx hz
-  apply hc.compare hz
-  intro f zf cf
+  apply h.comparison iv hd
+  intro t ht zf cf
   apply hb.chooseBranch hy hn adj
-  rw [hx] at zf cf
-  change Go p (if (if lt then f.cf else f.zf) then u else v) _ _
   rw [zf, cf]
   exact next _ ht
 
