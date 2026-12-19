@@ -1,0 +1,16 @@
+{
+  "platform": "Darwin",
+  "release": "25.2.0",
+  "machine": "arm64",
+  "rounds": 36,
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "sha256": {
+    "kuno-compiled-x64.S": "f7fa00061d149deea8625a2a7bb596dd3d585f981817c4e4846ffcacec8e63cd",
+    "kuno-ports.h": "4411a873340c01919fa5d3ead442d9463f862c7bc51a1a1a5d86847c47b996a3",
+    "kernels.c": "d476f077c723d7093a37690e92ad8590d9d44dbeee7b283b7cdc582222aeadd4",
+    "kernels.h": "33d1e061a8382bbb9f88919973d5bd69cbb9e99d0f2e5d12294b56bf326e8ac0",
+    "measure.c": "b7ec3ce751f4dba366752d04340742839807939ac124ce8d464a4f44305dfadf",
+    "arm64.py": "929e34a92a71eb872dd9901ab2d18b293533650ab8e681f01a01dcb6dfafbc4b",
+    "run.py": "a78b5b8d09108579d2d3f9463ba9178e37da89e1b3e7e32e91fe7e0280079410"
+  }
+}

@@ -111,6 +111,48 @@ theorem token_count (h : ∑ i ∈ range n, q i = ∑ i ∈ range n, p i) (hy : 
     congr 1
     omega
 
+private theorem reuse_proposal (q p : ℕ → ℕ) (n x y : ℕ)
+    (covers : p x < q x → q x - p x = excess p q n) :
+    (∑ u ∈ range (q x), if token q p n x u (u - p x) = y then 1 else 0) * width q p n =
+    ∑ u ∈ range (q x), ∑ v ∈ range (width q p n),
+      if token q p n x u v = y then 1 else 0 := by
+  let f := fun u => if token q p n x u (u - p x) = y then 1 else 0
+  have keep (k : ℕ) (hk : k ≤ p x) : (∑ u ∈ range k, f u) = if x = y then k else 0 := by
+    have eq : ∀ u ∈ range k, f u = if x = y then 1 else 0 :=
+      fun u hu => by simp [f, token, (mem_range.mp hu).trans_le hk]
+    rw [sum_congr rfl eq]
+    simp
+  rw [proposal_count]
+  change (∑ u ∈ range (q x), f u) * width q p n = _
+  by_cases pos : p x < q x
+  · have size : q x - p x = width q p n := by
+      rw [width, ← covers pos]
+      omega
+    have split : (∑ u ∈ range (q x), f u) = (∑ u ∈ range (p x), f u) +
+        ∑ v ∈ range (width q p n), if select p q n v = y then 1 else 0 := by
+      conv_lhs => rw [show q x = p x + width q p n by omega]
+      rw [sum_range_add]
+      congr 1
+      apply sum_congr rfl
+      intro i _
+      simp [f, token]
+    rw [split, keep _ le_rfl, size, min_eq_right pos.le, add_mul,
+      mul_comm (∑ v ∈ range (width q p n), if select p q n v = y then 1 else (0 : ℕ))]
+    simp
+  · rw [keep _ (by omega), min_eq_left (by omega), Nat.sub_eq_zero_of_le (by omega)]
+    simp
+
+/-- If every possible rejection spans the whole recovery range, indexing it
+by the decision offset eliminates the independent recovery ticket. Each token
+then occurs exactly p[y] times among the equally likely proposal tickets. -/
+theorem reuse_count (h : ∑ i ∈ range n, q i = ∑ i ∈ range n, p i)
+    (covers : ∀ x < n, p x < q x → q x - p x = excess p q n) (hy : y < n) :
+    (∑ x ∈ range n, ∑ u ∈ range (q x),
+      if token q p n x u (u - p x) = y then 1 else 0) = p y := by
+  apply Nat.eq_of_mul_eq_mul_right (show 0 < width q p n by unfold width; omega)
+  rw [← token_count h hy, sum_mul]
+  exact sum_congr rfl fun x hx => reuse_proposal q p n x y (covers x (mem_range.mp hx))
+
 /-- Triples in the finite experiment. Each proposal x occurs q x times for
 each recovery ticket. -/
 abbrev Ticket (q p : ℕ → ℕ) (n : ℕ) :=

@@ -13,14 +13,18 @@ open Expr (lit slot)
 local macro:max "i%" n:num : term => `(⟨$n, by decide⟩)
 local macro:max "v%" n:num : term => `(Expr.slot i%$n)
 
-/-- libstdc++ computes the rejection threshold only on the slow path.
-The bound and any checkpoint fields must survive writes to the four temporaries. -/
-private def downscale {g : Shape} (n : Expr 64 g) (x low tmp cut : Slot g)
-    (tag : String) (fields : List (Expr 64 g)) : Stmt 64 g :=
-  let step := Stmt.seq (.read x tag fields) (.op (.mulWide x low (slot x) n))
+/-- Compute the rejection threshold only on the slow path. Each attempt writes
+the low product and preserves the bound, checkpoint fields and threshold. -/
+def lazyRetry {g : Shape} (n : Expr 64 g) (low tmp cut : Slot g)
+    (step : Stmt 64 g) : Stmt 64 g :=
   .seq step (.branch (.lt (slot low) n)
     (.seq (.op (.divRem tmp cut (.sub (lit 0) n) n)) (.loop (.lt (slot low) (slot cut)) step))
     (.op .skip))
+
+/-- Full-width downscaling with libstdc++'s lazy threshold. -/
+def downscale {g : Shape} (n : Expr 64 g) (x low tmp cut : Slot g)
+    (tag : String) (fields : List (Expr 64 g)) : Stmt 64 g :=
+  lazyRetry n low tmp cut (.seq (.read x tag fields) (.op (.mulWide x low (slot x) n)))
 
 def gccBoundSig : Shape :=
   { slots := 5, args := 1, results := [("Sample", 1), ("Invalid", 0)],
@@ -48,7 +52,8 @@ def gccShuffleSig : Shape :=
   { slots := 9, args := 1, buffers := [.rw], results := [("Complete", 0)],
     requests := [("Next", 1)] }
 
-private def swapNext (j : Slot gccShuffleSig) : Stmt 64 gccShuffleSig :=
+/-- Swap the current row with the selected row and advance the index. -/
+def swapNext (j : Slot gccShuffleSig) : Stmt 64 gccShuffleSig :=
   block [.op (.load i%7 i%0 v%0), .op (.load i%8 i%0 (slot j)),
     .op (.store i%0 v%0 v%8), .op (.store i%0 (slot j) v%7),
     .op (.set i%0 (.add v%0 (lit 1)))]

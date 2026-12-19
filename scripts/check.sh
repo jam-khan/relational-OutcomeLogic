@@ -22,6 +22,14 @@ if command -v clang >/dev/null 2>&1; then
     -o .lake/build/kuno-compiled-x64.o
   clang -target x86_64-unknown-linux-gnu -O3 -std=c11 -ffreestanding -Wall -Werror \
     -I.lake/build -c clients/epoch.c -o .lake/build/kuno-epoch.o
+  if command -v objdump >/dev/null 2>&1; then
+    case "$(uname -sm)" in
+      "Darwin arm64"|"Linux x86_64"|"Linux aarch64")
+        python3 bench/run.py --check
+        python3 bench/stress.py
+        ;;
+    esac
+  fi
 fi
 python3 scripts/check-index.py
 echo "OK: build, axioms, derivations, tactics, source and generated x86-64 execution, documentation and theorem index checked"

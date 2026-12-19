@@ -45,6 +45,8 @@ The library comparisons check outputs, consumption and partial writes. They supp
 
 The [linked tests](../scripts/check-ports.py) split each shuffle tape at every boundary and run three workers. They check partial arrays, resume positions, total consumption and the complete row sequence of each worker. This is a standalone client, with no dependency on a training framework.
 
+The [optimization study](kuno-tuning.md) retains these entries as baselines, compares six variants and records timing, word use and failure cases.
+
 ## Reproduce
 
 ```sh

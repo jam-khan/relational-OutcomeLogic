@@ -1,5 +1,5 @@
 import Kuno.Compiler.Decode
-import Kuno.Lang.Production
+import Kuno.Lang.Tuned
 import Kuno.X64.Program
 import Kraken.X64.PrintATT
 
@@ -105,6 +105,73 @@ private def reuse (recovery : Nat → Nat) := (List.range 4).map fun u => do
 
 #guard reuse (· / 2) == [some 0, some 0, some 2, some 2]
 #guard reuse (· - 2) == [some 0, some 0, some 1, some 2]
+
+private def cdf (q p : List UInt64) : List UInt64 :=
+  ((q.zip p).map fun (a,b) => (b.toNat - a.toNat).toUInt64).scanl (· + ·) 0 |>.drop 1
+
+-- The reference sees the original buffers. For residual reuse compare each
+-- (x,u) with the reference at exactly the corresponding offset, once.
+private structure Comparison where
+  original : Kernel
+  tuned : Kernel
+
+private def compareWith {g : Shape} (k : Kernel) (name : String) (entry : Entry 64 g)
+    (prepare : Trial → Option Trial) : Comparison :=
+  let cases := k.trials.filterMap fun c => (prepare c).map fun d => (c,d)
+  ⟨{k with trials := cases.map Prod.fst}, kernel name entry (cases.map Prod.snd)⟩
+
+private def tuning : List Comparison := production.flatMap fun k =>
+  match k.name with
+  | "gcc_bound" => [compareWith k "cached_bound" Tuned.cachedBound fun c =>
+      some {c with args := c.args ++ [threshold (c.args.getD 0 0)]}]
+  | "gcc_pair" => [compareWith k "mul_pair" Tuned.mulPair some]
+  | "gcc_shuffle" => [compareWith k "mul_shuffle" Tuned.mulShuffle some]
+  | "weighted" => [compareWith k "inverse" Tuned.inverse fun c => do
+      let [bounds] := c.buffers | none
+      let n := (c.args.getD 0 0).toNat
+      guard (n ≤ 4096)
+      let table := (List.range n).map fun u => (bounds.takeWhile (· ≤ u.toUInt64)).length.toUInt64
+      return {c with buffers := [table]}]
+  | "speculative" => [false, true].map fun recycle =>
+      compareWith k (if recycle then "spec_reuse" else "spec_cdf") (Tuned.prepared recycle) fun c => do
+        let [q,p] := c.buffers | none
+        let [x,u,v] := c.args | none
+        if recycle then
+          guard (v.toNat == u.toNat - (p.getD x.toNat 0).toNat)
+        return {c with args := if recycle then [x,u] else c.args, buffers := [q,p,cdf q p]}
+  | _ => []
+
+private def tuned := tuning.map Comparison.tuned
+
+-- Fixed first counterexamples, in ascending input order within each case.
+-- Omitting the cut accepts zero before the first legal sample.
+#guard (Tuned.cachedBound.run 32 [3, 1] [0]).map Result.control == some (.need "Restart" [])
+#guard (Tuned.cachedBound.run 32 [3, 0] [0]).map Result.control == some (.done "Sample" [0])
+
+-- The first accepted rank 1 for (2,3) uses the low half for the second
+-- lane. Scaling the original word by 3 again would give zero.
+private def firstOne : Nat := (2^64 + 4 + 5) / 6
+#guard firstOne * 3 / 2^64 == 0
+#guard (Tuned.mulPair.run 32 [2,3] [⟨firstOne, by decide⟩]).map Result.control ==
+  some (.done "Pair" [0,1])
+#guard (Tuned.mulPair.run 32 [2^32,2^32] [1]).map Result.control == some (.done "Invalid" [])
+
+-- The first legal draw for three rows touches position zero twice.
+-- Swapping in the other order would yield [1,2,0].
+#guard (Tuned.mulShuffle.run 64 [1] [1] #[#[0,1,2]]).map Result.memory == some #[#[2,0,1]]
+
+-- Ticket zero skips the first, zero-weight bucket. A non-strict CDF search
+-- would wrongly select it. Prefixes [0,2] and total 3 yield this inverse.
+#guard (Tuned.inverse.run 32 [3,1] [1] #[#[1,1,2]]).map Result.control ==
+  some (.done "Index" [1])
+
+-- The first rejected decision on [4,0,0] -> [2,1,1] has offset zero.
+#guard ((Tuned.prepared true).run 64 [0,2] [] #[#[4,0,0], #[2,1,1], #[0,1,2]]).map
+  Result.control == some (.done "Recovered" [1])
+
+-- Two proposals can reject. Either local interval is too small to recycle.
+#guard ((Tuned.prepared true).run 32 [0, 0] [] #[#[1,1,0,0], #[0,0,1,1], #[0,0,1,2]]).map
+  Result.control == some (.done "Invalid" [])
 
 private def symbol (k : Kernel) := "kuno_gen_" ++ k.name
 private def code (k : Kernel) := compile (symbol k) k.entry
@@ -278,7 +345,7 @@ private def faults := [
 
 open Lean Meta Kraken.Parser in
 run_meta do
-  for k in suite ++ production ++ probes do
+  for k in suite ++ production ++ tuned ++ probes do
     let prog := code k
     let parsed ← Meta.parse (toATT prog)
     unless parsed == prog do
@@ -312,6 +379,21 @@ private def declarations (k : Kernel) : String :=
   s!"extern KunoResult {id}(uint64_t *, const uint64_t *, uint64_t);\n" ++
     sizes ++ desc ++ String.join tags
 
+private def checkSplits (c : Trial) (r : Result 64) : Except String Nat := do
+  let tape := c.tape.map (fun x => x.toBitVec.toFin)
+  let memory := (c.buffers.map fun xs => (xs.map UInt64.toBitVec).toArray).toArray
+  for i in [:tape.length + 1] do
+    let some first := Tuned.mulShuffle.run 512 [1] (tape.take i) memory | throw "shuffle timeout"
+    let combined ← match first.control with
+      | .need "Next" [j] => do
+        unless first.cursor == i do throw "unexpected cursor at refill"
+        let some last := Tuned.mulShuffle.run 512 [j] (tape.drop i) first.memory
+          | throw "shuffle resume timeout"
+        pure {last with cursor := first.cursor + last.cursor}
+      | _ => pure first
+    unless combined == r do throw s!"tuned shuffle split {i}: {repr c}"
+  return tape.length + 1
+
 def main : IO Unit := do
   let mut lines := #[]
   for k in suite do
@@ -334,17 +416,37 @@ def main : IO Unit := do
       if k.name == "gcc_pair" && (fused 64).run 512 args tape != some r then
         throw (IO.userError s!"pair mismatch {repr c}")
       lines := lines.push (vector k c r)
-  let all := suite ++ production ++ probes
+  let beforeTuned := lines.size
+  let mut splits := 0
+  for pair in tuning do
+    let k := pair.tuned
+    for c in k.trials, original in pair.original.trials do
+      let r ← IO.ofExcept ((checkCompiled k c).mapError fun s => s!"{k.name} {repr c}: {s}")
+      let some expected := pair.original.entry.run 512 (original.args.map UInt64.toBitVec)
+        (original.tape.map (fun x => x.toBitVec.toFin))
+        (original.buffers.map fun xs => (xs.map UInt64.toBitVec).toArray).toArray
+        | throw (IO.userError "reference timed out")
+      -- Prepared arrays are a different representation. Compare all public exits
+      -- and check the actual buffers against their own pre-state on read-only paths.
+      let memory := if k.name == "mul_shuffle" then expected.memory else
+        (c.buffers.map fun xs => (xs.map UInt64.toBitVec).toArray).toArray
+      unless r == {expected with memory} do
+        throw (IO.userError s!"tuning mismatch {k.name} {repr c}: {repr r} vs {repr expected}")
+      if k.name == "mul_shuffle" then splits := splits + (← IO.ofExcept (checkSplits c r))
+      lines := lines.push (vector k c r)
+  IO.println s!"Checked {lines.size - beforeTuned} tuned calls, {tuned.length} entries, {splits} splits"
+  let all := suite ++ production ++ tuned ++ probes
   let prog := all.flatMap code
   let _ ← IO.ofExcept (checkedLayout prog)
   let render := fun (ks : List Kernel) =>
     String.join (ks.map fun k => s!".globl {symbol k}\n") ++ toATT (ks.flatMap code) ++ "\n"
   let assembly := ".text\n" ++ render (suite ++ production) ++
+    "#ifdef KUNO_TUNED\n" ++ render tuned ++ "#endif\n" ++
     "#ifdef KUNO_TEST\n" ++ render probes ++ "#endif\n"
   IO.FS.writeFile ".lake/build/kuno-compiled-x64.S" assembly
   let header := "#pragma once\n#include <stdint.h>\ntypedef struct { uint64_t status, cursor; } KunoResult;\n"
-  IO.FS.writeFile ".lake/build/kuno-ports.h" (header ++ String.join (production.map declarations))
+  IO.FS.writeFile ".lake/build/kuno-ports.h" (header ++ String.join ((production ++ tuned).map declarations))
   IO.FS.writeFile ".lake/build/kuno-compiled.jsonl" ("\n".intercalate lines.toList ++ "\n")
   IO.println (s!"Checked {compared} source, compiled and hand calls across {suite.length} entries, " ++
     s!"plus {(production.map (·.trials.length)).sum} port calls and " ++
-    s!"{lines.size - compared - (production.map (·.trials.length)).sum} compiler edge cases")
+    s!"{beforeTuned - compared - (production.map (·.trials.length)).sum} compiler edge cases")

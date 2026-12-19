@@ -67,9 +67,9 @@ lake env lean --run scripts/CompilerGate.lean
 
 [CompilerGate](../scripts/CompilerGate.lean) runs 655 comparisons. Ten entries use the original [three proved routines](../Kuno/X64/Program.lean) and [seven additional hand translations](../scripts/KunoReference.S). Five more entries use those routines with caller-side thresholds, rank splitting or sequential calls on the unread suffix. The gate checks the complete decoded result and private slot contents against the source, then compares the projection exposed by the hand ABI. The [five library samplers](kuno-ports.md) add 358 calls checked against the source. Ten additional tests cover faults, nested spills, two buffers, short circuiting and shift distances 0 and 63.
 
-The gate checks that every generated program admits a well-formed layout. It round-trips the AT&T text through Kraken’s parser and writes `kuno-compiled-x64.S`, `kuno-compiled.jsonl` and the C header `kuno-ports.h` under `.lake/build`. The default assembly exports 20 functions. With Clang available, `check.sh` cross-assembles them and compiles the [epoch client](../clients/epoch.c) to x86-64 Linux objects.
+The gate checks that every generated program admits a well-formed layout. It round-trips the AT&T text through Kraken’s parser and writes `kuno-compiled-x64.S`, `kuno-compiled.jsonl` and the C header `kuno-ports.h` under `.lake/build`. The default assembly exports 20 functions. Define `KUNO_TUNED` to include the [six hand-optimized entries](kuno-tuning.md). With Clang available, `check.sh` cross-assembles them and compiles the [epoch client](../clients/epoch.c) to x86-64 Linux objects.
 
-The optional [byte-level check](../scripts/check-x64.py) enables two additional test functions with `KUNO_TEST`, rejects unresolved text relocations and executes all 1,023 vectors using Unicorn. It requires Clang and a host that allows the emulator to allocate executable memory.
+The optional [byte-level check](../scripts/check-x64.py) enables the tuned entries and two additional test functions with `KUNO_TEST`, rejects unresolved text relocations and executes all 1,367 vectors using Unicorn. It requires Clang and a host that allows the emulator to allocate executable memory.
 
 ```sh
 uv run --no-project --with unicorn==2.1.4 --with pyelftools==0.32 python scripts/check-x64.py

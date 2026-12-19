@@ -1,0 +1,78 @@
+"""Measurement-only translation of the emitter's integer subset. No proof for Arm."""
+
+import re
+import sys
+
+REG = {"%rdi": "x0", "%rsi": "x1", "%rdx": "x2", "%rax": "x3", "%rcx": "x4",
+       "%r8": "x5", "%r9": "x6", "%r10": "x7"}
+INDEX = {"(%rsi,%r9,8)": "[x1,x6,lsl #3]", "(%r10,%rax,8)": "[x7,x3,lsl #3]"}
+BRANCH = {"jb": "b.lo", "je": "b.eq", "jne": "b.ne", "jmp": "b"}
+
+
+def operand(s, promoted):
+    if s in INDEX:
+        return INDEX[s]
+    if s.startswith("$"):
+        return f"#{int(s[1:])}"
+    frame = re.fullmatch(r"(\d*)\(%rdi\)", s)
+    if frame:
+        offset = int(frame[1] or 0)
+        return promoted.get(offset, f"[x0,#{offset}]")
+    return REG[s]
+
+
+def instruction(line, previous, promoted):
+    op, _, args = line.partition(" ")
+    if op in BRANCH and (op == "jmp" or previous.startswith("cmpq ")):
+        return BRANCH[op] + " " + args
+    if line == "ret":
+        return "mov x0,x3\nmov x1,x2\nret"
+    if line == "incq %r9":
+        return "add x6,x6,#1"
+    if line == "mulq %rcx":
+        return "umulh x2,x3,x4\nmul x3,x3,x4"
+    if line == "divq %rcx" and previous == "movq $0, %rdx":
+        # The emitter guards the denominator and zeroes the high dividend.
+        return "udiv x8,x3,x4\nmsub x2,x8,x4,x3\nmov x3,x8"
+    if op in ("movq", "cmpq", "subq", "addq", "andq", "shrq"):
+        src, dst = (operand(s, promoted) for s in args.split(", "))
+        if op == "movq":
+            if src.startswith("["):
+                return f"ldr {dst},{src}"
+            if dst.startswith("["):
+                return f"str {src},{dst}"
+            return f"mov {dst},{src}"
+        if op == "cmpq":
+            return f"cmp {dst},{src}"
+        name = "lsr" if op == "shrq" else op[:-1]
+        return f"{name} {dst},{dst},{src}"
+    raise ValueError(f"unhandled instruction or flag dependency: {line}")
+
+
+def translate(functions, header):
+    layout = dict(re.findall(r"#define (\w+) (\d+)", header))
+    body = [".text"]
+    for original, lines in functions.items():
+        for cache in [False, True]:
+            name = original.replace("kuno_gen_", "reg_") if cache else original
+            symbol = "_" + name if sys.platform == "darwin" else name
+            body.extend([f".globl {symbol}", symbol + ":"])
+            promoted = {}
+            if cache:
+                # Allocate the nine spare caller-saved registers to spills then
+                # slots. Leave all output fields and array descriptors in place.
+                base = original.upper()
+                slots = int(layout[base + "_SIZES"])
+                end = int(layout[base + "_WORDS"])
+                output = int(layout[base + "_OUTPUT"])
+                cells = list(range(output + 1, end, 2)) + list(range(slots))
+                for reg, i in zip(range(9, 18), cells):
+                    promoted[8*i] = f"x{reg}"
+                    if i < slots:
+                        body.append(f"ldr x{reg},[x0,#{8*i}]")
+            previous = ""
+            for line in lines:
+                line = line.replace(".L" + original, "L" + name)
+                body.append(line if line.endswith(":") else instruction(line, previous, promoted))
+                previous = line
+    return "\n".join(body) + "\n"

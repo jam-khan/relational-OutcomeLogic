@@ -1,6 +1,7 @@
 import Kuno.Batch
 import Kuno.Compiler.Law
 import Kuno.Compiler.Speculative
+import Kuno.Lang.Tuned
 import Kuno.Recycle
 import Kuno.X64.Batch
 import Kuno.X64.Recycle

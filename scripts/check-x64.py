@@ -20,7 +20,7 @@ SAVED = (x86.UC_X86_REG_RBX, x86.UC_X86_REG_RBP, x86.UC_X86_REG_R12,
 def assemble():
     src = BUILD / "kuno-compiled-x64.S"
     obj = BUILD / "kuno-test-x64.o"
-    subprocess.run(["clang", "-target", "x86_64-unknown-linux-gnu", "-DKUNO_TEST",
+    subprocess.run(["clang", "-target", "x86_64-unknown-linux-gnu", "-DKUNO_TEST", "-DKUNO_TUNED",
                     "-c", str(src), "-o", str(obj)], check=True)
     with obj.open("rb") as stream:
         elf = ELFFile(stream)
