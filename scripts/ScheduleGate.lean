@@ -136,6 +136,18 @@ private def checkAllocation : IO Unit := do
   let c ← IO.ofExcept (Kuno.Schedule.run weighted [.allocate, .allocateLoops, .select])
   unless c.plan.allocations.length == 2 && c.plan.select do
     throw (IO.userError "allocation missed loop regions")
+  let cfg ← IO.ofExcept (Kuno.Schedule.run weighted [.buffer 0, .writeBack,
+    .propagate, .allocate, .allocateLoops])
+  unless cfg.plan.buffer == some 0 && cfg.plan.writeBack && cfg.plan.guarded &&
+      cfg.plan.propagate && (cfg.plan.allocate weightedSig).loan.isSome do
+    throw (IO.userError "two live scalars should free two frame cells for saved registers")
+  let basic ← IO.ofExcept (Kuno.Schedule.run weighted [.buffer 0, .allocate, .allocateLoops])
+  unless basic.plan.cache.isSome && basic.plan.second.isNone &&
+      basic.plan.allocations.all (fun (_, xs) => xs.length ≤ 1) do
+    throw (IO.userError "automatic allocation stole the pointer register")
+  bad (Kuno.Schedule.run weighted [.buffer 1]) "outside"
+  bad (Kuno.Schedule.run weighted [.buffer 0, .buffer 0]) "already cached"
+  bad (Kuno.Schedule.run weighted [.pin 1, .buffer 0, .pin 2]) "needs write-back"
   bad (Kuno.Schedule.run weighted [.find "set" "set" 0, .allocateAt "set"]) "loop"
 
 private def checkLaw : IO Unit := do

@@ -35,43 +35,6 @@ theorem Span.joinJump {opt : Passes} {a : Stmt 64 g} {last : State 64 g} {pin : 
     simpa [Boundary, inactive run (Bool.and_eq_true_iff.mp ht).2] using next
   · exact next.move (fun _ _ h' => h.jmp dest h')
 
-theorem Span.preload {pin : Pins g} (h : Span p i j (Compiler.preload pin))
-    (rs : Regs e st.cursor s) (mem : Image e st s.dmem)
-    (next : Continue pin e st p j P) : Go p i s P := by
-  obtain ⟨_, a, b⟩ := h.cut
-  have loadSecond {u : MachineData} {m : Nat}
-      (rs' : Regs e st.cursor u) (mem' : Image e st u.dmem)
-      (first : Mirrors pin.first st (val u .r11))
-      (hb : Span p m j (preloadOne .r10 pin.second)) : Go p m u P := by
-    cases eq : pin.second with
-    | none =>
-      rw [eq] at hb
-      rw [hb.empty]
-      exact next _ ⟨rs', mem', first, by simp [eq, Mirrors]⟩
-    | some x =>
-      rw [eq] at hb
-      apply hb.get (x := st.store.slot[x.val])
-      · rw [rs'.1]
-        exact mem'.slot x
-      refine next _ ⟨rs', mem', first, ?_⟩
-      intro y hy
-      obtain rfl := Option.some.inj (eq.symm.trans hy)
-      rfl
-  cases eq : pin.first with
-  | none =>
-    rw [eq] at a
-    rw [a.empty]
-    exact loadSecond rs mem (by simp [eq, Mirrors]) b
-  | some x =>
-    rw [eq] at a
-    apply a.get (x := st.store.slot[x.val])
-    · rw [rs.1]
-      exact mem.slot x
-    refine loadSecond rs mem ?_ b
-    intro y hy
-    obtain rfl := Option.some.inj (eq.symm.trans hy)
-    rfl
-
 theorem Span.repin {src dst : Pins g} (h : Span p i j (Compiler.repin src dst))
     (next : Boundary dst e st p j P) : Boundary src e st p i P := by
   unfold Compiler.repin at h
@@ -82,7 +45,11 @@ theorem Span.repin {src dst : Pins g} (h : Span p i j (Compiler.repin src dst))
   | false => simpa [Boundary, hs] using next
   | true =>
     rw [Boundary, ite_eq_left hs]
-    exact fun _ iv => h.preload iv.1 iv.2.1 (next.resume hs)
+    intro t iv
+    obtain ⟨_, flush, pre⟩ := h.cut
+    apply flush.flush iv
+    intro u rs mem _
+    exact pre.preload rs mem (next.resume hs)
 
 theorem Span.region {src dst : Pins g} {code : Program} {last : State 64 g}
     (h : Span p i j (Compiler.region src dst code))
@@ -139,7 +106,7 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
     rw [ite_eq_left hq]
     have atEnd := next.move (i := _) (fun _ _ h' => hend.label h')
     have atJump := hjmp.joinJump hend.target ra atEnd
-    have run := (ha.region (fun frag => ia frag (fun _ => guardTrue hp) hd.2.1) atJump).resume hs
+    have run := (ha.region (fun frag => ia frag (fun live => (guardTrue hp).append (safe live).inherited) hd.2.1) atJump).resume hs
     exact fun _ ht' => hy.label (run _ ht')
   | @no q a b s t hp rb ib =>
     refine Span.select h (.no hp rb) next ?_
@@ -152,7 +119,7 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
     obtain ⟨_, ht, hy⟩ := h.cut
     simp only [budget, maxBound] at hd
     have atEnd := next.move (i := _) (fun _ _ h' => hend.label h')
-    have run := hb.region (st := s) (fun frag => ib frag noGuard hd.2.2) atEnd
+    have run := hb.region (st := s) (fun frag => ib frag (fun live => (safe live).inherited) hd.2.2) atEnd
     cases hs : s.active with
     | false => simpa [Boundary, hs] using run
     | true =>

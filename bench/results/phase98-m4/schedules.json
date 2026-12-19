@@ -1,0 +1,4647 @@
+[
+  {
+    "entry": "weighted",
+    "name": "lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "mid_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "peel",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "peel",
+        "bs"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "unroll",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "unroll",
+        "bs"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "residual",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "peel",
+        "bs"
+      ],
+      [
+        "lower",
+        "bs",
+        "direct"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "mid_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "peel",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "peel",
+        "bs"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "unroll",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "unroll",
+        "bs"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "residual",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "peel",
+        "bs"
+      ],
+      [
+        "lower",
+        "bs",
+        "direct"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "mid_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "peel",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "peel",
+        "bs"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "unroll",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "unroll",
+        "bs"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "residual",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "peel",
+        "bs"
+      ],
+      [
+        "lower",
+        "bs",
+        "direct"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "index_1",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "1"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "index_2",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "index_3",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "3"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "index_4",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "4"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "index_6",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "6"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "unroll",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "unroll",
+        "pairs"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "index_1",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "2"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "1"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "index_2",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "2"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "index_3",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "2"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "3"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "index_4",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "2"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "4"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "index_6",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "2"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "6"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "unroll",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "2"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "unroll",
+        "pairs"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_bound",
+    "name": "retry",
+    "steps": [
+      [
+        "find",
+        "retry",
+        "loop"
+      ],
+      [
+        "promote",
+        "retry",
+        "guard"
+      ],
+      [
+        "pin",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "cached_bound",
+    "name": "retry",
+    "steps": [
+      [
+        "find",
+        "retry",
+        "loop"
+      ],
+      [
+        "promote",
+        "retry",
+        "guard"
+      ],
+      [
+        "pin",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_pair",
+    "name": "retry",
+    "steps": [
+      [
+        "find",
+        "retry",
+        "loop"
+      ],
+      [
+        "promote",
+        "retry",
+        "guard"
+      ],
+      [
+        "pin",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_pair",
+    "name": "retry",
+    "steps": [
+      [
+        "find",
+        "retry",
+        "loop"
+      ],
+      [
+        "promote",
+        "retry",
+        "guard"
+      ],
+      [
+        "pin",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "inverse",
+    "name": "retry",
+    "steps": [
+      [
+        "find",
+        "retry",
+        "loop"
+      ],
+      [
+        "promote",
+        "retry",
+        "guard"
+      ],
+      [
+        "pin",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "scan",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "pin",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "cached_bound",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_bound",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_pair",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p97_guard",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p97_swap_2",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p97_swap_6",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "inverse",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p97_regional",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p97_regional",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p97_guard",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p97_swap_2",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p97_swap_6",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_compact_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_select_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_select_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_fuse_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_compact_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_select_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_fuse_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p97_borrow_0",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate",
+        "bs"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_compact_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_select_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_select_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_fuse_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_compact_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_select_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_fuse_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p97_borrow_0",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate",
+        "bs"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p97_guard",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_regional",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_compact_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_select_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_select_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_fuse_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_compact_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_select_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_fuse_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p97_borrow_0",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate",
+        "bs"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "select"
+      ]
+    ]
+  },
+  {
+    "entry": "cached_bound",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_bound",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_pair",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_global_buf0",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_guard",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_guard_buf0",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_swap_2",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_swap_2_buf0",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_swap_6",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_swap_6_buf0",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "inverse",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p98_regional",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_global_buf0",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_regional",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_regional_buf0",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_guard",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_guard_buf0",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_swap_2",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_swap_2_buf0",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_swap_6",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_swap_6_buf0",
+    "steps": [
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_global_buf2",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_fuse_0_lo_hi_buf2",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_fuse_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_fuse_0_mid_pivot_buf2",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_fuse_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_fuse_0_mid_lo_buf2",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_global_buf2",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_fuse_0_lo_hi_buf2",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_fuse_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_fuse_0_mid_pivot_buf2",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_fuse_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_fuse_0_mid_lo_buf2",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_global_buf0",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_global_buf1",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "1"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_guard",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_guard_buf0",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_guard_buf1",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "1"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_global_buf0",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_regional",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_regional_buf0",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "allocate-loops"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_fuse_0_lo_hi",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_fuse_0_lo_hi_buf0",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_fuse_0_mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_fuse_0_mid_pivot_buf0",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_fuse_0_mid_lo",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_fuse_0_mid_lo_buf0",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_loop0_buf0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_loop0_buf0_s0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p98_loop0_buf0_s1",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "1"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_loop0_buf0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_loop0_buf0_s0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_loop0_buf0_s1",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "1"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_loop2_buf0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_loop2_buf0_s0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p98_loop2_buf0_s3",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "3"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_loop0_buf2",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_loop0_buf2_s3",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "2"
+      ],
+      [
+        "pin",
+        "3"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p98_loop0_buf2_s4",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "2"
+      ],
+      [
+        "pin",
+        "4"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_loop0_buf2",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_loop0_buf2_s3",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "2"
+      ],
+      [
+        "pin",
+        "3"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p98_loop0_buf2_s4",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "2"
+      ],
+      [
+        "pin",
+        "4"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_loop0_buf0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_loop0_buf0_s3",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "3"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_loop0_buf0_s4",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "4"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_loop0_buf1",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "1"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_loop0_buf1_s3",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "1"
+      ],
+      [
+        "pin",
+        "3"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p98_loop0_buf1_s4",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "buffer",
+        "1"
+      ],
+      [
+        "pin",
+        "4"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_loop1_buf0",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_loop1_buf0_s3",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "3"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  },
+  {
+    "entry": "weighted",
+    "name": "p98_loop1_buf0_s4",
+    "steps": [
+      [
+        "propagate"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "pin",
+        "4"
+      ],
+      [
+        "write-back"
+      ]
+    ]
+  }
+]

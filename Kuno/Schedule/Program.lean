@@ -37,6 +37,9 @@ structure Session (f : Entry 64 g) where
   localLoops : List String := []
   guarded : Bool := false
   select : Bool := false
+  writeBack : Bool := false
+  buffer : Option Nat := none
+  propagate : Bool := false
   regions : List (String × Passes) := []
   outer : Passes := {}
   loops : Passes := {}
@@ -92,16 +95,22 @@ def finish (s : Session f) : Except String (Artifact f) := do
     let path ← s.path name
     return (pathString path, opt)
   let localPaths ← s.localLoops.mapM s.path
+  if let some a := s.buffer then
+    if a ≥ g.buffers.length then throw s!"buffer {a} outside entry of {g.buffers.length} buffers"
+    if s.registers.length > 1 && !s.writeBack then
+      throw "caching a buffer alongside two scalar pins needs write-back"
+  let capacity := if s.buffer.isSome && !s.writeBack then 1 else 2
   let mut allocations := []
   for (path, code) in walk [] s.tree.out do
     if !path.isEmpty && kind code == "loop" && (s.regional || localPaths.contains path) then
-      allocations := (pathString path, allocateSlots code) :: allocations
+      allocations := (pathString path, (allocateSlots code).take capacity) :: allocations
   let registers := if s.auto || localPaths.contains [] then
-    allocateSlots s.tree.out s.registers else s.registers
+    (allocateSlots s.tree.out s.registers).take capacity else s.registers
   let plan : Plan := {
     outer := s.outer, loops := s.loops, cache := registers[0]?
     second := registers[1]?, regions, allocations
-    guarded := s.guarded, select := s.select }
+    guarded := s.guarded || s.propagate, select := s.select
+    writeBack := s.writeBack, buffer := s.buffer, propagate := s.propagate }
   if ok : s.tree.out.valid = true then
     if small : budget s.tree.out ≤ budget f.body then
       return ⟨⟨s.tree.out, ok⟩, plan, s.tree.sound, small⟩
@@ -117,6 +126,9 @@ inductive Command where
   | allocateLoops
   | allocateAt (name : String)
   | guarded
+  | propagate
+  | writeBack
+  | buffer (index : Nat)
   | select
   | pin (slot : Nat)
   | promote (name role : String)
@@ -135,6 +147,11 @@ def Command.apply (s : Session f) : Command → Except String (Session f)
     unless kind (← s.focus key) == "loop" do throw s!"'{key}' must point to a loop"
     return { s with localLoops := key :: s.localLoops }
   | .guarded => pure { s with guarded := true }
+  | .propagate => pure { s with propagate := true }
+  | .writeBack => pure { s with writeBack := true }
+  | .buffer i => do
+    if s.buffer.isSome then throw "a buffer is already cached"
+    return { s with buffer := some i }
   | .select => pure { s with select := true }
   | .pin i => s.pin i
   | .promote key role => s.promote key role

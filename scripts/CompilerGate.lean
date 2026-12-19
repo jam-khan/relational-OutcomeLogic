@@ -348,15 +348,41 @@ private def aliasSelect : Entry 64 stressShape where
     done "OK" [.slot i%0, .slot i%1]]
   checked := by rfl
 
+-- Start with a valid index. The read can stop, the arithmetic can fault,
+-- and the branch may invalidate the bound before the load.
+private def exitShape : Shape :=
+  { slots := 4, args := 1, buffers := [.ro], results := [("OK", 2), ("Other", 0)],
+    requests := [("More", 1)] }
+
+private def exits : Entry 64 exitShape where
+  body := .branch (.lt (.slot i%0) (.len i%0))
+    (block [.op (.set i%1 (.lit 17)), .read i%2 "More" [.slot i%1],
+      .op (.ctz i%3 (.slot i%2)), .op (.divRem i%1 i%2 (.slot i%1) (.slot i%3)),
+      .branch (.lt (.lit 1) (.slot i%3)) (.op (.set i%0 (.lit 8))) (.op .skip),
+      .op (.load i%2 i%0 (.slot i%0)), done "OK" [.slot i%1, .slot i%2]])
+    (done "Other" [])
+  checked := by rfl
+
 private def checkOptimizations : IO Unit := do
   let tests := [kernel "alias_select" aliasSelect
       ([0, 9, 10, top].map fun x => {args := [x], buffers := [[], []]}),
     kernel "reindex" reindex
-      ([0, 1, 2, 3, top].map fun x => {args := [x], buffers := [[2, top, 0], [3]]})]
+      ([0, 1, 2, 3, top].map fun x => {args := [x], buffers := [[2, top, 0], [3]]}),
+    kernel "exits" exits
+      ([[], [0], [1], [2], [4]].map fun tape => {args := [0], tape, buffers := [[42]]})]
+  let plan : Plan := { guarded := true, select := true, cache := some 0, second := some 1 }
+  let wb := { plan with writeBack := true, propagate := true }
+  let both := { wb with buffer := some 0 }
+  let plans := [plan, wb, both, { both with second := some 0 },
+    { wb with second := none, buffer := some 0 },
+    { wb with cache := none, second := none, buffer := some 0 },
+    { wb with allocations := [("a", [1,2]), ("ab", [0,1]), ("abb", [2,3])] },
+    { both with allocations := [("a", [1,2]), ("ab", [0]), ("abb", [2,3])] }]
   for k in tests do
     for c in k.trials do
-      let plan : Plan := { guarded := true, select := true, cache := some 0, second := some 1 }
-      let _ ← IO.ofExcept (checkCompiled k c plan)
+      for candidate in plans do
+        let _ ← IO.ofExcept (checkCompiled k c candidate)
+  IO.println "Checked write-back on returns, requests, faults, aliases and regional reallocations"
 
 private def zeroCount : Entry 64 drawSig where
   body := .seq (.op (.ctz i%2 (.slot i%0))) (.op (.ret "Sample" [.slot i%2]))
@@ -366,6 +392,7 @@ private def zeroCount : Entry 64 drawSig where
 #guard immediate Plan.fast.outer (g := stressShape) (.lit 127) == some 127
 #guard immediate Plan.fast.outer (g := stressShape) (.lit 128) == none
 #guard immediate Plan.baseline.outer (g := stressShape) (.lit 1) == none
+#guard (({ cache := some 0, second := some 0, buffer := some 0, writeBack := true } : Plan).allocate stressShape).loan.isNone
 #guard ({ cache := some 2 } : Plan).pinned stressShape == none
 #guard ({ cache := some 1 } : Plan).pinned stressShape == some (i%1)
 
@@ -494,6 +521,8 @@ private def schedules (file : String) : IO Unit := do
     rows := rows.push (Json.mkObj [
       ("entry", toJson r.entry), ("id", toJson id), ("steps", toJson r.steps),
       ("allocations", toJson a.plan.allocations), ("guarded", toJson a.plan.guarded),
+      ("writeBack", toJson a.plan.writeBack), ("buffer", toJson a.plan.buffer),
+      ("propagate", toJson a.plan.propagate),
       ("select", toJson a.plan.select), ("cache", toJson a.plan.cache), ("second", toJson a.plan.second),
       ("cases", toJson k.trials.length), ("assembly", toJson (toATT prog))])
   IO.println (Json.compress (.arr rows))

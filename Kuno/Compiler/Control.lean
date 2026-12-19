@@ -1,4 +1,4 @@
-import Kuno.Compiler.Expr
+import Kuno.Compiler.Allocation
 import Kuno.Compiler.Bounds
 
 /-! Control-flow rules, guarded instructions and the common return convention. -/
@@ -43,28 +43,35 @@ theorem Boundary.move (h : Boundary pin e st p j P)
   · exact h
   · exact fun t ht => step t ht (h t ht)
 
-theorem Span.leave {x : W} (h : Span p i j (Compiler.leave x))
+theorem Span.leave {x : W} (h : Span p i j (Compiler.leave pin x))
     (iv : Inv pin e st s) (code : x = status g st.store.control)
-    (outs : Outputs e s.dmem 0 (payload st.store.control)) (next : Return e st P) :
+    (outs : Outputs e s.dmem 0 (payload st.store.control))
+    (fit : (payload st.store.control).length ≤ e.cap) (next : Return e st P) :
     Go p i s P := by
+  obtain ⟨_, flush, h⟩ := h.cut
+  apply flush.flush iv
+  intro t rs mem keep
   obtain ⟨_, h, hr⟩ := h.cut
   obtain ⟨_, ha, hd⟩ := h.cut
   apply ha.imm
   apply hd.mov
-  obtain ⟨_, _, _, cur, sp, dir, saved⟩ := iv.1
+  obtain ⟨_, _, _, cur, sp, dir, saved⟩ := rs
   apply hr.ret (ra := e.ra)
-  · change Has s.dmem (val s .rsp) _
+  · change Has t.dmem (val t .rsp) _
     rw [sp]
-    exact iv.2.1.ret
+    exact mem.ret
   · apply next
-    exact ⟨congrArg (· + 8) sp, dir.trans iv.2.1.valid.direction, saved, code, cur, outs, iv.2.1⟩
+    refine ⟨congrArg (· + 8) sp, dir.trans mem.valid.direction, saved, code, cur, ?_, mem⟩
+    intro n v hv
+    have lt := (List.getElem?_eq_some_iff.mp hv).choose
+    exact keep.out _ (by omega) v (outs n v hv)
 
 def stop (s : State 64 g) (c : Control 64) : State 64 g :=
   { s with store := { s.store with control := c } }
 
-theorem Span.fault {f : Fault} (h : Span p i j (Compiler.leave (faultId f)))
+theorem Span.fault {f : Fault} (h : Span p i j (Compiler.leave pin (faultId f)))
     (iv : Inv pin e st s) (next : Boundary pin e (stop st (.fault f)) p k P) : Go p i s P :=
-  h.leave (iv.control (.fault f)) rfl (by simp [payload, Outputs]) next
+  h.leave (iv.control (.fault f)) rfl (by simp [payload, Outputs]) (by simp [payload]) next
 
 theorem Span.checkLT {a b : Reg64} {bad : Program}
     (h : Span p i j (Compiler.check l a (arg b) .c bad))
@@ -83,7 +90,7 @@ theorem Span.checkLT {a b : Reg64} {bad : Program}
   | false => exact no he _ _ hbad f
 
 theorem Span.checkNZ {a : Reg64} {f : Fault}
-    (h : Span p i j (Compiler.check l a (lit 0) .nz (Compiler.leave (faultId f))))
+    (h : Span p i j (Compiler.check l a (lit 0) .nz (Compiler.leave pin (faultId f))))
     (iv : Inv pin e st s)
     (yes : val s a ≠ 0 → ∀ flags, Go p j { s with status := flags } P)
     (no : val s a = 0 → Boundary pin e (stop st (.fault f)) p k P) : Go p i s P := by
@@ -100,49 +107,76 @@ theorem Span.checkNZ {a : Reg64} {f : Fault}
   · simp only [beq_eq_false_iff_ne.mpr z, Bool.not_false, ↓reduceIte]
     exact hm.label (yes z flags)
 
-private theorem base_inv (iv : Inv pin e st s) (v : W) (f : StatusFlags) :
-    Inv pin e st { set s pin.base v with status := f } := by
-  rcases pin with ⟨x, _ | y⟩
-  · exact ⟨iv.1, iv.2.1, iv.2.2.1, fun _ h => nomatch h⟩
+private theorem base_inv (iv : Inv pin e st s) (v : W) :
+    Inv pin e st (set s pin.base v) := by
+  unfold Pins.base
+  split
   · exact iv
+  · rename_i h
+    simp at h
+    exact ⟨iv.1, iv.2.1, iv.2.2.1, by simp [Mirrors, h]⟩
+
+private theorem Span.loadLimit {a : Buffer g} (h : Span p i j (Compiler.loadLimit pin a))
+    (iv : Inv pin e st s)
+    (next : ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
+      val t (pin.limit a) = num (e.size a) → Go p j t P) : Go p i s P := by
+  unfold Compiler.loadLimit at h
+  unfold Pins.limit at next
+  split at h
+  · rename_i hit
+    rw [h.empty]
+    exact next s iv rfl rfl (by rw [ite_eq_left hit]; exact iv.length hit)
+  · rename_i miss
+    apply h.frameLoad iv (iv.2.1.len a)
+    rw [ite_eq_right miss] at next
+    refine next _ (base_inv iv _) ?_ ?_ ?_ <;> unfold Pins.base <;> split <;> rfl
+
+private theorem Span.loadPointer {a : Buffer g} (h : Span p i j (Compiler.loadPointer pin a))
+    (iv : Inv pin e st s)
+    (next : ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
+      val t (pin.address a) = e.base a → Go p j t P) : Go p i s P := by
+  unfold Compiler.loadPointer at h
+  unfold Pins.address at next
+  split at h
+  · rename_i hit
+    rw [h.empty]
+    rw [ite_eq_left hit] at next
+    exact next s iv rfl rfl (iv.pointer hit)
+  · rename_i miss
+    apply h.frameLoad iv (iv.2.1.ptr a)
+    rw [ite_eq_right miss] at next
+    refine next _ (base_inv iv _) ?_ ?_ ?_ <;> unfold Pins.base <;> split <;> rfl
 
 theorem Span.bounds {a : Buffer g} (h : Span p i j (Compiler.bounds pin l a))
     (iv : Inv pin e st s)
     (yes : (val s .rax).toNat < st.store.mem[a.val].size →
       ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
-        val t pin.base = e.base a → Go p j t P)
+        val t (pin.address a) = e.base a → Go p j t P)
     (no : ¬ (val s .rax).toNat < st.store.mem[a.val].size →
       Boundary pin e (stop st (.fault .bounds)) p k P) : Go p i s P := by
   obtain ⟨_, h, hp⟩ := h.cut
   obtain ⟨_, hl, hc⟩ := h.cut
-  apply hl.frameLoad iv (iv.2.1.len a)
-  have he : (val (set s pin.base (num (e.size a))) .rax).ult
-      (val (set s pin.base (num (e.size a))) pin.base) =
+  apply hl.loadLimit iv
+  intro t ht ax cx lim
+  have he : (val t .rax).ult (val t (pin.limit a)) =
       decide ((val s .rax).toNat < st.store.mem[a.val].size) := by
-    have eq : (val s .rax).ult (num (e.size a)) =
-        decide ((val s .rax).toNat < st.store.mem[a.val].size) := by
-      rw [BitVec.ult_eq_decide, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (iv.2.1.valid.fit a), iv.2.1.size]
-    unfold Pins.base
-    split <;> exact eq
+    rw [ax, lim, BitVec.ult_eq_decide, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (iv.2.1.valid.fit a), iv.2.1.size]
   apply hc.checkLT
   · rw [he]
-    intro ht f
-    apply hp.frameLoad (base_inv iv _ f) (iv.2.1.ptr a)
-    refine yes (of_decide_eq_true ht) _ ?_ ?_ ?_ ?_
-    · have h' := base_inv iv (e.base a) f
-      unfold Pins.base at *
-      split <;> split at h' <;> first | contradiction | exact h'
-    all_goals unfold Pins.base; split <;> rfl
+    intro lt f
+    apply hp.loadPointer (s := {t with status := f}) ht
+    exact fun u hu a' c' => yes (of_decide_eq_true lt) u hu (a'.trans ax) (c'.trans cx)
   · rw [he]
-    intro ht u v hbad f
-    exact hbad.fault (base_inv iv _ f) (no (of_decide_eq_false ht))
+    intro ge u v hbad f
+    exact hbad.fault (s := {t with status := f}) ht (no (of_decide_eq_false ge))
 
 theorem Span.checkedBase {a : Buffer g} {fact : Guard g} {idx : Expr 64 g}
     (h : Span p i j (Compiler.checkedBase pin l a (guardedBy fact a idx)))
     (iv : Inv pin e st s) (safe : ValidGuard fact st) (hx : val s .rax = idx.eval st.store)
     (yes : (val s .rax).toNat < st.store.mem[a.val].size →
       ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
-        val t pin.base = e.base a → Go p j t P)
+        val t (pin.address a) = e.base a → Go p j t P)
     (no : ¬ (val s .rax).toNat < st.store.mem[a.val].size →
       Boundary pin e (stop st (.fault .bounds)) p k P) : Go p i s P := by
   unfold Compiler.checkedBase at h
@@ -152,9 +186,7 @@ theorem Span.checkedBase {a : Buffer g} {fact : Guard g} {idx : Expr 64 g}
       rw [hx]
       cases idx <;> try contradiction
       exact safe _ a (of_decide_eq_true cond)
-    apply h.frameLoad iv (iv.2.1.ptr a)
-    refine yes lt _ (base_inv iv _ s.status) ?_ ?_ ?_
-    all_goals unfold Pins.base; split <;> rfl
+    exact h.loadPointer iv (yes lt)
   · exact h.bounds iv yes no
 
 theorem Span.chooseBranch {lt fall : Bool} {y n : String} {u v : Nat}

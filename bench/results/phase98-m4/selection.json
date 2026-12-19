@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "slot2",
+  "cached_bound": "slot0",
+  "gcc_pair": "sched_p97_global",
+  "mul_pair": "sched_p97_global",
+  "gcc_shuffle": "sched_p98_swap_2_buf0",
+  "mul_shuffle": "sched_p98_swap_2_buf0",
+  "weighted": "sched_p98_fuse_0_lo_hi",
+  "inverse": "fast",
+  "speculative": "sched_p98_guard_buf0",
+  "spec_cdf": "sched_p98_fuse_0_lo_hi",
+  "spec_reuse": "sched_p97_fuse_0_mid_lo"
+}

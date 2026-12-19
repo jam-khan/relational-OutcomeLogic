@@ -1,6 +1,6 @@
 # Kuno — Verified schedules
 
-The [Phase 9.7 results](#phase-97-results) compare the expanded search with the original 183 candidates. The [x86-64 assembly comparison](kuno-assembly.md) traces the selected programs and the corresponding Clang functions on identical inputs. The default emitter and the original recipe set remain available.
+The [Phase 9.8 results](#phase-98-results) compare register allocation and bounds checking against [Phase 9.7](#phase-97-results). The [x86-64 assembly comparison](kuno-assembly.md) traces Kuno and Clang on identical inputs.
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
@@ -17,6 +17,7 @@ def searchSchedule : Script := [
   .find "search" "search" 0,
   .promote "search" "mid",
   .promote "search" "pivot",
+  .writeBack,
   .edit "search" .peel,
   .lower "search" { fallthrough := false }]
 
@@ -25,7 +26,7 @@ def searchSchedule : Script := [
 #check Artifact.correct
 ```
 
-The schedule finds the first matching search, allocates two registers, peels a guarded iteration and changes branch lowering for the residual loop. The same schedule applies at a different location in a different entry. The [example policy library](../bench/schedules.py) generates 39 alternatives by default. Pass `--expanded` to include 48 further recipes guided by inspection. Its output is a JSON array, so other tools can generate schedules without editing Kuno.
+The schedule finds the first matching search, keeps two scalar values in registers until exit, peels a guarded iteration and changes branch lowering for the residual loop. The same schedule applies at a different location in a different entry. The [example policy library](../bench/schedules.py) generates 39 alternatives by default. Pass `--expanded` to include 48 further recipes guided by inspection. `--phase98` includes those and 80 more allocation and bounds policies. Its output is a JSON array, so other tools can generate schedules without editing Kuno.
 
 ```json
 [{
@@ -55,7 +56,10 @@ Save the example as `.lake/build/example.json`. Use `python3 bench/optimize.py -
 | `hoist key` | Move a pure assignment out of a loop under a copy of the guard. Reject dependencies that change the guard or make the expression vary. |
 | `allocate` | Fill unused registers using backward liveness and estimated savings. |
 | `allocate key` or `allocate-loops` | Borrow R11 and R10 in a named loop or in each loop. Restore the enclosing allocation on normal exit. |
+| `write-back` | Delay pinned scalar stores until a register changes roles or the function exits. |
+| `buffer i` | Cache the pointer and, when possible, the length of buffer `i`. Two scalar pins can coexist with a cached buffer if `write-back` is enabled. |
 | `guarded` | Omit bounds checks justified by the true arm of an index test or an earlier successful load. |
+| `propagate` | Enable `guarded`, use both conjuncts of successful tests, and preserve known bounds across code that cannot modify the index. |
 | `select` | Lower a supported pair of pure assignments to conditional moves. Other branches keep their usual lowering. |
 | `pin slot` or `promote key role` | Allocate up to two distinct scalar slots for the whole entry. The first uses R11, the second R10. |
 | `defaults outer loops` or `lower key mode` | Choose `compact`, `fast`, `direct`, `branch` or `baseline`. Compact mode reorders additions with a resident operand and forwards a grouped index computation to its load. A named override covers a guard and its body up to nested loops. |
@@ -67,8 +71,8 @@ Paths are inspection results. Use the named cursors for edits. Unknown names, mi
 - [Local rules](../Kuno/Schedule/Rewrite.lean) prove equivalence of complete source executions in both directions. This includes faults, checkpoint payloads, array writes, private slots and the unread tape.
 - [Edit composition](../Kuno/Schedule/Edit.lean) lifts the proof through the surrounding syntax. [Inspection](../Kuno/Schedule/Inspect.lean) helps choose a target. Every proof checks the actual subtree, so a mistaken heuristic cannot authorize an unsound transformation.
 - [Finalization](../Kuno/Schedule/Program.lean) checks the source language's initialization and exit conditions and the original frame capacity. `Artifact.correct` composes the result with the [Kraken compiler theorem](kuno-compiler.md). It retains the original input assumptions, including a terminating source execution and a well-formed target layout.
-- [Loop motion](../Kuno/Schedule/Motion.lean) preserves zero-iteration behavior and checkpoint fields. [Liveness](../Kuno/Schedule/Liveness.lean) informs a cost heuristic. Every allocation still writes through to the frame and uses at most two registers at once. The proof covers arbitrary register choices.
-- [Bounds facts](../Kuno/Compiler/Bounds.lean) track a specific slot and buffer. A load that overwrites its index invalidates that fact. Stores preserve lengths. Other statements conservatively discard facts. [Instruction selection](../Kuno/Compiler/Select.lean) handles a grouped index assignment and load, and branches of the form `if a < b then x := u else y := v + k` for scalar slots and `0 ≤ k < 128`.
+- [Loop motion](../Kuno/Schedule/Motion.lean) preserves zero-iteration behavior and checkpoint fields. [Liveness](../Kuno/Schedule/Liveness.lean) informs a cost heuristic. The [allocation proof](../Kuno/Compiler/Allocation.lean) covers both write-through and write-back. The [memory invariant](../Kuno/Compiler/Memory.lean) permits only the pinned scalar cells to be stale. Every exit restores the complete frame and callee-saved registers, including on faults and short tapes.
+- [Bounds facts](../Kuno/Compiler/Bounds.lean) track a specific slot and buffer. A load that overwrites its index invalidates that fact. The [shared dependency analysis](../Kuno/Lang/Effects.lean) proves that a statement preserves unmodified scalar values and all buffer lengths. Loop bodies start from the guard that just succeeded, so facts from earlier iterations cannot leak into a later one. [Instruction selection](../Kuno/Compiler/Select.lean) handles a grouped index assignment and load, and branches of the form `if a < b then x := u else y := v + k` for scalar slots and `0 ≤ k < 128`.
 
 ## Changing the randomness contract
 
@@ -159,3 +163,75 @@ The [raw timings](../bench/results/phase97-m4/rounds.csv.gz) include all 41,280 
 A separate [Kraken loop](../Kuno/X64/Vector.lean) splits two packed words into four zero-extended 32-bit samples using AVX unpack instructions. `packedFields` proves the lane values match the packed sampler. The pointer loop itself has 12 Kraken execution tests, including zero blocks and unaligned addresses. It is outside `Artifact.correct` and the 11-entry search.
 
 The [probe](../bench/vector.c) compares against scalar and optimized C. On the [M4 NEON proxy](../bench/results/phase97-m4/vector.csv), the median speedup over optimized C was 1.19× for 1,024 blocks and 1.00× for 32,768 blocks. The native workflow links the Kraken object on AVX-capable x86-64 machines.
+
+## Phase 9.8 results
+
+A schedule can keep two scalars, an array pointer and its length in registers without growing the frame. For example, this schedule pins the shuffle index and the first sampled row.
+
+```lean
+import Kuno.Schedule.Program
+import Kuno.Lang.Tuned
+open Kuno.Schedule Kuno.Lang.Programs
+
+def shuffleRegisters : Script :=
+  [.pin 0, .pin 2, .writeBack, .buffer 0, .propagate]
+
+#eval (Kuno.Schedule.run Tuned.mulShuffle shuffleRegisters).map (·.plan)
+#check Kuno.Compiler.Span.flush
+#check Artifact.correct
+```
+
+**Why the frame fits.** With write-back, R11 and R10 carry the current values of the two pinned slots. After loading both, the compiler uses their old cells to save the caller's R12 and R13. Those registers can now hold the pointer and length. [`Pins.loan_ok`](../Kuno/Compiler/Memory.lean) proves that the two cells are distinct and both are eligible for write-back. [`Span.borrow` and `Span.restore`](../Kuno/Compiler/Allocation.lean) prove the save and restore sequences. The compiler reloads the caller's registers before flushing the scalar values. A region that leaves the allocation unchanged pays no transition cost.
+
+With one scalar pin the pointer occupies R10. With no pins the pointer and length occupy R10 and R11. A write-through schedule with two pins has no free cell, so the scheduler rejects a simultaneous buffer request. Scripts that omit the new steps still reproduce the old code.
+
+
+### Paired results
+
+The [M4 experiment](../bench/results/phase98-m4/run.json) included all 225 Phase 9.7 candidates and 78 new ones after excluding two duplicates. Both selectors trained on the same 32 rounds with the same 2% size tie break. [Held-out comparisons](../bench/results/phase98-m4/comparison.json) use a separate 32 rounds. Per workload we took the median of paired time ratios, then geometric means across workloads and across the eleven equally weighted entries. The timing target was the experimental ARM64 translation with prefilled words. The independent C code was compiled with Clang `-O3`.
+
+| Changed entry | New selection | Speedup over Phase 9.7 search | Time / Clang time |
+|---|---|---:|---:|
+| `gcc_shuffle` | Two scalar pins and a buffer | 1.282× | 2.73× |
+| `mul_shuffle` | Two scalar pins and a buffer | 1.233× | 3.27× |
+| `weighted` | Write-back for `lo` and `hi` | 1.097× | 2.22× |
+| `speculative` | Two scalar pins and the draft buffer | 1.165× | 2.17× |
+| `spec_cdf` | Write-back for `lo` and `hi` | 1.077× | 1.50× |
+| **All eleven** | Six unchanged | **1.073×** | **1.60×** |
+
+The control reselected its winners in this run. Comparing against the exact saved Phase 9.7 choices on these same rounds gives 1.068×. The new selection takes 4,653 x86-64 bytes, up from 4,455 for the paired control and 4,488 for the saved choices. The speedup over the original Phase 7 emitter is 2.098×.
+
+### What changed on x86-64
+
+The [offline report](../bench/results/phase98-x64/comparison.html) compares the new selection and Clang. Each row below compares the [archived Phase 9.75 paths](../bench/results/phase975-x64/probes.csv) to the [new paths](../bench/results/phase98-x64/probes.csv). Frame counts include saving and restoring R12 and R13.
+
+| Checked call | Instructions before → after | Frame accesses before → after | Descriptor reads before → after |
+|---|---:|---:|---:|
+| `gcc_shuffle` 31 rows | 1,571 → 1,278 | 618 → 325 | 226 → 2 |
+| `mul_shuffle` 31 rows | 1,404 → 1,140 | 636 → 370 | 199 → 2 |
+| `weighted` 256 labels | 273 → 256 | 92 → 75 | 17 → 17 |
+| `speculative` recovery | 5,406 → 4,871 | 2,295 → 1,760 | 544 → 274 |
+| `spec_cdf` recovery | 284 → 267 | 98 → 81 | 22 → 22 |
+
+The [per-plan probes](../bench/results/phase98-x64/probe-plans.csv) illustrate the register tradeoff. On `mul_shuffle`, reserving both scalar registers for the descriptor reduced descriptor reads to two but left 635 frame accesses. Saving R12 and R13 in the freed cells brought that down to 370. The compiler also proved 15 more bounds checks redundant on this input. Both versions performed the same 60 array reads and 60 writes.
+
+There are costs on short paths. The selected `speculative` acceptance path grew from 31 to 36 instructions. The weighted search eliminated all 17 overwritten scalar stores, but its selected version still reads descriptors each iteration. A different candidate needed only 246 instructions against the winner's 256 on this input. These counts and the [CPU models](../bench/results/phase98-x64/models.csv) do not establish native x86-64 speed.
+
+### Reproduce Phase 9.8
+
+```sh
+./scripts/check.sh
+out=.lake/build/phase98
+mkdir -p "$out"
+python3 bench/schedules.py --phase98 > "$out/schedules.json"
+python3 bench/optimize.py --control phase97 --seed 98100 --rounds 32 \
+  --schedules "$out/schedules.json" --output "$out"
+python3 bench/report.py "$out"
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/trace_plans.py "$out"
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/assembly.py --selection "$out/selection.json" --mca --output "$out/assembly"
+cmp "$out/selected.o" "$out/assembly/replay/selected.o"
+```
+
+The [55,936 timing rows](../bench/results/phase98-m4/rounds.csv.gz), [scores](../bench/results/phase98-m4/scores.json), [recipes](../bench/results/phase98-m4/schedules.json), [selection](../bench/results/phase98-m4/selection.json) and [winning scripts](../bench/results/phase98-m4/selected-schedules.json) retain the original run. For the archived comparison pass `--selection bench/results/phase98-m4/selection.json`. See the [assembly guide](kuno-assembly.md#reproduce) for LLVM-MCA options. Unicorn checked 17,632 candidate calls, 530 candidate probes and 702 Lean inputs plus 20 probes each on the selected object and Clang. The [manifest](../bench/results/phase98-x64/manifest.json) records both object hashes.

@@ -22,7 +22,7 @@ Each cell gives **Kuno / Clang** for one checked call. These [fixed inputs](../b
 
 **Shuffle.** Both versions of `mul_shuffle` consume 15 tape words, read and write 60 array elements each and execute zero divisions. Kuno's 636 frame accesses comprise 347 scalar accesses, 90 spill accesses and 199 descriptor loads. The same array pointer is loaded 120 times and its length 79 times. Clang loads each once and uses the stack for other state.
 
-**Compiler priorities.** Start by keeping loop state in registers and delaying writes to cached slots. The current [assignment code](../Kuno/Compiler/Emit.lean) updates memory on every assignment because [the invariant](../Kuno/Compiler/Memory.lean) requires memory and registers to agree. A replacement must restore the [final memory image](../Kuno/Compiler/Control.lean) on success, tape exhaustion and fault. Separately, measure the effect of keeping invariant array pointers and lengths in registers. The counts above identify candidates. Removing any operation still needs a proof covering every path.
+**Follow-up.** These traces motivated the [Phase 9.8 write-back and buffer schedules](kuno-schedules.md#phase-98-results). Their proof restores the [final memory image](../Kuno/Compiler/Control.lean) on success, tape exhaustion and fault. The original recipes still reproduce the comparison on this page.
 
 ## What was checked?
 

@@ -106,15 +106,57 @@ def adaptive(trees):
                                                      ["lower", "bs", "compact"], ["select"]])
 
 
+def write_back(trees, policies):
+    """Compare scalar residency with reserving one or two registers for a buffer."""
+    for r in policies:
+        name = r["name"].removeprefix("p97_")
+        if name.startswith(("select_", "compact_", "borrow_")):
+            continue
+        entry = r["entry"]
+        steps = r["steps"] + [["write-back"], ["propagate"]]
+        yield dict(entry=entry, name="p98_" + name, steps=steps)
+        # With two scalar pins, their frame cells can save R12 and R13.
+        buffers = {b for row in trees[entry] if "loop" in row["find"] for b in row["loads"]}
+        for buf in sorted(buffers):
+            yield dict(entry=entry, name=f"p98_{name}_buf{buf}",
+                       steps=steps + [["buffer", str(buf)]])
+
+    for entry, rows in trees.items():
+        def recipe(name, steps):
+            return dict(entry=entry, name="p98_" + name, steps=steps)
+
+        for loop in rows:
+            if "loop" not in loop["find"] or not loop["loads"]:
+                continue
+            idx = loop["find"]["loop"]
+            base = [["propagate"], ["defaults", "compact", "compact"]]
+            if "search" in loop["find"]:
+                body = next(r for r in rows if r["path"] == loop["path"] + "a")
+                base += [["find", "body", "seq", str(body["find"]["seq"])],
+                         ["group", "body"], ["select"]]
+            guard = loop["roles"].get("guard")
+            for buf in loop["loads"]:
+                tag = f"loop{idx}_buf{buf}"
+                steps = base + [["buffer", str(buf)]]
+                yield recipe(tag, steps)
+                for slot in sorted(set(loop["allocation"] + ([] if guard is None else [guard]))):
+                    yield recipe(f"{tag}_s{slot}", steps + [["pin", str(slot)], ["write-back"]])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
     parser.add_argument("--expanded", action="store_true", help="add dataflow-guided schedules")
+    parser.add_argument("--phase98", action="store_true", help="include all earlier recipes and write-back policies")
     args = parser.parse_args()
     if args.inspect:
         result = inspect(args.inspect)
     else:
         result = list(examples())
-        if args.expanded:
-            result.extend(adaptive(inspect("all")))
+        if args.expanded or args.phase98:
+            trees = inspect("all")
+            previous = list(adaptive(trees))
+            result.extend(previous)
+            if args.phase98:
+                result.extend(write_back(trees, previous))
     print(json.dumps(result, indent=2))

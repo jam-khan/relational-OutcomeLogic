@@ -1,4 +1,4 @@
-import Kuno.Lang.Run
+import Kuno.Lang.Effects
 import Kraken.X64.Syntax
 
 /-!
@@ -8,7 +8,9 @@ The caller supplies a writable word frame, a tape pointer and a word count.
 R8 retains the count, R9 is the cursor. Expressions produce RAX. Binary
 operations load simple right operands directly into RCX by default and
 spill complex operands. RDX holds a high word or remainder. A plan may
-cache two scalars in R11 and R10, updating their frame cells on every write.
+pin scalar slots or a buffer descriptor in R11 and R10. Optional write-back
+keeps pinned scalars in registers until a change of allocation or an exit.
+With two such scalars their frame cells can save R12 and R13 for a buffer.
 -/
 
 namespace Kuno.Compiler
@@ -62,7 +64,7 @@ def payload : Control 64 → List W
   | .done _ vs | .need _ vs => vs
   | _ => []
 
-def leave (code : W) : Program :=
+def returnCode (code : W) : Program :=
   imm code ++ one (.mov (reg .rdx) (arg .r9)) ++ one .ret
 
 /-- Each extra level on the left needs one more live temporary. -/
@@ -117,6 +119,9 @@ structure Plan where
   allocations : List (String × List Nat) := []
   guarded : Bool := false
   select : Bool := false
+  writeBack : Bool := false
+  buffer : Option Nat := none
+  propagate : Bool := false
   deriving Repr, DecidableEq
 
 def Plan.baseline : Plan := { outer := ⟨false, false, false⟩, loops := ⟨false, false, false⟩ }
@@ -128,17 +133,75 @@ private def slotHint (g : Shape) (index : Option Nat) : Option (Slot g) := do
 
 def Plan.pinned (plan : Plan) (g : Shape) := slotHint g plan.cache
 
-/-- Caller-save allocation. RDX is free during checked buffer accesses. -/
+/-- Scalar and buffer allocation. RDX is free during checked buffer accesses. -/
 structure Pins (g : Shape) where
   first : Option (Slot g)
   second : Option (Slot g)
+  writeBack : Bool := false
+  buffer : Option (Buffer g) := none
   deriving DecidableEq
 
 def Plan.allocate (plan : Plan) (g : Shape) : Pins g :=
-  ⟨plan.pinned g, slotHint g plan.second⟩
+  let buf := plan.buffer.bind fun i =>
+    if h : i < g.buffers.length then some (⟨i, h⟩ : Buffer g) else none
+  ⟨plan.pinned g, slotHint g plan.second, plan.writeBack, buf⟩
+
+/-- Only the designated register copies may be newer than their frame cells. -/
+def Pins.pending (pin : Pins g) (x : Slot g) : Prop :=
+  pin.writeBack = true ∧ (pin.first = some x ∨ pin.second = some x)
+
+/-- With two distinct register-resident scalars we can temporarily save
+R12 and R13 in their unused frame cells. No stack or new ABI space is needed. -/
+structure Loan (g : Shape) where
+  buf : Buffer g
+  x : Slot g
+  y : Slot g
+
+def Pins.loan (pin : Pins g) : Option (Loan g) :=
+  match pin.buffer, pin.first, pin.second with
+  | some a, some x, some y =>
+    if pin.writeBack && x != y then some ⟨a, x, y⟩ else none
+  | _, _, _ => none
+
+def borrow : Option (Loan g) → Program
+  | none => []
+  | some l => put l.x.val .r12 ++ put l.y.val .r13 ++
+      get .r12 (ptrPos l.buf) ++ get .r13 (lenPos l.buf)
+
+def restore : Option (Loan g) → Program
+  | none => []
+  | some l => get .r12 l.x.val ++ get .r13 l.y.val
+
+def flushOne (r : Reg64) : Option (Slot g) → Program
+  | none => []
+  | some x => put x.val r
+
+def flush (pin : Pins g) : Program :=
+  restore pin.loan ++ (if pin.writeBack then flushOne .r11 pin.first ++ flushOne .r10 pin.second else [])
+
+def leave (pin : Pins g) (code : W) := flush pin ++ returnCode code
+
+/-- A buffer can use vacant caller-saved registers or the borrowed pair. -/
+def Pins.hasLength (pin : Pins g) (a : Buffer g) : Bool :=
+  (pin.first.isNone || pin.loan.isSome) && pin.buffer == some a
+
+def Pins.hasPointer (pin : Pins g) (a : Buffer g) : Bool :=
+  (pin.second.isNone || pin.loan.isSome) && pin.buffer == some a
 
 def Pins.base (pin : Pins g) : Reg64 :=
-  if pin.second.isSome then .rdx else .r10
+  if pin.second.isSome || pin.buffer.isSome then .rdx else .r10
+
+def Pins.ptrReg (pin : Pins g) : Reg64 := if pin.loan.isSome then .r12 else .r10
+def Pins.lenReg (pin : Pins g) : Reg64 := if pin.loan.isSome then .r13 else .r11
+
+def Pins.address (pin : Pins g) (a : Buffer g) : Reg64 :=
+  if pin.hasPointer a then pin.ptrReg else pin.base
+
+def Pins.limit (pin : Pins g) (a : Buffer g) : Reg64 :=
+  if pin.hasLength a then pin.lenReg else pin.base
+
+def lengthRead (pin : Pins g) (r : Reg64) (a : Buffer g) :=
+  if pin.hasLength a then one (.mov (reg r) (arg pin.lenReg)) else get r (lenPos a)
 
 def shift (n : Fin 64) :=
   one (.shr (reg .rax) (.imm8 (.int64 (.ofNat n.val))))
@@ -148,9 +211,12 @@ def slotRead (pin : Pins g) (r : Reg64) (x : Slot g) :=
   else if pin.second = some x then one (.mov (reg r) (arg .r10))
   else get r x.val
 
-/-- Write through so the original final memory invariant holds on every exit. -/
+def commit (pin : Pins g) (x : Slot g) (r : Reg64) :=
+  if pin.writeBack && (pin.first == some x || pin.second == some x) then [] else put x.val r
+
+/-- Update both copies when a raw plan names the same slot twice. -/
 def assign (pin : Pins g) (x : Slot g) (r : Reg64) :=
-  put x.val r ++ (if pin.first = some x then one (.mov (reg .r11) (arg r)) else []) ++
+  commit pin x r ++ (if pin.first = some x then one (.mov (reg .r11) (arg r)) else []) ++
     (if pin.second = some x then one (.mov (reg .r10) (arg r)) else [])
 
 /-- A leaf on the right can load RCX after the whole left operand. All
@@ -158,7 +224,7 @@ other pairs retain the recursive spill discipline. -/
 def right (pin : Pins g) : Expr 64 g → Option Program
   | .lit v => some (one (.mov (reg .rcx) (lit v)))
   | .slot x => some (slotRead pin .rcx x)
-  | .len a => some (get .rcx (lenPos a))
+  | .len a => some (lengthRead pin .rcx a)
   | _ => none
 
 def operands (pin : Pins g) (opt : Passes) (d : Nat)
@@ -172,14 +238,15 @@ def immediate (opt : Passes) : Expr 64 g → Option W
   | .lit v => if opt.direct && v.toNat < 128 then some v else none
   | _ => none
 
-/-- When both registers are in use, consume a resident operand in place.
-The legacy single-cache plans retain their original instruction sequences. -/
+/-- Consume a resident operand in place. Legacy single-scalar plans
+retain their original instruction sequences. -/
 def resident (pin : Pins g) (opt : Passes) : Expr 64 g → Option Reg64
   | .slot x =>
-    if opt.direct && pin.second.isSome then
+    if opt.direct && (pin.second.isSome || pin.writeBack) then
       if pin.first = some x then some .r11
       else if pin.second = some x then some .r10 else none
     else none
+  | .len a => if opt.direct && pin.hasLength a then some pin.lenReg else none
   | _ => none
 
 def binary (pin : Pins g) (opt : Passes) (d : Nat)
@@ -202,7 +269,7 @@ def addCode (pin : Pins g) (opt : Passes) (d : Nat)
 def expr (pin : Pins g) (opt : Passes) (d : Nat) : Expr 64 g → Program
   | .lit v => imm v
   | .slot x => slotRead pin .rax x
-  | .len a => get .rax (lenPos a)
+  | .len a => lengthRead pin .rax a
   | .add a b => addCode pin opt d a b (expr pin opt (d+1) a) (expr pin opt d b)
   | .sub a b => binary pin opt d b (expr pin opt (d+1) a) (expr pin opt d b)
       (.sub (reg .rax))
@@ -237,9 +304,15 @@ def test (pin : Pins g) (opt : Passes) (fall : Bool) (l y n : String) :
 def check (l : String) (r : Reg64) (b : Operand .W64) (cc : CondCode) (fail : Program) :=
   one (.cmp (reg r) b) ++ one (.jcc cc l) ++ fail ++ mark l
 
+def loadPointer (pin : Pins g) (a : Buffer g) :=
+  if pin.hasPointer a then [] else get pin.base (ptrPos a)
+
+def loadLimit (pin : Pins g) (a : Buffer g) :=
+  if pin.hasLength a then [] else get pin.base (lenPos a)
+
 def bounds (pin : Pins g) (l : String) (a : Buffer g) :=
-  get pin.base (lenPos a) ++ check l .rax (arg pin.base) .c (leave (faultId .bounds)) ++
-    get pin.base (ptrPos a)
+  loadLimit pin a ++ check l .rax (arg (pin.limit a)) .c (leave pin (faultId .bounds)) ++
+    loadPointer pin a
 
 abbrev Guard (g : Shape) := List (Slot g × Buffer g)
 
@@ -247,25 +320,34 @@ def guardOf (enabled : Bool) : Test 64 g → Guard g
   | .lt (.slot x) (.len a) => if enabled then [(x, a)] else []
   | _ => []
 
-/-- A successful load establishes a bound, except when it overwrites the
-index. Stores preserve all lengths. Forget facts across other statements. -/
-def after (enabled : Bool) (facts : Guard g) : Stmt 64 g → Guard g
+/-- Both conjuncts have succeeded when control reaches the body. -/
+def testFacts (enabled propagate : Bool) : Test 64 g → Guard g
+  | .both p q => if propagate then
+      testFacts enabled propagate p ++ testFacts enabled propagate q else []
+  | q => guardOf enabled q
+
+def inherited (propagate : Bool) (facts : Guard g) :=
+  if propagate then facts else []
+
+/-- A successful load establishes a bound unless it overwrites its index.
+Across other statements keep only facts whose index cannot change. -/
+def after (enabled propagate : Bool) (facts : Guard g) : Stmt 64 g → Guard g
   | .op (.load dst a (.slot i)) =>
     if enabled then ((i, a) :: facts).filter (fun t => t.1 != dst) else []
   | .op (.store ..) => facts
-  | _ => []
+  | c => if propagate then facts.filter (fun t => !((writes c).contains t.1)) else []
 
 def guardedBy (fact : Guard g) (a : Buffer g) : Expr 64 g → Bool
   | .slot x => decide ((x, a) ∈ fact)
   | _ => false
 
 def checkedBase (pin : Pins g) (l : String) (a : Buffer g) (skipCheck : Bool) :=
-  if skipCheck then get pin.base (ptrPos a) else bounds pin l a
+  if skipCheck then loadPointer pin a else bounds pin l a
 
 def loadAt (pin : Pins g) (fact : Guard g) (l : String) (x : Slot g)
     (a : Buffer g) (idx : Expr 64 g) :=
   checkedBase pin l a (guardedBy fact a idx) ++
-    one (.mov (reg .rax) (.regOrMem (indexed pin.base .rax))) ++ assign pin x .rax
+    one (.mov (reg .rax) (.regOrMem (indexed (pin.address a) .rax))) ++ assign pin x .rax
 
 /-- A grouped index computation and load need no intervening frame reload.
 Retain the index write, which is observable even if the load faults. -/
@@ -283,22 +365,22 @@ def op (pin : Pins g) (opt : Passes) (fact : Guard g) (l : String) : Op 64 g →
   | .mulWide hi lo a b =>
     pair pin opt a b ++ one (.mul (reg .rcx)) ++ assign pin hi .rdx ++ assign pin lo .rax
   | .divRem q r a b =>
-    pair pin opt a b ++ check l .rcx (lit 0) .nz (leave (faultId .divideZero)) ++
+    pair pin opt a b ++ check l .rcx (lit 0) .nz (leave pin (faultId .divideZero)) ++
       one (.mov (reg .rdx) (lit 0)) ++ one (.div (reg .rcx)) ++ assign pin q .rax ++ assign pin r .rdx
   | .ctz x a =>
-    expr pin opt 0 a ++ check l .rax (lit 0) .nz (leave (faultId .zeroCtz)) ++
+    expr pin opt 0 a ++ check l .rax (lit 0) .nz (leave pin (faultId .zeroCtz)) ++
       one (.tzcnt .rax (reg .rax)) ++ assign pin x .rax
   | .load x a i =>
     expr pin opt 0 i ++ loadAt pin fact l x a i
   | .store a i e =>
-    if g.buffers.get a == .ro then leave (faultId .readOnly)
+    if g.buffers.get a == .ro then leave pin (faultId .readOnly)
     else pair pin opt i e ++ checkedBase pin l a (guardedBy fact a i) ++
-      one (.mov (indexed pin.base .rax) (arg .rcx))
-  | .ret k es => fields pin opt 0 es ++ leave (doneId g k)
+      one (.mov (indexed (pin.address a) .rax) (arg .rcx))
+  | .ret k es => fields pin opt 0 es ++ leave pin (doneId g k)
 
 def read (pin : Pins g) (opt : Passes) (l : String) (x : Slot g) (k : String)
     (es : List (Expr 64 g)) :=
-  check l .r9 (arg .r8) .c (fields pin opt 0 es ++ leave (needId g k)) ++
+  check l .r9 (arg .r8) .c (fields pin opt 0 es ++ leave pin (needId g k)) ++
     one (.mov (reg .rax) (.regOrMem (indexed .rsi .r9))) ++
     one (.inc (reg .r9)) ++ assign pin x .rax
 
@@ -312,14 +394,19 @@ def terminal : Stmt 64 g → Bool
 def joinJump (opt : Passes) (a : Stmt 64 g) (dest : String) : Program :=
   if opt.fallthrough && terminal a then [] else jump dest
 
-def preloadOne (r : Reg64) : Option (Slot g) → Program
-  | none => []
+def preloadOne (r : Reg64) (buf : Option (Buffer g)) (pos : Buffer g → Nat) :
+    Option (Slot g) → Program
   | some x => get r x.val
+  | none => match buf with
+    | some a => get r (pos a)
+    | none => []
 
-def preload (pin : Pins g) := preloadOne .r11 pin.first ++ preloadOne .r10 pin.second
+def preload (pin : Pins g) :=
+  preloadOne .r11 pin.buffer lenPos pin.first ++ preloadOne .r10 pin.buffer ptrPos pin.second ++
+    borrow pin.loan
 
-/-- Only spill-free caller-save mirrors change at region boundaries. -/
-def repin (src dst : Pins g) : Program := if src = dst then [] else preload dst
+/-- Nothing crosses a back edge when the allocation stays the same. -/
+def repin (src dst : Pins g) : Program := if src = dst then [] else flush src ++ preload dst
 
 def region (outer inner : Pins g) (code : Program) :=
   repin outer inner ++ code ++ repin inner outer
@@ -328,6 +415,7 @@ structure Policy (g : Shape) where
   loops : String → Passes
   place : String → Pins g → Pins g
   guarded : Bool
+  propagate : Bool
   select : Bool
 
 def Plan.policy (plan : Plan) (g : Shape) (root : String) : Policy g where
@@ -335,8 +423,9 @@ def Plan.policy (plan : Plan) (g : Shape) (root : String) : Policy g where
   place label pin :=
     match plan.allocations.lookup (label.drop root.length).toString with
     | none => pin
-    | some xs => ⟨slotHint g xs[0]?, slotHint g xs[1]?⟩
-  guarded := plan.guarded
+    | some xs => { pin with first := slotHint g xs[0]?, second := slotHint g xs[1]? }
+  guarded := plan.guarded || plan.propagate
+  propagate := plan.propagate
   select := plan.select
 
 /-- Convert two scalar updates to conditional moves. Compute the addition
@@ -366,22 +455,23 @@ def stmt (pin : Pins g) (opt : Passes) (policy : Policy g) (fact : Guard g) (l :
     let pb := policy.place (l ++ "b") pin
     (indexedLoad pin opt (l ++ "ok") a b).getD (
       region pin pa (stmt pa opt policy fact (l ++ "a") a) ++
-        region pin pb (stmt pb opt policy (after policy.guarded fact a) (l ++ "b") b))
+        region pin pb (stmt pb opt policy (after policy.guarded policy.propagate fact a) (l ++ "b") b))
   | .branch p a b =>
     let pa := policy.place (l ++ "a") pin
     let pb := policy.place (l ++ "b") pin
     (selectCode policy.select pin p a b).getD (
       test pin opt opt.fallthrough (l ++ "t") (l ++ "yes") (l ++ "no") p ++ mark (l ++ "yes") ++
-      region pin pa (stmt pa opt policy (guardOf policy.guarded p) (l ++ "a") a) ++
+      region pin pa (stmt pa opt policy
+        (testFacts policy.guarded policy.propagate p ++ inherited policy.propagate fact) (l ++ "a") a) ++
       joinJump opt a (l ++ "end") ++ mark (l ++ "no") ++
-      region pin pb (stmt pb opt policy [] (l ++ "b") b) ++ mark (l ++ "end"))
+      region pin pb (stmt pb opt policy (inherited policy.propagate fact) (l ++ "b") b) ++ mark (l ++ "end"))
   | .loop p a =>
     let localOpt := policy.loops l
     let pa := policy.place (l ++ "a") pin
     mark (l ++ "head") ++
       test pin localOpt localOpt.fallthrough (l ++ "t") (l ++ "yes") (l ++ "end") p ++
       mark (l ++ "yes") ++
-      region pin pa (stmt pa localOpt policy (guardOf policy.guarded p) (l ++ "a") a) ++
+      region pin pa (stmt pa localOpt policy (testFacts policy.guarded policy.propagate p) (l ++ "a") a) ++
       jump (l ++ "head") ++ mark (l ++ "end")
 
 def enter (pin : Pins g) :=
@@ -394,7 +484,7 @@ def compileWith (plan : Plan) (name : String) (e : Entry 64 g) : Program :=
   let root := ".L" ++ name ++ "_"
   mark name ++ enter pin ++
     stmt pin plan.outer (plan.policy g root) [] root e.body ++
-    (if plan.outer.fallthrough then [] else leave 0)
+    (if plan.outer.fallthrough then [] else leave pin 0)
 
 /-- The standard lowering. Use `Plan.baseline` to reproduce the spill-every-pair emitter. -/
 abbrev compile (name : String) (e : Entry 64 g) := compileWith .fast name e

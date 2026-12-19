@@ -40,6 +40,9 @@ def parseCommand : List String → Except String Command
   | ["allocate", key] => pure (.allocateAt key)
   | ["allocate-loops"] => pure .allocateLoops
   | ["guarded"] => pure .guarded
+  | ["propagate"] => pure .propagate
+  | ["write-back"] => pure .writeBack
+  | ["buffer", i] => do return .buffer (← number i)
   | ["select"] => pure .select
   | ["pin", i] => do return .pin (← number i)
   | ["promote", key, role] => pure (.promote key role)

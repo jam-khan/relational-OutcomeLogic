@@ -8,12 +8,7 @@ open Lang
 variable {w : Nat} {g : Shape} {p : Test w g} {c : Stmt w g} {x : Slot g}
   {e : Expr w g} {s t : State w g}
 
-def writes : Stmt w g → List (Slot g)
-  | .op (.set y _) | .op (.ctz y _) | .op (.load y ..) | .read y .. => [y]
-  | .op (.mulWide y z ..) | .op (.divRem y z ..) => [y, z]
-  | .seq a b | .branch _ a b => writes a ++ writes b
-  | .loop _ a => writes a
-  | _ => []
+export Lang (writes)
 
 def testInputs : Test w g → List (Slot g)
   | .eq a b | .lt a b => inputs a ++ inputs b
@@ -31,49 +26,15 @@ private theorem guardStable (h : x ∉ testInputs p) (s : Store w g) (v : Word w
     simp only [testInputs, List.mem_append, not_or] at h
     rw [Test.eval, ha h.1, hb h.2, Test.eval]
 
-private theorem evalControl (s : Store w g) (k : Control w) (a : Expr w g) :
-    a.eval {s with control := k} = a.eval s := by
-  induction a with
-  | add _ _ l r | sub _ _ l r | mask _ _ l r => rw [Expr.eval, l, r, Expr.eval]
-  | shr _ _ ih => rw [Expr.eval, ih, Expr.eval]
-  | _ => rfl
-
-private theorem stable (run : Exec c s t) (h : ∀ y ∈ writes c, y ∉ inputs e) :
-    e.eval t.store = e.eval s.store := by
-  induction run with
-  | op a s =>
-    simp only [State.perform]
-    split
-    · cases a <;> simp only [writes, List.mem_cons, List.not_mem_nil, or_false,
-        forall_eq_or_imp, forall_eq] at h <;> simp only [Op.eval]
-      all_goals repeat' first | rfl | split | apply evalStore | apply evalControl |
-        (rw [independent (by first | exact h | exact h.1 | exact h.2)])
-    · rfl
-  | read x k es s =>
-    have hx : x ∉ inputs e := h _ (by simp [writes])
-    simp only [State.read]
-    split
-    · split
-      · apply evalControl
-      · exact independent hx _
-    · rfl
-  | seq _ _ ha hb =>
-    rw [hb (fun y hy => h y (List.mem_append_right _ hy))]
-    exact ha (fun y hy => h y (List.mem_append_left _ hy))
-  | yes _ _ ha => exact ha (fun y hy => h y (List.mem_append_left _ hy))
-  | no _ _ hb => exact hb (fun y hy => h y (List.mem_append_right _ hy))
-  | stop => rfl
-  | step _ _ _ ha hb => exact (hb h).trans (ha h)
-
 private def Fixed (x : Slot g) (e : Expr w g) (s : State w g) :=
   s.store.slot[x.val] = e.eval s.store
 
 private theorem preserved (run : Exec c s t)
     (clean : ∀ y ∈ writes c, y ∉ x :: inputs e) (h : Fixed x e s) : Fixed x e t := by
-  have keep := stable (e := .slot x) run (fun y hy mem => clean y hy (by
+  have keep := run.stable (e := .slot x) (fun y hy mem => clean y hy (by
     simp only [inputs, List.mem_singleton] at mem
     simp [mem]))
-  exact keep.trans (h.trans (stable run (fun y hy mem => clean y hy (List.mem_cons_of_mem _ mem))).symm)
+  exact keep.trans (h.trans (run.stable (fun y hy mem => clean y hy (List.mem_cons_of_mem _ mem))).symm)
 
 private theorem noop (h : Fixed x e s) : s.perform (.set x e) = s := by
   unfold Fixed at h

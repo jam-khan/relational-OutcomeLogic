@@ -1,4 +1,4 @@
-import Kuno.Lang.Run
+import Kuno.Lang.Effects
 
 /-! Local transformations preserve whole executions in both directions. -/
 
@@ -119,24 +119,7 @@ theorem unroll (p : Test w g) (a : Stmt w g) :
     · rw [skip_eq r] at ih
       exact ih
 
-/-- The dependency check is computed from the expression, never supplied by a caller. -/
-def inputs : Expr w g → List (Slot g)
-  | .lit _ | .len _ => []
-  | .slot x => [x]
-  | .shr e _ => inputs e
-  | .add a b | .sub a b | .mask a b => inputs a ++ inputs b
-
-theorem independent {x : Slot g} {v : Word w} {e : Expr w g} (h : x ∉ inputs e)
-    (s : Store w g) : e.eval (s.put x v) = e.eval s := by
-  induction e with
-  | slot y =>
-    have ne : x.val ≠ y.val := fun eq => h (by simp [inputs, Fin.ext eq])
-    simp [Expr.eval, Store.put, Vector.getElem_set_ne x.isLt y.isLt ne]
-  | add _ _ l r | sub _ _ l r | mask _ _ l r =>
-    simp only [inputs, List.mem_append, not_or] at h
-    rw [Expr.eval, l h.1, r h.2, Expr.eval]
-  | shr _ _ ih => rw [Expr.eval, ih h, Expr.eval]
-  | _ => rfl
+export Lang (inputs independent evalStore)
 
 theorem op_iff {a : Op w g} :
     Exec (.op a) s t ↔ s.perform a = t :=
@@ -194,18 +177,6 @@ theorem deadSet {x : Slot g} {a b : Expr w g} (h : x ∉ inputs b) :
   · have eq (z : Word w) : ({s with store := s.store.put x z}).active = true := hs
     simp only [State.perform, hs, eq, Op.eval, ↓reduceIte, independent h]
     simp [Store.put]
-
-/-- Scalar expressions depend on buffer lengths but cannot read buffer contents. -/
-theorem evalStore (s : Store w g) (a : Buffer g) (i : Nat) (v : Word w) (e : Expr w g) :
-    e.eval {s with mem := s.mem.set a.val (s.mem[a.val].setIfInBounds i v)} = e.eval s := by
-  induction e with
-  | len b =>
-    by_cases h : a.val = b.val
-    · simp [Expr.eval, h]
-    · simp [Expr.eval, Vector.getElem_set_ne a.isLt b.isLt h]
-  | add _ _ l r | sub _ _ l r | mask _ _ l r => rw [Expr.eval, l, r, Expr.eval]
-  | shr _ _ ih => rw [Expr.eval, ih, Expr.eval]
-  | _ => rfl
 
 /-- Reuse the value written by a store. A failed store still stops the program. -/
 theorem forwardStore (x : Slot g) (a : Buffer g) (i v : Expr w g) :

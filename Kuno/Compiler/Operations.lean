@@ -16,48 +16,6 @@ variable {g : Shape} {pin : Pins g} {opt : Passes} {e : Env g}
 theorem Boundary.resume (next : Boundary pin e st p j P) (ha : st.active = true) :
     Continue pin e st p j P := by simpa [Boundary, ha] using next
 
-private theorem hit {x : Slot g} {slot : Option (Slot g)} {v : W} (h : slot = some x) :
-    Mirrors slot { st with store := st.store.put x v } v := by
-  intro y hy
-  obtain rfl := Option.some.inj (h.symm.trans hy)
-  simp [Store.put]
-
-private theorem miss {x : Slot g} {slot : Option (Slot g)} {u v : W}
-    (h : slot ≠ some x) (old : Mirrors slot st u) :
-    Mirrors slot { st with store := st.store.put x v } u := by
-  intro y hy
-  have ne : x.val ≠ y.val := fun eq => h ((Fin.ext eq : x = y).symm ▸ hy)
-  simpa [Store.put, Vector.getElem_set_ne x.isLt y.isLt ne] using old y hy
-
-theorem Span.assign {x : Slot g} {r : Reg64} {v : W}
-    (h : Span p i j (Compiler.assign pin x r)) (iv : Inv pin e st s) (hv : val s r = v)
-    (next : ∀ t, Inv pin e { st with store := st.store.put x v } t →
-      (val t .rax = val s .rax ∧ val t .rdx = val s .rdx ∧ t.status = s.status) → Go p j t P) : Go p i s P := by
-  subst v
-  obtain ⟨_, h, b⟩ := h.cut
-  obtain ⟨_, store, a⟩ := h.cut
-  apply store.frameStore iv (iv.2.1.slot x)
-  split at a
-  · rename_i ha
-    apply a.mov
-    split at b
-    · rename_i hb
-      apply b.mov
-      refine next _ ⟨iv.1, iv.2.1.put x _, hit ha, ?_⟩ ⟨rfl, rfl, rfl⟩
-      cases r <;> exact hit hb
-    · rename_i hb
-      rw [b.empty]
-      exact next _ ⟨iv.1, iv.2.1.put x _, hit ha, miss hb iv.2.2.2⟩ ⟨rfl, rfl, rfl⟩
-  · rename_i ha
-    rw [a.empty]
-    split at b
-    · rename_i hb
-      apply b.mov
-      exact next _ ⟨iv.1, iv.2.1.put x _, miss ha iv.2.2.1, hit hb⟩ ⟨rfl, rfl, rfl⟩
-    · rename_i hb
-      rw [b.empty]
-      exact next _ ⟨iv.1, iv.2.1.put x _, miss ha iv.2.2.1, miss hb iv.2.2.2⟩ ⟨rfl, rfl, rfl⟩
-
 theorem Span.loadAt {x : Slot g} {a : Buffer g} {idx : Expr 64 g} {fact : Guard g}
     (h : Span p i j (Compiler.loadAt pin fact l x a idx)) (safe : ValidGuard fact st)
     (iv : Inv pin e st s) (ha : st.active = true) (hx : val s .rax = idx.eval st.store)
@@ -206,9 +164,10 @@ theorem Span.op {a : Op 64 g} {fact : Guard g}
     rw [opDepth, maxBound] at hd
     apply hf.fields iv hd.2 (by simpa using hd.1)
     intro t ht out _
-    exact hr.leave (ht.control (.done k (es.map (Expr.eval st.store)))) rfl out next
+    exact hr.leave (ht.control (.done k (es.map (Expr.eval st.store)))) rfl out (by simpa [payload] using hd.1) next
 
-theorem Image.cursor_lt {m : DataMem} (h : Image e st m) : st.cursor < 2 ^ 64 := by
+theorem Image.cursor_lt {m : DataMem} {pending : Slot g → Prop} {loan : Option (Loan g)}
+    (h : Image e st m pending loan) : st.cursor < 2 ^ 64 := by
   have hc := h.count
   have hl : e.count < 2 ^ 64 := (val e.entry .rdx).isLt
   omega
@@ -265,6 +224,6 @@ theorem Span.read {x : Slot g} {tag : String} {es : List (Expr 64 g)}
         unfold stop
         rw [ht]
         exact next
-      exact hr.leave (ht'.control (.need tag (es.map (Expr.eval st.store)))) rfl outs req
+      exact hr.leave (ht'.control (.need tag (es.map (Expr.eval st.store)))) rfl outs (by simpa [payload] using hd.1) req
 
 end Kuno.Compiler

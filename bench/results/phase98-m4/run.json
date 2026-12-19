@@ -1,0 +1,48 @@
+{
+  "seed_start": 98100,
+  "control": "phase97",
+  "objective": "speed",
+  "timing": "ARM64 translation (experimental)",
+  "rounds_per_split": 32,
+  "workloads": null,
+  "plans": null,
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "candidates": 303,
+  "entry_points": [
+    "gcc_bound",
+    "cached_bound",
+    "gcc_pair",
+    "mul_pair",
+    "gcc_shuffle",
+    "mul_shuffle",
+    "weighted",
+    "inverse",
+    "speculative",
+    "spec_cdf",
+    "spec_reuse"
+  ],
+  "duplicates": {
+    "kuno_gen_spec_cdf__sched_p97_compact_0_lo_hi": "sched_p97_global",
+    "kuno_gen_spec_cdf__sched_p97_borrow_0": "sched_p97_select_0_lo_hi",
+    "kuno_gen_spec_reuse__sched_p97_compact_0_lo_hi": "sched_p97_global",
+    "kuno_gen_spec_reuse__sched_p97_borrow_0": "sched_p97_select_0_lo_hi",
+    "kuno_gen_weighted__sched_p97_compact_0_lo_hi": "sched_p97_global",
+    "kuno_gen_weighted__sched_p97_borrow_0": "sched_p97_select_0_lo_hi",
+    "kuno_gen_mul_shuffle__sched_p98_loop2_buf0": "sched_p98_loop0_buf0",
+    "kuno_gen_mul_shuffle__sched_p98_loop2_buf0_s0": "sched_p98_loop0_buf0_s0"
+  },
+  "image_sha256": "47908f08cf427de2fe1bc75b88249e2e6378a34f69c11745aa8ad674a0af988d",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "sha256": {
+    "kuno-plans.jsonl": "908fa00197283a0132609972ab531584debd6b8d4850f8a4e478db3e14312141",
+    "kuno-ports.h": "4411a873340c01919fa5d3ead442d9463f862c7bc51a1a1a5d86847c47b996a3",
+    "kernels.c": "d476f077c723d7093a37690e92ad8590d9d44dbeee7b283b7cdc582222aeadd4",
+    "kernels.h": "33d1e061a8382bbb9f88919973d5bd69cbb9e99d0f2e5d12294b56bf326e8ac0",
+    "measure.c": "339d5b81109130f187cf444c39e839fd541d70ebc18404eaac6d59c3d22d07ca",
+    "arm64.py": "69e4ed3f8372f772ebc5a6edec3929a8c9a296a513323011cca84b19ad89a2bb",
+    "run.py": "0f850c1bd5992a8738483ec6085a3f410df4e947e0bfe83dc4bf43e1478dd7b6",
+    "optimize.py": "c2b9583b31714b757198c3e76323d0cbf5f0de06c4eb48c401d9ece0dba56c82",
+    "schedules.py": "e6c26d754624fe966587224134b4921f9a87c72289ab9e485497de410a2167fd",
+    "schedules.json": "0289611cf34ae6d71e695e7c2eda33c2e84d4a62a1a5374ea7ee7a03684a3409"
+  }
+}

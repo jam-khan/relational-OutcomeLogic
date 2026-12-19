@@ -77,12 +77,55 @@ theorem Span.slotRead {r : Reg64} {x : Slot g}
   split at h
   · rename_i eq
     apply h.mov
-    rwa [iv.2.2.1 x eq]
+    rwa [iv.2.2.1.1 x eq]
   split at h
   · rename_i eq
     apply h.mov
-    rwa [iv.2.2.2 x eq]
-  · exact h.frameLoad iv (iv.2.1.slot x) next
+    rwa [iv.2.2.2.1 x eq]
+  · rename_i h₁ h₂
+    exact h.frameLoad iv (iv.2.1.slot x (fun p => p.2.elim h₁ h₂)) next
+
+theorem Inv.length {a : Buffer g} (iv : Inv pin e st s) (h : pin.hasLength a = true) :
+    val s pin.lenReg = num (e.size a) := by
+  obtain ⟨alt, buf⟩ := Bool.and_eq_true_iff.mp h
+  have hb : pin.buffer = some a := beq_iff_eq.mp buf
+  unfold Pins.lenReg
+  cases eq : pin.loan with
+  | none =>
+    have free : pin.first = none := by simpa [eq] using alt
+    exact iv.2.2.1.2 free a hb
+  | some l =>
+    obtain ⟨_, _, _, _, _, _, _, _, _, saved, _, _⟩ := iv.1
+    rw [eq] at saved
+    have same := Option.some.inj ((Pins.loan_ok eq).1.symm.trans hb)
+    subst a
+    exact congrArg UInt64.toBitVec saved
+
+theorem Inv.pointer {a : Buffer g} (iv : Inv pin e st s) (h : pin.hasPointer a = true) :
+    val s pin.ptrReg = e.base a := by
+  obtain ⟨alt, buf⟩ := Bool.and_eq_true_iff.mp h
+  have hb : pin.buffer = some a := beq_iff_eq.mp buf
+  unfold Pins.ptrReg
+  cases eq : pin.loan with
+  | none =>
+    have free : pin.second = none := by simpa [eq] using alt
+    exact iv.2.2.2.2 free a hb
+  | some l =>
+    obtain ⟨_, _, _, _, _, _, _, _, saved, _, _, _⟩ := iv.1
+    rw [eq] at saved
+    have same := Option.some.inj ((Pins.loan_ok eq).1.symm.trans hb)
+    subst a
+    exact congrArg UInt64.toBitVec saved
+
+theorem Span.lengthRead {r : Reg64} {a : Buffer g}
+    (h : Span p i j (Compiler.lengthRead pin r a)) (iv : Inv pin e st s)
+    (next : Go p j (set s r (num (e.size a))) P) : Go p i s P := by
+  unfold Compiler.lengthRead at h
+  split at h
+  · rename_i eq
+    apply h.mov
+    rwa [iv.length eq]
+  exact h.frameLoad iv (iv.2.1.len a) next
 
 theorem Span.right {b : Expr 64 g} {load : Program}
     (h : Span p i j load) (eq : Compiler.right pin b = some load) (iv : Inv pin e st s)
@@ -94,7 +137,7 @@ theorem Span.right {b : Expr 64 g} {load : Program}
     exact h.slotRead iv next
   · subst load
     rw [Expr.eval, iv.2.1.size] at next
-    exact h.frameLoad iv (iv.2.1.len _) next
+    exact h.lengthRead iv next
 
 theorem evalOperands {l r : Program} {b : Expr 64 g} (hd : d < e.cap)
     (hl : Eval pin e st (d+1) l x) (hr : Eval pin e st d r (b.eval st.store))
@@ -116,17 +159,21 @@ theorem evalOperands {l r : Program} {b : Expr 64 g} (hd : d < e.cap)
 theorem resident_value {b : Expr 64 g} {r : Reg64} (h : resident pin opt b = some r)
     (iv : Inv pin e st s) : val s r = b.eval st.store := by
   cases b <;> simp only [resident, reduceCtorEq] at h
-  split at h
-  · split at h
-    · rename_i eq
-      obtain rfl := Option.some.inj h
-      exact iv.2.2.1 _ eq
+  · split at h <;> try contradiction
     split at h
     · rename_i eq
       obtain rfl := Option.some.inj h
-      exact iv.2.2.2 _ eq
+      exact iv.2.2.1.1 _ eq
+    split at h
+    · rename_i eq
+      obtain rfl := Option.some.inj h
+      exact iv.2.2.2.1 _ eq
     contradiction
-  contradiction
+  · split at h <;> try contradiction
+    rename_i hr
+    obtain rfl := Option.some.inj h
+    rw [Expr.eval, iv.2.1.size]
+    exact iv.length (Bool.and_eq_true_iff.mp hr).2
 
 theorem evalBinary {l r : Program} {b : Expr 64 g} {alu : Operand .W64 → Operation .W64}
     (hd : d < e.cap) (hl : Eval pin e st (d+1) l x) (hr : Eval pin e st d r (b.eval st.store))
@@ -169,7 +216,7 @@ theorem evalExpr (opt : Passes) (a : Expr 64 g) (st : State 64 g) (hd : d + dept
     exact h.slotRead iv (next _ iv (.refl ..) rfl)
   | len a =>
     intro p wf i j s P h iv next
-    apply h.frameLoad iv (iv.2.1.len a)
+    apply h.lengthRead iv
     exact next _ iv (.refl ..) (by rw [Expr.eval, iv.2.1.size]; rfl)
   | shr a n ih =>
     intro p wf i j s P h iv next

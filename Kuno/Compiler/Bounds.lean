@@ -5,14 +5,14 @@ import Kuno.Compiler.Emit
 namespace Kuno.Compiler
 open Lang
 
-variable {g : Shape} {st t : State 64 g} {enabled : Bool}
+variable {g : Shape} {st t : State 64 g} {enabled propagate : Bool}
 
 def ValidGuard (facts : Guard g) (st : State 64 g) : Prop :=
   ∀ x a, (x, a) ∈ facts → st.store.slot[x.val].toNat < st.store.mem[a.val].size
 
 theorem noGuard : st.active = true → ValidGuard [] st := by intro _ _ _ h; contradiction
 
-theorem guardTrue {q : Test 64 g} (h : q.holds st = true) :
+private theorem guardSingle {q : Test 64 g} (h : q.holds st = true) :
     ValidGuard (guardOf enabled q) st := by
   intro x a mem
   unfold guardOf at mem
@@ -25,9 +25,32 @@ theorem guardTrue {q : Test 64 g} (h : q.holds st = true) :
     · contradiction
   · contradiction
 
+theorem ValidGuard.append {a b : Guard g} (h : ValidGuard a st) (k : ValidGuard b st) :
+    ValidGuard (a ++ b) st :=
+  fun x buf mem => (List.mem_append.mp mem).elim (h x buf) (k x buf)
+
+theorem ValidGuard.inherited {a : Guard g} (h : ValidGuard a st) :
+    ValidGuard (Compiler.inherited propagate a) st := by
+  unfold Compiler.inherited
+  split
+  · exact h
+  · simp [ValidGuard]
+
+theorem guardTrue {q : Test 64 g} (h : q.holds st = true) :
+    ValidGuard (testFacts enabled propagate q) st := by
+  induction q with
+  | both p q hp hq =>
+    rw [testFacts]
+    split
+    · simp only [Test.holds, Test.eval, Bool.and_eq_true] at h
+      exact (hp (Bool.and_eq_true_iff.mpr ⟨h.1, h.2.1⟩)).append
+        (hq (Bool.and_eq_true_iff.mpr ⟨h.1, h.2.2⟩))
+    · simp [ValidGuard]
+  | _ => exact guardSingle h
+
 theorem guardAfter {fact : Guard g} {c : Stmt 64 g}
     (safe : st.active = true → ValidGuard fact st) (run : Exec c st t)
-    (ht : t.active = true) : ValidGuard (after enabled fact c) t := by
+    (ht : t.active = true) : ValidGuard (after enabled propagate fact c) t := by
   unfold after
   split
   · rename_i dst a idx
@@ -64,6 +87,17 @@ theorem guardAfter {fact : Guard g} {c : Stmt 64 g}
       · simpa [eq] using old
       · simp [Vector.getElem_set_ne a.isLt b.isLt eq, old]
     · exact old
-  · exact noGuard ht
+  · split
+    · intro x a mem
+      obtain ⟨prev, clean⟩ := List.mem_filter.mp mem
+      have unmodified : x ∉ writes c := by simpa using clean
+      have same := run.stable (e := .slot x) (by
+        intro y hy
+        simp only [inputs, List.mem_singleton]
+        exact fun eq => unmodified (eq ▸ hy))
+      change t.store.slot[x.val] = st.store.slot[x.val] at same
+      rw [same, run.bufferSize]
+      exact safe (run.active_start ht) x a prev
+    · exact noGuard ht
 
 end Kuno.Compiler

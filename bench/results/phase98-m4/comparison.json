@@ -1,0 +1,108 @@
+{
+  "gcc_bound": {
+    "control": "slot2",
+    "selected": "slot2",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "cached_bound": {
+    "control": "slot0",
+    "selected": "slot0",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_pair": {
+    "control": "sched_p97_global",
+    "selected": "sched_p97_global",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "mul_pair": {
+    "control": "sched_p97_global",
+    "selected": "sched_p97_global",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_shuffle": {
+    "control": "sched_p97_swap_2",
+    "selected": "sched_p98_swap_2_buf0",
+    "workloads": {
+      "shuffle_1024": 1.3236227270954308,
+      "shuffle_31": 1.2386645625109116,
+      "shuffle_32768": 1.286014941144006
+    },
+    "speedup": 1.2822950946767673
+  },
+  "mul_shuffle": {
+    "control": "sched_p97_swap_6",
+    "selected": "sched_p98_swap_2_buf0",
+    "workloads": {
+      "shuffle_1024": 1.2686252901394708,
+      "shuffle_31": 1.1981748709166946,
+      "shuffle_32768": 1.2318470872454128
+    },
+    "speedup": 1.2325469109460478
+  },
+  "weighted": {
+    "control": "sched_p97_fuse_0_lo_hi",
+    "selected": "sched_p98_fuse_0_lo_hi",
+    "workloads": {
+      "weighted_16384": 1.06638144237579,
+      "weighted_256": 1.1617081436408958,
+      "weighted_8": 1.0646283703951585
+    },
+    "speedup": 1.096652961774286
+  },
+  "inverse": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "weighted_16384": 1.0,
+      "weighted_256": 1.0,
+      "weighted_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "speculative": {
+    "control": "sched_p97_guard",
+    "selected": "sched_p98_guard_buf0",
+    "workloads": {
+      "spec_256": 1.2820964278732423,
+      "spec_4096": 1.214782329684608,
+      "spec_8": 1.0163472379827847
+    },
+    "speedup": 1.1654324039676072
+  },
+  "spec_cdf": {
+    "control": "sched_p97_fuse_0_lo_hi",
+    "selected": "sched_p98_fuse_0_lo_hi",
+    "workloads": {
+      "spec_256": 1.0874918003992136,
+      "spec_4096": 1.1285379763298058,
+      "spec_8": 1.0177725079995303
+    },
+    "speedup": 1.076955176883845
+  },
+  "spec_reuse": {
+    "control": "sched_p97_fuse_0_mid_lo",
+    "selected": "sched_p97_fuse_0_mid_lo",
+    "workloads": {
+      "spec_256": 1.0,
+      "spec_4096": 1.0,
+      "spec_8": 1.0
+    },
+    "speedup": 1.0
+  }
+}
