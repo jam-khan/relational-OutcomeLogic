@@ -1,0 +1,282 @@
+import Kuno.Compiler.Decode
+import Kuno.Lang.Programs
+import Kuno.X64.Program
+import Kraken.X64.PrintATT
+
+/-! Differential execution with independent hand translations. The extra
+assembly file uses `tape_end` from the three proved hand kernels. -/
+
+open Kuno.Lang Kuno.Lang.Programs Kuno.Compiler
+open Kraken.X64 Kraken.X64.Parser
+
+set_option maxHeartbeats 8000000
+set_option maxRecDepth 4000
+
+private def hand : Program := Kuno.X64.kernels ++ include_x64 "scripts/KunoReference.S"
+
+private structure Trial where
+  args : List UInt64
+  tape : List UInt64 := []
+  buffers : List (List UInt64) := []
+  deriving Repr
+
+private structure Kernel where
+  name : String
+  shape : Shape
+  entry : Entry 64 shape
+  trials : List Trial
+
+private def kernel {g : Shape} (name : String) (entry : Entry 64 g) (ts : List Trial) : Kernel :=
+  ⟨name, g, entry, ts⟩
+
+private def top : UInt64 := 0xffffffffffffffff
+private def tapes : List (List UInt64) :=
+  [[], [0], [1], [top], [0, top], [2, 2], [0, 0, 0], [0, 0], [1, 2, 3], [0, 5, 17], [0, 8],
+    [top/2], [top/2+1], [top, 1, top], List.replicate 31 0 ++ [top]]
+
+private def threshold (n : UInt64) := (0 - n) % n
+
+private def draws (args : List (List UInt64)) :=
+  args.flatMap fun a => tapes.map fun t => {args := a, tape := t : Trial}
+
+private def suite : List Kernel :=
+  let ns : List UInt64 := [1, 3, 10, 2^32-1, 2^63+1, top]
+  let pairs : List (UInt64 × UInt64) := [(3, 2), (3, 3), (2^31+1, 2^32-1)]
+  let binary := draws (pairs.map fun (a, b) => [a, b])
+  let unary := draws (ns.map fun n => [n, threshold n])
+  let tables := fun data => (List.range 8).map fun i =>
+    {args := [i.toUInt64], buffers := [data] : Trial}
+  [kernel "mul" (mul 64) unary, kernel "mod" (mod 64) unary,
+   kernel "batch" (batch 64) (draws (pairs.map fun (a, b) => [a, b, threshold (a*b)])),
+   kernel "geo" geo (draws [[]]),
+   kernel "recycle" (recycle 64) ([1, 2, 7, 14, top].flatMap fun m =>
+     [1, 3, 4, 17, top].flatMap fun n =>
+       [0, m/2, m-1, min 10 (m-1)].eraseDups.map fun u => {args := [u, m, n]}),
+   kernel "cdf" cdf (tables [2, 0, 3, 1] ++ tables []),
+   kernel "search" search (tables [2, 2, 5, 6] ++ tables []),
+   kernel "alias" aliasTable ([0, 1, 2, 3, top, 2^32].map fun x =>
+     {args := [1, x], buffers := [[0, 1, 2^32, 0]]}),
+   kernel "dice" dice ([0, 1, 7, top, top/2].flatMap fun x =>
+     [1, 3, 10, (2:UInt64)^63].map fun n => {args := [x, n]}),
+   kernel "shuffle" (shuffle 64) ({args := [0], buffers := [[]]} ::
+     ([ [0, 1, top] ] ++ tapes).map fun t => {args := [3], tape := t, buffers := [[1, 2, 3]]}),
+   kernel "below" (below 64) (draws (ns.map fun n => [n])),
+   kernel "rank" (rank 64) binary, kernel "fused" (fused 64) binary,
+   kernel "separate" (separate 64) binary, kernel "second" (second 64) binary]
+
+private def symbol (k : Kernel) := "kuno_gen_" ++ k.name
+private def code (k : Kernel) := compile (symbol k) k.entry
+
+private def work : UInt64 := 0x2000
+private def src : UInt64 := 0x4000
+private def buf (i : Nat) : UInt64 := 0x6000 + 0x1000 * i.toUInt64
+private def sp : UInt64 := 0x18008
+private def ra : UInt64 := 0x3210
+
+private def words (m : DataMem) (a : UInt64) (xs : List UInt64) :=
+  Mem.storeBytes m a.toBitVec (xs.flatMap UInt64.toBytes)
+
+private def inputs (c : Trial) : DataMem := Id.run do
+  let mut m := words (words ∅ sp [ra]) src c.tape
+  for xs in c.buffers, i in [:c.buffers.length] do m := words m (buf i) xs
+  return m
+
+private def caller (m : DataMem) (args : List UInt64) : MachineData :=
+  { dmem := m, regs := {
+    rsp := sp, rdi := args.getD 0 0, rsi := args.getD 1 0, rdx := args.getD 2 0,
+    rcx := args.getD 3 0, r8 := args.getD 4 0, r9 := 123, r10 := 456,
+    rbx := 11, rbp := 12, r12 := 13, r13 := 14, r14 := 15, r15 := 16 } }
+
+/-- Use a nonuniform instruction layout and check the same two layout
+hypotheses used in the theorem before executing the generated code. -/
+private def checkedLayout (p : Program) : Except String (Kraken.WellFormedLayout p) := do
+  letI base : Kraken.Layout p := {
+    start := 0x200000
+    instrSize := fun i => i % 7 + 1
+    instrSize_pos := fun _ => Nat.succ_pos _
+    alignSize := fun _ => 0 }
+  if labels : (Kraken.Program.labels p).Nodup then
+    if fits : Kraken.Program.size p < 2 ^ 64 then
+      return { base with unique_labels := labels, no_overflow := fits }
+    else throw "program too large"
+  else throw "label collision"
+
+private def execute (exe : Executable) (name : String) (t : MachineData) :
+    Except String MachineData := do
+  let some pc := exe.labels.label? name | throw s!"entry {name} missing"
+  let mut st : MachineState := ⟨t, pc⟩
+  for i in [:20000] do
+    if st.pc == ra.toInt64 then
+      let r := st.data.regs
+      unless r.rsp == sp+8 && !st.data.df &&
+          [r.rbx, r.rbp, r.r12, r.r13, r.r14, r.r15] == [11, 12, 13, 14, 15, 16] do
+        throw s!"{name} violated the calling convention"
+      return st.data
+    st ← (exe.step st .done).run i.toUInt64
+  throw s!"{name} exceeded machine budget"
+
+private def wordAt (m : DataMem) (i : Nat) : Except String UInt64 := do
+  let some v := Mem.loadInt m (work + 8*i.toUInt64).toBitVec 8 | throw "missing cell"
+  return .ofBitVec (.ofInt 64 v)
+
+private def frameImage (k : Kernel) (c : Trial) :=
+  let slots := c.args ++ List.replicate (k.shape.slots - k.shape.args) 0
+  let sizes := c.buffers.map fun xs => xs.length.toUInt64
+  let ptrs := (List.range c.buffers.length).map buf
+  slots ++ sizes ++ ptrs ++ List.replicate (2 * budget k.entry.body) top
+
+private def checkCompiled (k : Kernel) (c : Trial) : Except String (Result 64) := do
+  let some st := start k.shape (c.args.map UInt64.toBitVec)
+      (c.buffers.map (fun xs => (xs.map UInt64.toBitVec).toArray)).toArray
+      (c.tape.map (fun x => x.toBitVec.toFin)) | throw "invalid source arguments"
+  let some last := runSteps 512 k.entry.body st | throw "source timeout"
+  let r := last.result
+  let frame := frameImage k c
+  let init := caller (words (inputs c) work frame) [work, src, c.tape.length.toUInt64]
+  let env : Env k.shape := {
+    entry := init, ra := ra.toInt64, size := fun a => (c.buffers.getD a.val []).length,
+    base := fun a => (buf a.val).toBitVec, cap := budget k.entry.body }
+  let layout ← checkedLayout (code k)
+  let t ← execute (layout.toLayout.apply (code k)) (symbol k) init
+  unless decode env t == some r do
+    throw s!"decoded {repr (decode env t)}, expected {repr r}"
+  unless t.regs.rax.toBitVec == status k.shape r.control && t.regs.rdx.toNat == r.cursor do
+    throw s!"status/cursor {t.regs.rax}, {t.regs.rdx} for {repr r}"
+  let mut expected := inputs c
+  for xs in r.memory, i in [:r.memory.size] do
+    expected := words expected (buf i) (xs.toList.map UInt64.ofBitVec)
+  let mut target := frame.toArray
+  for x in last.store.slot.toArray, i in [:k.shape.slots] do
+    target := target.set! i (.ofBitVec x)
+  for i in [:budget k.entry.body] do
+    let pos := outPos k.shape i
+    if let some v := (payload r.control)[i]? then target := target.set! pos (.ofBitVec v)
+    target := target.set! (pos+1) (← wordAt t.dmem (pos+1))
+  unless t.dmem == words expected work target.toList do
+    throw s!"wrong frame, fields or buffer effects for {repr r}"
+  return r
+
+
+/-- The hand assembly predates the source language. Its callers pack
+pairs into one word and sometimes discard checkpoint fields. Compare
+only that projection here. `checkCompiled` checks the full exit above. -/
+private def project (r : Result 64) : Except String (UInt64 × UInt64) := do
+  let cur := r.cursor.toUInt64
+  match r.control with
+  | .done "Sample" [x] | .done "Complete" [x] | .need "Prefix" [x] => pure (.ofBitVec x, cur)
+  | .done "Pair" [x, y] => pure (x.toNat.toUInt64 + y.toNat.toUInt64 * 2^32, cur)
+  | .done "Sample" [x, y] | .done "Bucket" [x, y] | .done "Choice" [x, y] | .done "Hit" [x, y, _] =>
+    pure (.ofBitVec x,.ofBitVec y)
+  | .done "Tail" [x, _] | .done "Spent" [x] | .done "Miss" [x] => pure (top,.ofBitVec x)
+  | .need .. => pure (top, cur)
+  | _ => throw s!"unsupported hand exit {repr r.control}"
+
+private def reference (name : String) (c : Trial) (r : Result 64) :
+    Except String (UInt64 × UInt64) := do
+  let n := c.tape.length.toUInt64
+  let len := (c.buffers.getD 0 []).length.toUInt64
+  let call := fun (fn : String) (args : List UInt64) => do
+    let t ← execute hand.fakeLayout ("kuno_" ++ fn) (caller (inputs c) args)
+    let mut m := inputs c
+    for xs in r.memory, i in [:r.memory.size] do
+      m := words m (buf i) (xs.toList.map UInt64.ofBitVec)
+    unless t.dmem == m do throw "unexpected hand memory effects"
+    pure (t.regs.rax, t.regs.rdx)
+  -- The five library entries use the hand routines with the threshold
+  -- computed by the caller. The second call sees only the unread suffix.
+  let draw := fun (b off : UInt64) => call "mul" [src+8*off, n-off, b, threshold b]
+  match name, c.args with
+  | "below", [a] => draw a 0
+  | "rank", [a, b] =>
+    let (z, i) ← draw (a*b) 0
+    return (if z == top then top else z/b + z%b * 2^32, i)
+  | "fused", [a, b] => call "batch" [src, n, a, b, threshold (a*b)]
+  | "separate", [a, b] | "second", [a, b] =>
+    let (x, i) ← if name == "second" then pure (a, 0) else draw a 0
+    if x == top then return (top, i)
+    let (y, j) ← draw b i
+    return (if y == top then top else x + y * 2^32, i+j)
+  | "mul", _ | "mod", _ | "batch", _ | "geo", _ => call name ([src, n] ++ c.args)
+  | "recycle", _ | "dice", _ => call name c.args
+  | "alias", _ => call name (buf 0 :: c.args)
+  | "cdf", _ | "search", _ => call name ([buf 0, len] ++ c.args)
+  | "shuffle", [a] => call name [buf 0, a, src, n]
+  | _, _ => throw "unknown hand adapter"
+
+-- Nested spilling, shifts at both endpoints, two disjoint buffers, and
+-- a short circuit. These exercise compiler paths absent from the ten kernels.
+private def stressShape : Shape :=
+  { slots := 2, args := 1, buffers := [.ro,.rw], results := [("OK", 2), ("Other", 0)] }
+
+local macro:max "i%" n:num : term => `(⟨$n, by decide⟩)
+
+private def stress : Entry 64 stressShape where
+  body := .branch (.both (.neg (.eq (.slot i%0) (.lit 0))) (.lt (.slot i%0) (.len i%0)))
+    (.seq (.op (.load i%1 i%0 (.slot i%0)))
+      (.seq (.op (.store i%1 (.lit 0) (.slot i%1)))
+        (.op (.ret "OK" [.shr (.slot i%1) 0, .shr (.sub (.add (.slot i%1) (.lit 8))
+          (.mask (.slot i%0) (.lit 0xffffffffffffffff))) 63]))))
+    (.op (.ret "Other" []))
+  checked := by rfl
+
+private def zeroCount : Entry 64 drawSig where
+  body := .seq (.op (.ctz i%2 (.slot i%0))) (.op (.ret "Sample" [.slot i%2]))
+  checked := by rfl
+
+private def probes := [
+  kernel "stress" stress ([0, 1, 2, 3].map fun x =>
+    {args := [x], buffers := [[0, top, 2^63],[123, 456]]}),
+  kernel "ctz" zeroCount [{args := [0, 0]}, {args := [top, 0]}]]
+
+private def faults := [
+  kernel "below" (below 64) [{args := [0]}],
+  kernel "rank" (rank 64) [{args := [2^32, 2^32], tape := [1]}],
+  kernel "shuffle" (shuffle 64) [{args := [2], tape := [1], buffers := [[0]]}],
+  kernel "alias" aliasTable [{args := [3, 3], buffers := [[1, 2]]}]]
+
+open Lean Meta Kraken.Parser in
+run_meta do
+  for k in suite ++ probes do
+    let prog := code k
+    let parsed ← Meta.parse (toATT prog)
+    unless parsed == prog do
+      for (a, b) in prog.zip parsed do
+        if a != b then throwError "AT&T round trip for {k.name} changed {repr a} to {repr b}"
+      throwError "AT&T changed the length of {k.name}"
+
+open Lean in
+private def vector (k : Kernel) (c : Trial) (r : Result 64) :=
+  Json.compress <| Json.mkObj [
+    ("name", toJson (symbol k)), ("frame", toJson (frameImage k c |>.map UInt64.toNat)),
+    ("tape", toJson (c.tape.map UInt64.toNat)),
+    ("buffers", toJson (c.buffers.map fun xs => xs.map UInt64.toNat)),
+    ("after", toJson (r.memory.map fun xs => xs.map BitVec.toNat)),
+    ("status", toJson (status k.shape r.control).toNat), ("cursor", toJson r.cursor),
+    ("pos", toJson (outPos k.shape 0)), ("slots", toJson k.shape.slots),
+    ("fields", toJson ((payload r.control).map BitVec.toNat))]
+
+def main : IO Unit := do
+  let mut lines := #[]
+  for k in suite do
+    for c in k.trials do
+      let r ← IO.ofExcept ((checkCompiled k c).mapError fun s => s!"{k.name} {repr c}: {s}")
+      let actual ← IO.ofExcept (reference k.name c r)
+      let want ← IO.ofExcept (project r)
+      unless actual == want do
+        throw (IO.userError s!"hand {k.name} {repr c}: got {actual}, expected {want}")
+      lines := lines.push (vector k c r)
+  let compared := lines.size
+  for k in probes ++ faults do
+    for c in k.trials do
+      let r ← IO.ofExcept ((checkCompiled k c).mapError fun s => s!"{k.name} {repr c}: {s}")
+      lines := lines.push (vector k c r)
+  let all := suite ++ probes
+  let prog := all.flatMap code
+  let _ ← IO.ofExcept (checkedLayout prog)
+  let render := fun (ks : List Kernel) =>
+    String.join (ks.map fun k => s!".globl {symbol k}\n") ++ toATT (ks.flatMap code) ++ "\n"
+  let assembly := ".text\n" ++ render suite ++ "#ifdef KUNO_TEST\n" ++ render probes ++ "#endif\n"
+  IO.FS.writeFile ".lake/build/kuno-compiled-x64.S" assembly
+  IO.FS.writeFile ".lake/build/kuno-compiled.jsonl" ("\n".intercalate lines.toList ++ "\n")
+  IO.println (s!"Checked {compared} source, compiled and hand calls across {suite.length} entries, " ++
+    s!"plus {lines.size - compared} compiler edge cases")

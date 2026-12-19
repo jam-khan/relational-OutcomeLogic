@@ -1,8 +1,19 @@
-# Kuno Phase 4.1 — A language for sampling from a finite buffer
+# Kuno Phase 4.2 — Sampling from a finite buffer
 
-**Design proposal for review.** A Kuno program is a deterministic word program with one operation that requests fresh input. A sampler library implements bounded draws, batching, recycling and shuffling in this language. A client contract says how input is supplied and which effects are visible. This lets us state precisely when replacing a sampler is safe.
+A Kuno program is a deterministic word program with one operation that requests fresh input. Its [Lean syntax](../Kuno/Lang/Syntax.lean) supports a library of [executable samplers](../Kuno/Lang/Programs.lean). A structural interpretation into pRelOL gives each program a distribution under either finite or fresh input. The [correspondence theorem](../Kuno/Lang/Refill.lean) relates these distributions at every buffer size.
 
-The [Phase 3 proofs](kuno.md) cover individual algorithms and three hand-written x86-64 routines. The syntax, semantics and general theorems below are proposals. All programs here are pseudocode.
+The examples below use pseudocode for readability. Try the actual Lean entries with `lake env lean --stdin` after `lake build Kuno`.
+
+```lean
+import Kuno.Lang.Programs
+open Kuno.Lang.Programs
+
+#guard (separate 4).run 64 [3,3] [2,2] == some ⟨.done "Pair" [0,0], #[], 2⟩
+#guard (fused 4).run 64 [3,3] [2,2] == some ⟨.need "PairStart" [], #[], 2⟩
+#guard (rank 4).run 64 [3,3] [1] == (fused 4).run 64 [3,3] [1]
+```
+
+The [Phase 5 compiler](kuno-compiler.md) lowers 64-bit entries to Kraken and proves that a caller can recover the same result from the returned registers and memory. The [three hand-written x86-64 proofs](kuno.md) remain independent cross-checks.
 
 ## 1. One example drives the design
 
@@ -45,9 +56,9 @@ $$
 u(ab) = M(xb+y)+s.
 $$
 
-Since $y < b$, the rank splits back into exactly the pair $(x,y)$. Both trials test the same low word $s$. They retry at the same time and can use the same checkpoint. This is the arithmetic content of [batch_trial](../Kuno/Tape.lean). Phase 4 should lift it to the two programs above.
+Since $y < b$, the rank splits back into exactly the pair $(x,y)$. Both trials test the same low word $s$. They retry at the same time and can use the same checkpoint. This is the arithmetic content of [batch_trial](../Kuno/Tape.lean). [Pair.rank_fused](../Kuno/Lang/Pair.lean) lifts it to both programs for every tape. The proof covers all retries, the checkpoint, memory and the final cursor. The same file derives equality under both input policies.
 
-The checkpoint `Second(x)` preserves a committed choice. Its restart entry takes the saved `x` and draws only `y`. Restarting both draws would break agreement with uninterrupted execution. A caller that abandons the request on exhaustion can discard the checkpoint.
+The checkpoint `Second(x)` preserves a committed choice. Its [second](../Kuno/Lang/Programs.lean) restart entry takes the saved `x` and draws only `y`. Restarting both draws would break agreement with uninterrupted execution. A caller that abandons the request on exhaustion can discard the checkpoint.
 
 ## 2. Source language
 
@@ -81,7 +92,7 @@ c  ::= skip | x := e | c ; c
      | return R(es)
 ```
 
-- Expressions are pure. Addition and subtraction wrap modulo $M$. The mask is bitwise and the shift is logical with $0 \le d < w$. Literals must fit. Other comparisons are abbreviations.
+- Expressions are pure. Addition and subtraction wrap modulo $M$. The mask is bitwise and the shift is logical with $0 \le d < w$. The Lean constructor accepts a `BitVec w`. Explicit conversion from a natural number wraps modulo the radix. Other comparisons are abbreviations.
 - `mulWide(u,v)` returns the high and low words of the exact product, in that order. `divRem(u,v)` returns the unsigned quotient and remainder of a single-word dividend. Evaluate both operands before updating two distinct destinations. A destination may also be an operand.
 - Division by zero, `ctz(0)` and indexing outside a buffer cause a fault. A store requires write permission. Source indexing is in words. The backend must establish that byte addresses fit, refer to the correct cells and respect the frame.
 - A well-formed entry has declared tags with the right arities and cannot fall through. Check permissions, shift distances, definite assignment and exit shapes statically. Prove the absence of data-dependent faults under the entry precondition.
@@ -128,7 +139,7 @@ when the call exits with outcome $o$, final buffer contents $H'$ and exactly $i$
 | Invalid operation | Exit with `Fault(reason)`. A valid compiled call must rule this out. |
 | Divergence | There is no finite derivation. A test interpreter may report a step limit separately. |
 
-Sequencing and loops propagate every exit immediately. A caller may stop at `Need`. An entry advertised as **resumable** also supplies a restart entry for each checkpoint. That entry gets the original immutable parameters, the checkpoint fields, the current buffers and the new chunk. There is no implicit saved stack.
+Sequencing and loops propagate every exit immediately. A caller may stop at `Need`. A **resumable** interface needs a restart entry for each checkpoint. That entry gets the original immutable parameters, the checkpoint fields, the current buffers and the new chunk. There is no implicit saved stack.
 
 **Required resumption law.** Run on `xs`. If it finishes, leave `ys` unread. If it requests input, call its restart entry on `ys`, adding the two cursor counts. The resulting outcome, memory and total cursor must match a single run on `xs ++ ys`, including when the second chunk also runs out. This compares final results after hiding the intermediate refill event. A client observing that event can also see intermediate progress. [scan_append](../Kuno/Tape.lean) is the existing single-draw case.
 
@@ -149,7 +160,18 @@ This is a subprobability distribution. `Need` and `Fault` carry actual mass. Dis
 | Fixed buffer | For each allowed capacity, the joint law of visible results, requests, public cursor and public memory. Include checkpoint data when the caller can inspect it. |
 | Hidden fresh refill | The joint law of visible results and state over calls. The provider privately supplies independent words whenever a read is reached. |
 
-For hidden refill, interpret each request directly as an independent uniform draw. The proposed correspondence theorem equates that semantics with the pointwise limit of $D_k$ on completed outcomes, retaining faults and omitting `Need`. A completed execution ignores every appended suffix, so these masses grow monotonically. Prove total mass one and fault freedom before claiming an exact sampler. A real chunked implementation additionally needs the resumption law and a provider that makes progress.
+The [finite_exact theorem](../Kuno/Lang/Refill.lean) keeps the cursor as part of the record. For any record $r$ other than a request, including a fault, let $i$ be its cursor and let $F$ denote the fresh law. Then
+
+$$
+D_k(P,s)(r) = \begin{cases}
+  F(P,s)(r) & i \le k, \\
+  0 & i > k.
+\end{cases}
+$$
+
+The proof averages a continuation over the unread suffix. A live read on a nonempty buffer removes one independent word. At the boundary the finite run requests input and a fresh run would exceed the budget. Discarding just those requests gives the same weights on both sides. The argument composes through sequencing and every finite unrolling of a loop, then passes to the supremum.
+
+`completed_mono` proves that these restricted laws increase with capacity. `fresh_eq_iSup` identifies their supremum with the fresh law from any initial store that is not already requesting input. Divergence is allowed. To claim an exact sampler one must still prove total mass one, fault freedom and the target output law. A chunked implementation additionally needs the resumption law and a provider that makes progress.
 
 A client can choose its next request from everything it has seen. For example, it can ask for a different bound after a particular sample. A one-call equality of output probabilities says too little about the second call. The proposed replacement criterion for a probabilistic contract $I$ is
 
@@ -210,7 +232,7 @@ The checkpoint needs only the active length because no write occurs between star
 
 ## 5. Check against the ten existing kernels
 
-This is a design check against the [hand translations](../experiments/kraken/hand-x64.S) and [C comparisons](../experiments/kraken/suite.c). Executable comparisons with the new language belong to the next phase.
+All ten kernels are [checked source entries](../Kuno/Lang/Programs.lean). Their argument lists omit tape and memory pointers. Pass the tape and arrays separately to `Entry.run`. Arithmetic preconditions such as a positive bound or a correctly precomputed threshold remain caller obligations.
 
 | Kernel | How to express it | Boundary case to preserve |
 |---|---|---|
@@ -225,57 +247,42 @@ This is a design check against the [hand translations](../experiments/kraken/han
 | `kuno_dice` | Shift a supplied word low bit first. Double the interval width and update the rank using the extracted bit. | Bound 1 uses zero bits. Restrict the bound to $2^{63}$ or less. After 64 unsuccessful bits return `Spent(64)`. This entry requests no fresh words. |
 | `kuno_shuffle` | Inline `below` and `swap` in a loop. | Preserve committed writes and the unfinished length when a read fails. |
 
-The [byte-pair tutorial](../experiments/kraken/Bytes.lean) only needs a shift and masks. These programs give no need for a primitive distribution, general pointer arithmetic, recursion or an opaque call to a host function. A new primitive should come with an example and a lowering plan.
+The byte-pair tutorial needs just a shift and masks. All examples fit the grammar with the same single input operation.
 
-## 6. Proposed Lean representation
+## 6. Lean implementation and proof map
 
-Use a first-order syntax tree in `Kuno`. Resolve names once to finite indices. The following type shapes describe the interface for review.
+| File | Main entry points |
+|---|---|
+| [Syntax](../Kuno/Lang/Syntax.lean) | `Shape` fixes argument and slot counts, permissions and tag arities. `Entry` contains a `Stmt` and evidence of `Stmt.valid`. |
+| [Execution](../Kuno/Lang/Run.lean) | `Exec` is the inductive relation. `exec_iff_runSteps`, `Exec.eventually`, `Exec.deterministic` and `Exec.consumes` connect it to evaluation and the consumed prefix. |
+| [Interpretation](../Kuno/Lang/Semantics.lean) | `interpret` produces a normalized pRelOL command. `Exec.tape_sem` gives a point weight at the final state. `tape_sem_iff` and `tape_diverges` give the converse and the divergent case. |
+| [Input laws](../Kuno/Lang/Refill.lean) | `finiteLaw_of_exec` lifts a total operational specification to an iid tape law. `finite_completed`, `finite_exact` and `fresh_eq_iSup` relate that law to fresh sampling. |
+| [Pair proof](../Kuno/Lang/Pair.lean) | `Pair.scan_spec`, `Pair.rank_fused`, `Pair.finite_rank_fused` and `Pair.fresh_rank_fused` verify a source rewrite. |
 
-```text
-Γ                  slot count, buffer permissions, result and checkpoint arities
-Word w             BitVec w
-Slot Γ             Fin Γ.slotCount
-Buffer Γ           Fin Γ.bufferCount
-Expr w Γ           word expressions
-Test w Γ           comparisons and Boolean connectives
-Stmt w Γ           commands from the grammar
-Entry w Γ          argument slots, body and evidence of static well-formedness
-State w Γ          slots, buffers, cursor and control status
-Control w Γ        running | done tag fields | need tag fields | fault reason
-
-Exec P s tape r    inductive evaluation relation
-runSteps fuel P s tape
-                   test interpreter returning an exit record or timeout
-interpret policy P
-                   RelOL.Prob.Cmd over the policy's execution state
-```
-
-Give each tag a vector of fields of its declared arity. Keep function preconditions, resumption proofs and client observations in specifications outside the syntax tree. A new proof about a sampler should leave its executable program unchanged.
+Slots and buffer indices are finite. The checker validates lists of result and checkpoint fields against their declared arities. A call initializes vectors of slots and buffers, the cursor and the unread tape. `Entry.run` returns `none` for invalid input shape or insufficient evaluation depth. Use `start` and `runSteps` separately to distinguish them. Input exhaustion, faults and ordinary returns all produce an explicit result.
 
 For example, the `separate` entry has two argument slots, no buffers, one result tag `Pair` of arity two and checkpoint tags `First` and `Second` of arities zero and one. A `Second()` exit fails the arity check. A `Second(x)` exit before the first assignment to `x` fails the definite assignment check. Whether saving `x` is *sufficient* to restart is a semantic question.
 
-**Connect to pRelOL by structural interpretation.** [Generic.Cmd](../RelationalOutcomeLogic/Generic/Language.lean) accepts arbitrary Lean functions as actions and propositions as guards. Kuno needs inspectable expressions to generate instructions. Translate each Kuno statement into that existing proof language, keeping pRelOL independent of Kuno.
+**Connect to pRelOL by structural interpretation.** [Generic.Cmd](../RelationalOutcomeLogic/Generic/Language.lean) accepts arbitrary Lean functions as actions and propositions as guards. Kuno needs inspectable expressions to generate instructions. The translation keeps pRelOL independent of Kuno.
 
-| Construct | Proposed interpretation |
+| Construct | Interpretation |
 |---|---|
 | Assignment, arithmetic, memory and exits | Deterministic `assign` on the execution state. An exit changes control status. |
 | Sequence, branch, loop | Use `seq`, `ite` and `while`. Stopped states pass through unchanged. A loop continues only while the state is running and its guard holds. |
 | Finite input | Start with an explicit tape. A read is deterministic. Use [iid](../RelationalOutcomeLogic/Prob/Sampling.lean) outside the program when averaging over tapes. |
 | Independent fresh input | At each live read use [Cmd.draw](../RelationalOutcomeLogic/Prob/Sampling.lean) with [uniform](../Kuno/Finite.lean) and increment the cursor. Keep [retry reasoning](../RelationalOutcomeLogic/Prob/Retry.lean) in the proof library. |
 
-The first proof targets are determinism of `Exec`, agreement with a sufficiently fueled test run for each terminating execution, and agreement of the finite interpretation with `Exec`. The finite-to-fresh correspondence in Section 3 then connects the two input policies. None of these proofs requires a compiler.
-
 ### Boundary with Kraken
 
-Each exported entry needs a concrete encoding and a proof that decoding recovers the source exit and observable state under its preconditions. For example, the [existing x86-64 routines](../Kuno.lean) use an all-ones value in RAX for either exhaustion or a recycler tail, depending on the entry. RDX is a word count for readers and a residual for the recycler. The recycler wrapper reconstructs the new width from the input parameters and branch. The shuffle returns the unfinished length, which distinguishes completion from an input request.
+The [generated convention](kuno-compiler.md) returns a status in RAX and a cursor in RDX. It writes every result or checkpoint field to a caller-supplied frame. [compile_decode](../Kuno/Compiler/Decode.lean) recovers the source result, including arrays, for each terminating call under the machine preconditions. [Compiler.rank_fused](../Kuno/Compiler/Law.lean) applies that theorem to both versions of the batching example.
 
-Keep register allocation, packed lanes, byte layout, stack discipline and sentinels in the backend. A checkpoint that does not fit the agreed calling convention needs explicit storage or a different interface. Phase 5 must preserve the optimized program on **every valid tape** under Kraken's semantics. A source rewrite that changes consumption needs its own client-level proof.
+The [hand translations](../Kuno.lean) have smaller, specialized interfaces. For example, the recycler returns a sentinel or a sample in RAX and the residual in RDX. Its caller reconstructs the new width. The differential tests compare these shared observations separately from the full decoded result.
 
-## 7. Tests after design review
+## 7. Reproduce the checks
 
-The existing Lean functions `separateTape`, `scan` and `batchTrial` provide an independent reference. Across all 273 four-bit tapes of lengths zero through two at bounds 3 and 3, the first accepted batch pair agrees with the split rank, including when neither succeeds. This checks the arithmetic examples. The proposed interpreter still has to reproduce the full behavior.
+Run `./scripts/check.sh` from the repository root. After a successful build, use `lake env lean --run scripts/LanguageGate.lean` for the source checks alone.
 
-1. Encode `below`, `separate`, `rank` and `fused`. On the same tapes check exits, payloads and cursors. Recover the exhaustion counts in Section 1 and exact agreement of `rank` with `fused`.
-2. Compare `split` against [recycle](../Kuno/Tape.lean) over small positive ranges, including zero-width branches. Check the joint law of two successive decisions against [joint_mass](../Kuno/Recycle.lean).
-3. Split shuffle inputs at every word boundary. Compare the resumed array, unfinished length and total cursor with uninterrupted execution.
-4. Express all ten kernels before freezing the grammar. Compare each 64-bit entry against its independent hand translation on identical inputs, including empty inputs and boundary cases. Record any operation that requires an escape from the grammar.
+- [LanguageGate](../scripts/LanguageGate.lean) checks all 273 four-bit tapes of lengths zero through two at bounds 3 and 3. It compares with [scan](../Kuno/Tape.lean), recovers the exhaustion counts in Section 1 and tests every split point for both separate draws and shuffling.
+- The same script checks 1,800 reservoir inputs and the 14 adaptive two-decision outcomes from [fourteen](../Kuno/Recycle.lean). It exercises invalid syntax, buffer and arithmetic faults, empty tables, zero weights, bit exhaustion and early return.
+- [KunoGate](../scripts/KunoGate.lean) checks the source interpreter and Kraken against the same independent mathematical answers for 154 tape calls and 2,316 reservoir calls. It also checks machine stack and memory behavior.
+- [CompilerGate](../scripts/CompilerGate.lean) checks 15 generated entries against the interpreter and hand routines, plus arithmetic, control-flow and memory edge cases. See [the compiler checks](kuno-compiler.md) for reproduction and the boundary of the proof.

@@ -2,7 +2,7 @@
 
 Kuno uses pRelOL to describe random inputs and output laws. Kraken describes the effects of individual x86-64 instructions. [Three theorems](../Kuno.lean) connect them through the values returned in RAX and RDX. The code is [hand-written System V assembly](../Kuno/X64/Program.lean). This study precedes the design of a source language and compiler.
 
-The [Phase 4.1 language proposal](kuno-language.md) uses these results to design the source syntax, input policies and contracts for resumable samplers.
+The [source language](kuno-language.md) gives these algorithms executable syntax and two pRelOL interpretations. The [compiler](kuno-compiler.md) now translates all ten algorithms to Kraken with a general per-tape proof.
 
 **The client’s buffer policy changes the answer.** Fusing two bounded draws preserves their joint law under unlimited independent refill and strictly reduces the expected number of words. A caller that can observe exhaustion can distinguish them. For two draws from three choices with four-bit words, fusion increases exhaustion for **every** capacity of at least two words.
 
@@ -68,7 +68,7 @@ For a uniform private value `u < m`, split the first `m − m % n` states into e
 
 A separate four-ticket regression in [KunoGate](../scripts/KunoGate.lean) shows the error in using the original threshold test again. Tickets 0 and 1 return A. On tickets 2 and 3, testing `u < 2` again always returns C. Testing `u − 2 < 1` returns B and C once each.
 
-## Decisions for the next phase
+## Requirements for the source language
 
 Use **x86-64 System V** for the first lowering proofs. Keep ARM64 for native timing on the current Mac. Treat source execution as deterministic given a tape, explicit private state and owned memory. Compiler correctness preserves returned values, cursor, exhaustion, private state and writes on the same tape. An algorithm rewrite requires a separate statement of what the client can see.
 
@@ -93,4 +93,4 @@ The ten hand translations motivate the following requirements. Only the first th
 | Fast Dice Roller | Retain a rejected interval within a call. A resumable version also needs the bit position and interval | Doubling needs headroom. The one-word prototype restricts the bound to 2⁶³ |
 | Fisher–Yates | Preserve swaps already performed and resume the unfinished prefix | Disjoint readable tape and writable array, valid swap indices |
 
-Keep the instruction-specific choices in the backend. The source needs wide arithmetic, checked indexing, explicit retry state, bit or word consumption and ownership of mutable buffers. A compiler, an automatic optimizer and an end-to-end native performance claim are outside these results. The next test is to express these ten algorithms and compare their tape traces against the independent hand translations.
+The [compiler checks](../scripts/CompilerGate.lean) compare these ten hand translations with their source and generated counterparts. The general compiler proof covers generated code. The independent hand translations retain the proof coverage listed here.

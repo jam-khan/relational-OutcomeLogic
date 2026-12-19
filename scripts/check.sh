@@ -14,6 +14,12 @@ fi
 lake env lean scripts/AxiomGate.lean
 lake env lean scripts/DerivationGate.lean
 lake env lean scripts/DocGate.lean
+lake env lean --run scripts/LanguageGate.lean
 lake env lean --run scripts/KunoGate.lean
+lake env lean --run scripts/CompilerGate.lean
+if command -v clang >/dev/null 2>&1; then
+  clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-compiled-x64.S \
+    -o .lake/build/kuno-compiled-x64.o
+fi
 python3 scripts/check-index.py
-echo "OK: build, axioms, derivations, tactics, x86-64 execution, documentation and theorem index checked"
+echo "OK: build, axioms, derivations, tactics, source and generated x86-64 execution, documentation and theorem index checked"

@@ -1,10 +1,16 @@
 import Kuno.Batch
+import Kuno.Compiler.Law
 import Kuno.Recycle
 import Kuno.X64.Batch
 import Kuno.X64.Recycle
 
 /-!
-# Kuno's hand-written x86-64 samplers
+# Kuno samplers from source to Kraken x86-64
+
+`Kuno.Compiler.compile_decode` proves per-tape correctness of generated code.
+`Kuno.Compiler.rank_fused` connects a source rewrite to two compiled functions
+and their common finite law. The proofs below concern the independent hand
+translations.
 
 The observer sees an integer, or a pair encoded by its mixed-radix rank,
 and can distinguish exhaustion. The machine contract also fixes the cursor

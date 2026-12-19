@@ -1,0 +1,75 @@
+# Kuno Phase 5 — From a sampler to x86-64
+
+[`compile`](../Kuno/Compiler/Emit.lean) translates a checked 64-bit [Kuno entry](kuno-language.md) into a Kraken x86-64 program. [`compile_decode`](../Kuno/Compiler/Decode.lean) proves that a caller recovers the source result from the return registers and final memory on each tape.
+
+For example, shuffling `[1,2,3]` on the one-word tape `[1]` commits a swap and runs out of input. The caller must see `Prefix(2)`, cursor 1 and array `[3,2,1]`. Restarting from the original array would lose a committed write.
+
+```lean
+import Kuno.Compiler.Law
+import Kraken.X64.PrintATT
+open Kuno.Lang.Programs Kuno.Compiler Kraken.X64
+
+#guard (shuffle 64).run 64 [3] [1] #[#[1,2,3]] ==
+  some ⟨.need "Prefix" [2], #[#[3,2,1]], 1⟩
+#guard frameWords (shuffle 64) == 12
+#eval IO.println (toATT (compile "example_mul" (mul 64)))
+```
+
+## What the proof covers
+
+For every finite derivation `Exec f.body start finish`, a machine initialized according to `Input` reaches the caller’s return address under **every well-formed Kraken layout**. This includes every possible choice of undefined arithmetic flags. The result satisfies `Final`. With enough status codes for the signature, `decode` returns `some finish.result`. The proof uses the derivation directly, so the evaluator and executor step limits in the tests play no role.
+
+| Proof | What it establishes |
+|---|---|
+| [Instruction rules](../Kuno/Compiler/Step.lean) | Split a program into fragments, resolve jumps using unique labels, and prove arithmetic, memory and return steps under Kraken’s `step1`. |
+| [Memory](../Kuno/Compiler/Memory.lean) | Relate source slots, arrays, remaining tape and return address to individual little-endian cells. Preserve every byte outside permitted writes. |
+| [Expressions](../Kuno/Compiler/Expr.lean) | Spill right operands while evaluating left operands. Preserve earlier spills and output fields. |
+| [Control flow](../Kuno/Compiler/Control.lean) and [operations](../Kuno/Compiler/Operations.lean) | Implement comparisons, short circuiting, checked arithmetic, bounds, requests and all exits. |
+| [`simulate` and `compile_correct`](../Kuno/Compiler/Correct.lean) | Induct on the source execution, including retries. A return inside a nested loop exits the whole procedure. |
+| [`compile_decode` and `implements_of_run`](../Kuno/Compiler/Decode.lean) | Recover the exact tag, fields, cursor and arrays. [`Entry.exit_declared`](../Kuno/Lang/Run.lean) excludes fall-through and undeclared exits. |
+| [`finite_correct` and `rank_fused`](../Kuno/Compiler/Law.lean) | Lift a total tape specification to the pRelOL finite law. The rank sampler and the division-eliminating rewrite compile to functions with the same decoded answer on every representable tape. |
+
+The pair theorem assumes positive bounds whose product fits in one word. The two compiled pair samplers can use different layouts and workspaces. Their common result includes `PairStart` on exhaustion. The separate-draw algorithm can exhaust at a different cursor and needs a different theorem. See [the four-bit example](kuno-language.md).
+
+## Calling from a System V x86-64 client
+
+The generated leaf function takes `(uint64_t *frame, const uint64_t *tape, uint64_t count)` in RDI, RSI and RDX. The return is a two-word struct `{ uint64_t status, cursor; }` in RAX and RDX. The count and cursor measure words. The caller owns all memory and supplies the tape. RSP advances by eight on return, the direction flag stays clear and RBX, RBP and R12–R15 retain their initial values.
+
+For `S` scalar slots and `B` buffers, allocate `frameWords f` writable words. Initialize the first `g.args` slots with arguments and zero the unused scalar slots to match `Lang.start`. All work cells must be mapped. The initial contents of outputs and spills are arbitrary.
+
+| Word index | Contents |
+|---|---|
+| `0 .. S-1` | Arguments and local slots |
+| `S + a` | Length of array `a` in words |
+| `S + B + a` | Pointer to the first word of array `a` |
+| `S + 2*B + 2*i` | Result or checkpoint field `i` |
+| `S + 2*B + 2*i + 1` | Scratch for nested expressions |
+
+Status 1 is division by zero, 2 is a zero trailing-count operand, 3 is an out-of-bounds access and 4 is a read-only store. Status 0 is reserved for fall-through. Result tags start at 5 in declaration order. Request tags follow the result tags. A sample can use every bit pattern, including all ones.
+
+For `kuno_gen_mul`, allocate six words and set slots 0 and 1 to the bound and threshold. On the tape `[0, UINT64_MAX]` at bound 10 and threshold 6, the procedure consumes both words, returns status 5 and writes 9 to frame word 4. Status 6 means `Restart` with no fields. Only fields belonging to the returned tag are meaningful.
+
+### Preconditions and trust
+
+- The initial state is running at cursor zero. `Image` requires matching scalar, buffer and tape values, readable mapped cells, distinct live byte ranges, representable lengths and a valid return cell. The System V entry alignment and clear direction flag are required. The writable frame has room for `budget f.body` pairs of output and scratch cells.
+- `TagsFit` requires at most `2^64 - 5` result and request tags in total. Kraken’s `WellFormedLayout` requires unique labels, positive instruction sizes and a total program size below `2^64`. Use distinct assembler symbols and encodable frame displacements when emitting text.
+- The theorem is conditional on a terminating source execution. It does not prove termination, statistical correctness of arbitrary source algorithms, or that a client's random generator supplies independent uniform words. The finite distribution theorem explicitly assumes the iid tape model.
+- The verified target is Kraken’s instruction semantics. Printing, instruction encoding, linking, hardware and the supplied random source are outside the Lean proof. Object emulation is an additional check. It supplies no native speed measurement.
+
+## Reproduce the checks
+
+```sh
+./scripts/check.sh
+# To rerun just the differential tests and regenerate the assembly after building
+lake env lean --run scripts/CompilerGate.lean
+```
+
+[CompilerGate](../scripts/CompilerGate.lean) runs 655 comparisons. Ten entries use the original [three proved routines](../Kuno/X64/Program.lean) and [seven additional hand translations](../scripts/KunoReference.S). Five more entries use those routines with caller-side thresholds, rank splitting or sequential calls on the unread suffix. The gate checks the complete decoded result and private slot contents against the source, then compares the projection exposed by the hand ABI. Ten additional tests cover faults, nested spills, two buffers, short circuiting and shift distances 0 and 63.
+
+The gate checks that every generated program admits a well-formed layout. It round-trips the AT&T text through Kraken’s parser and writes `.lake/build/kuno-compiled-x64.S` and `.lake/build/kuno-compiled.jsonl`. The default assembly exports 15 functions. With Clang available, `check.sh` cross-assembles them to an x86-64 Linux object.
+
+The optional [byte-level check](../scripts/check-x64.py) enables two additional test functions with `KUNO_TEST`, rejects unresolved text relocations and executes all 665 vectors using Unicorn. It requires Clang and a host that allows the emulator to allocate executable memory.
+
+```sh
+uv run --no-project --with unicorn==2.1.4 --with pyelftools==0.32 python scripts/check-x64.py
+```

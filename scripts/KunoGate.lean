@@ -1,5 +1,6 @@
 import Kuno.X64.Program
 import Kuno.Tape
+import Kuno.Lang.Programs
 import Kraken.X64.PrintATT
 import Kraken.X64.Semantics
 
@@ -24,8 +25,37 @@ private def tickets (second : Nat → Bool) :=
 private def top : UInt64 := 0xffffffffffffffff
 private def buf : UInt64 := 0x2000
 
+/-- Check the source and Kraken against the same independent mathematical answer.
+Only the ABI packs the two lanes or uses an all-ones sentinel. -/
+private def checkSource (name : String) (data : List UInt64) (a b c : UInt64)
+    (answer : Answer) : Except String Unit := do
+  let xs := data.map (fun x => x.toBitVec.toFin)
+  let result ← match name with
+    | "kuno_mul" => pure ((Lang.Programs.mul 64).run 256 [a.toBitVec, b.toBitVec] xs)
+    | "kuno_batch" =>
+      pure ((Lang.Programs.batch 64).run 256 [a.toBitVec, b.toBitVec, c.toBitVec] xs)
+    | "kuno_recycle" =>
+      pure ((Lang.Programs.recycle 64).run 256 [a.toBitVec, b.toBitVec, c.toBitVec])
+    | _ => throw s!"unknown routine {name}"
+  let some r := result | throw s!"{name} source did not return"
+  let out : Answer ← match name, r.control with
+    | "kuno_mul", .done "Sample" [x] => pure (some x.toNat, r.cursor)
+    | "kuno_mul", .need "Restart" [] => pure (none, r.cursor)
+    | "kuno_batch", .done "Pair" [x,y] => pure (some (x.toNat + 2^32*y.toNat), r.cursor)
+    | "kuno_batch", .need "PairStart" [] => pure (none, r.cursor)
+    | "kuno_recycle", .done "Hit" [x,v,m] =>
+      unless m.toNat == b.toNat / c.toNat do throw "bad hit width"
+      pure (some x.toNat, v.toNat)
+    | "kuno_recycle", .done "Tail" [v,m] =>
+      unless m.toNat == b.toNat % c.toNat do throw "bad tail width"
+      pure (none, v.toNat)
+    | _, _ => throw s!"unexpected {name} source result {repr r}"
+  unless out == answer do throw s!"{name} source returned {out}, expected {answer}"
+
 private def checkCall (name : String) (data : List UInt64) (a b c d e : UInt64)
     (answer : Answer) : Except String Unit := do
+  if name == "kuno_recycle" then checkSource name data a b c answer
+  else checkSource name data c d e answer
   let exe := kernels.fakeLayout
   let some pc := exe.labels.label? name | throw s!"missing entry {name}"
   let sp : UInt64 := 0x8008
@@ -83,4 +113,4 @@ def main : IO Unit := do
   let reservoirs ← checkReservoirs
   let hdr := ".text\n.globl kuno_mul\n.globl kuno_batch\n.globl kuno_recycle\n"
   IO.FS.writeFile ".lake/build/kuno-x64.S" (hdr ++ toATT kernels ++ "\n")
-  IO.println s!"Kraken x86-64 checked {tapes} tape calls and {reservoirs} reservoir calls"
+  IO.println s!"Source and Kraken x86-64 checked {tapes} tape calls and {reservoirs} reservoir calls"
