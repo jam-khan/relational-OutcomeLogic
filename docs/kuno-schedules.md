@@ -1,6 +1,6 @@
 # Kuno — Verified schedules
 
-The [operand experiments](#phase-910a-temporaries-and-instruction-selection) build on the [Phase 9.8 register and bounds policies](#phase-98-results). The [x86-64 assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
+The [latest comparison](#phase-910b-and-910c) separates wider register allocation from eliminating dead scalar writes. The [x86-64 assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
@@ -54,14 +54,15 @@ Save the example as `.lake/build/example.json`. Use `python3 bench/optimize.py -
 | `forward key` | Replace a load immediately following a load or store at the same address with a scalar expression. Keep the first access and its fault. |
 | `dead key` | Remove the first of two assignments to one slot if the second expression ignores the first result. |
 | `hoist key` | Move a pure assignment out of a loop under a copy of the guard. Reject dependencies that change the guard or make the expression vary. |
+| `registers n` | Set a limit from 2 through 6 and enable write-back. Without this command the limit is two and write-back is optional. |
 | `allocate` | Fill unused registers using backward liveness and estimated savings. |
-| `allocate key` or `allocate-loops` | Borrow R11 and R10 in a named loop or in each loop. Restore the enclosing allocation on normal exit. |
+| `allocate key` or `allocate-loops` | Choose registers for a named loop or for each loop. Restore the enclosing allocation on normal exit. |
 | `write-back` | Delay pinned scalar stores until a register changes roles or the function exits. |
 | `buffer i` | Cache the pointer and, when possible, the length of buffer `i`. Two scalar pins can coexist with a cached buffer if `write-back` is enabled. |
 | `guarded` | Omit bounds checks justified by the true arm of an index test or an earlier successful load. |
 | `propagate` | Enable `guarded`, use both conjuncts of successful tests, and preserve known bounds across code that cannot modify the index. |
 | `select` | Lower a supported pair of pure assignments to conditional moves. Other branches keep their usual lowering. |
-| `pin slot` or `promote key role` | Allocate up to two distinct scalar slots for the whole entry. The first uses R11, the second R10. |
+| `pin slot` or `promote key role` | Pin distinct slots for the entry in the order R11, R10, R14, R15, RBX, RBP, up to the configured limit. |
 | `defaults outer loops` or `lower key mode` | Choose `compact`, `fast`, `direct`, `branch` or `baseline`. Compact mode reorders additions with a resident operand and forwards a grouped index computation to its load. A named override covers a guard and its body up to nested loops. |
 
 Append `+temps` to a mode to keep a temporary in RCX where safe. Append `+fold` to use frame operands and compare pinned registers in place. For example, `["lower", "bs", "compact+temps+fold"]` enables both in the selected search loop. In Lean the corresponding passes are `{ reorder := true, temps := true, foldInputs := true }`.
@@ -73,7 +74,7 @@ Paths are inspection results. Use the named cursors for edits. Unknown names, mi
 - [Local rules](../Kuno/Schedule/Rewrite.lean) prove equivalence of complete source executions in both directions. This includes faults, checkpoint payloads, array writes, private slots and the unread tape.
 - [Edit composition](../Kuno/Schedule/Edit.lean) lifts the proof through the surrounding syntax. [Inspection](../Kuno/Schedule/Inspect.lean) helps choose a target. Every proof checks the actual subtree, so a mistaken heuristic cannot authorize an unsound transformation.
 - [Finalization](../Kuno/Schedule/Program.lean) checks the source language's initialization and exit conditions and the original frame capacity. `Artifact.correct` composes the result with the [Kraken compiler theorem](kuno-compiler.md). It retains the original input assumptions, including a terminating source execution and a well-formed target layout.
-- [Loop motion](../Kuno/Schedule/Motion.lean) preserves zero-iteration behavior and checkpoint fields. [Liveness](../Kuno/Schedule/Liveness.lean) informs a cost heuristic. The [allocation proof](../Kuno/Compiler/Allocation.lean) covers both write-through and write-back. The [memory invariant](../Kuno/Compiler/Memory.lean) permits only the pinned scalar cells to be stale. Every exit restores the complete frame and callee-saved registers, including on faults and short tapes.
+- [Loop motion](../Kuno/Schedule/Motion.lean) preserves zero-iteration behavior and checkpoint fields. The [allocation proof](../Kuno/Compiler/Allocation.lean) covers both write-through and write-back. Every exit restores the callee-saved registers. The default also restores every scalar. [Scratch mode](#phase-910b-and-910c) requires an explicit choice by the caller.
 - [Bounds facts](../Kuno/Compiler/Bounds.lean) track a specific slot and buffer. A load that overwrites its index invalidates that fact. The [shared dependency analysis](../Kuno/Lang/Effects.lean) proves that a statement preserves unmodified scalar values and all buffer lengths. Loop bodies start from the guard that just succeeded, so facts from earlier iterations cannot leak into a later one. [Instruction selection](../Kuno/Compiler/Select.lean) handles a grouped index assignment and load, and branches of the form `if a < b then x := u else y := v + k` for scalar slots and `0 ≤ k < 128`.
 
 ## Changing the randomness contract
@@ -268,8 +269,6 @@ The control took 1.579× Clang time in this run. The [selected code](../bench/re
 
 Unicorn checked [18,605 calls on Lean inputs](../bench/results/phase910a-x64/vector-plans.csv.gz) and 556 targeted calls across 319 variants. The exported functions had zero expression spill accesses on all [702 Lean inputs](../bench/results/phase910a-x64/vectors.csv.gz) and [20 targeted calls](../bench/results/phase910a-x64/probes.csv). Other expressions may still spill. The [annotated comparison](../bench/results/phase910a-x64/comparison.html) and [CPU models](../bench/results/phase910a-x64/models.csv) help identify remaining costs. For example, 951 of the 1,226 frame accesses in recovery touch scalar slots.
 
-The next local step is to keep values in registers across adjacent operations and loop iterations. Native Intel and AMD timings and hardware counters (Phase 9.9) are deferred to the paper evaluation.
-
 ### Reproduce Phase 9.10a
 
 After `./scripts/check.sh`, run the following from the repository root.
@@ -289,3 +288,82 @@ cmp "$out/selected.o" "$out/assembly/replay/selected.o"
 ```
 
 For a timing-free replay use `python3 bench/report.py bench/results/phase910a-m4` to read the [58,816 saved rounds](../bench/results/phase910a-m4/rounds.csv.gz). Pass `--selection bench/results/phase910a-m4/selection.json` to the assembly driver to rebuild the archived winners. See the [assembly guide](kuno-assembly.md#reproduce) for model options.
+
+## Phase 9.10b and 9.10c
+
+**9.10b keeps loop state in registers.** The [allocator](../Kuno/Schedule/Liveness.lean) ranks slots across an entry or a named loop. It estimates loads and stores avoided, including values carried around a back edge. For each of the four additional registers it charges six instructions for saving and restoring the register. Use `["registers","6"]` before `["allocate"]` to search within that limit. The limit is a maximum. An explicit `pin` takes priority.
+
+The [bank proof](../Kuno/Compiler/Bank.lean) keeps each borrowed register's original value in the frame word of its resident scalar. Compatible allocations continue across operations and loop iterations. A change of allocation restores the full frame first. The proof covers arbitrary choices of slots, independently of the ranking.
+
+**9.10c makes scalar contents private on exit.** Set `"scratch": true` on a recipe and pass `--scratch` when searching or replaying it. Only use this [calling convention](kuno-compiler.md#calling-from-a-system-v-x86-64-client) when the caller ignores every scalar slot after the call. Saved register contents can remain in these cells. The caller still receives every result or checkpoint field, the exact cursor, faults and committed buffer writes.
+
+[Dead assignment elimination](../Kuno/Schedule/Dead.lean) works backward through branches and computes a fixed point at loop headers. An unused `set` or a `mulWide` with both outputs dead creates no demand for its inputs. This removes chains of dead writes. Loads, stores, draws and operations that might fault stay in the program. The pass rechecks initialization and workspace capacity. The emitter also omits final write-back of register-resident scalars.
+
+`Artifact.scratch_correct` relates the emitted code to the original entry on each terminating execution. [`Rule.compiledScratch`](../Kuno/Schedule/Law.lean) combines that guarantee with a sampling rule under its input and observation assumptions. For example, when a packing rule hides the cursor, the compiled code still returns the exact cursor of the packed algorithm.
+
+```lean
+import Kuno.Schedule.Law
+import Kuno.Lang.Tuned
+open Kuno.Schedule Kuno.Lang.Programs
+
+def wideShuffle : Script := [
+  .registers 6, .pin 0, .pin 2, .buffer 0, .allocate, .propagate,
+  .defaults { temps := true, foldInputs := true } { temps := true, foldInputs := true }]
+
+#eval (Kuno.Schedule.run Tuned.mulShuffle wideShuffle).map (·.plan.extra)
+#check Artifact.correct
+#check Artifact.scratch_correct
+#check Rule.compiledScratch
+```
+
+### Paired results on the M4
+
+The [run](../bench/results/phase910bc-m4/run.json) timed the **experimental ARM64 translation** with extra Arm register promotion disabled. All contenders, including Clang `-O3`, receive refreshed arguments before each call. The control reselects from 319 previous candidates. Adding 31 full-frame and 37 scratch candidates brings the total to 387 after deduplication. Each search uses the same 32 training rounds and prefers smaller code within 2% of the best score. Ratios use the other 32 rounds. Each entry has equal weight.
+
+| Entry | Full frame over 9.10a | Allow scratch over full frame | Combined over 9.10a | Selected time / Clang time |
+|---|---:|---:|---:|---:|
+| `gcc_shuffle` | 1.150× | 0.999× | 1.148× | 1.605× |
+| `mul_shuffle` | 1.465× | 1.004× | 1.473× | 1.811× |
+| `weighted` | 1.089× | 1.026× | 1.121× | 1.791× |
+| `speculative` | 1.055× | 0.999× | 1.057× | 1.626× |
+| `spec_cdf` | 1.078× | 1.016× | 1.092× | 1.377× |
+| `spec_reuse` | 1.076× | 1.007× | 1.082× | 1.375× |
+| **All eleven, geometric mean** | **1.076×** | **1.005×** | **1.082×** | **1.334×** |
+
+The six rows above selected scratch recipes with the same register policies as their full-frame winners. The other five entries kept the control choice. The three speedup columns are computed independently from paired medians. The [selected code](../bench/results/phase910bc-m4/selected-schedules.json) took 1.334× Clang time, down from 1.442× for the control in this run. Scratch mode's clearest benefit was smaller code. The eleven x86-64 functions totaled 4,574 bytes for the control, 6,047 with wider allocation and 4,747 after allowing scratch exits.
+
+All 50 scratch recipes retained every source operation. The savings came from omitting scalar stores at exits. The [compiler regression](../scripts/CompilerGate.lean) separately checks that an unused multiply vanishes from scratch code and remains in full-frame code. A multiply with just one unused output still writes both destinations.
+
+### What changed in the x86-64 objects
+
+The [per-plan traces](../bench/results/phase910bc-x64/probe-plans.csv) use the control and winners from this run. Counts are per call. Frame accesses include scalar, descriptor, spill and output words. Clang may also use stack memory.
+
+| Input | Kuno frame accesses, control → full → selected | Kuno instructions, control → selected | Clang instructions |
+|---|---:|---:|---:|
+| `gcc_shuffle`, 31 rows | 265 → 198 → 194 | 1,202 → 1,193 | 697 |
+| `mul_shuffle`, 31 rows | 280 → 161 → 155 | 1,062 → 1,061 | 668 |
+| `weighted`, 256 labels | 75 → 39 → 33 | 245 → 259 | 100 |
+| `speculative`, accept | 20 → 26 → 22 | 36 → 41 | 18 |
+| `speculative`, recover | 1,226 → 295 → 291 | 4,604 → 3,936 | 1,097 |
+
+Short calls pay for saving registers. Across the 702 Lean inputs, Kuno's executed instruction count rose from 56,694 to 59,087. Across 20 targeted calls it fell from 8,287 to 7,661. These are test sets with different path mixes. Recovery alone went from 951 scalar accesses to 16, leaving 274 buffer descriptor reads and one output write.
+
+Unicorn checked [22,536 calls on Lean inputs](../bench/results/phase910bc-x64/vector-plans.csv.gz) and 670 targeted calls across the candidates. The [annotated comparison](../bench/results/phase910bc-x64/comparison.html) covers the selected objects and Clang on identical inputs. The [160 LLVM-MCA runs](../bench/results/phase910bc-x64/models.csv) model Skylake and Zen 3 under two memory alias assumptions. Native Intel and AMD measurements and counters remain deferred to the paper evaluation.
+
+### Reproduce Phase 9.10b and 9.10c
+
+Read the [71,232 saved timings](../bench/results/phase910bc-m4/rounds.csv.gz) with `python3 bench/report.py bench/results/phase910bc-m4`. For full-frame schedules only, generate `--phase910b` and omit `--scratch`. To repeat the mixed experiment after `./scripts/check.sh`, run the commands below.
+
+```sh
+out=.lake/build/phase910bc
+mkdir -p "$out"
+python3 bench/schedules.py --phase910c > "$out/schedules.json"
+python3 bench/optimize.py --control phase910a --scratch --seed 110100 --rounds 32 \
+  --schedules "$out/schedules.json" --output "$out"
+python3 bench/report.py "$out"
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/trace_plans.py "$out" --all-inputs
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/assembly.py --scratch --selection "$out/selection.json" --mca --output "$out/assembly"
+cmp "$out/selected.o" "$out/assembly/replay/selected.o"
+```

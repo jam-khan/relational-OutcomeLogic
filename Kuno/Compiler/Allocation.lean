@@ -1,7 +1,8 @@
-import Kuno.Compiler.Expr
+import Kuno.Compiler.Bank
 
 /-! A register allocation can hold scalar state or immutable buffer metadata.
-Changing allocations and returning to the caller require a complete memory image. -/
+Region changes restore the full frame. An exit may discard private scalars
+after producing the result and restoring the caller's registers. -/
 
 namespace Kuno.Compiler
 open Lang
@@ -28,21 +29,19 @@ private theorem miss {x : Slot g} {u v : W}
 
 private theorem Span.commit {x : Slot g} {r : Reg64}
     (h : Span p i j (Compiler.commit pin x r)) (iv : Inv pin e st s)
-    (next : ∀ m, Image e {st with store := st.store.put x (val s r)} m pin.pending pin.loan →
+    (fresh : x ∉ pin.bank.map Prod.fst)
+    (next : ∀ m, Image e {st with store := st.store.put x (val s r)} m (deferred pin pin.bank) pin.loan pin.bank →
       Go p j {s with dmem := m} P) : Go p i s P := by
   unfold Compiler.commit at h
   split at h
   · rename_i defer
     rw [h.empty]
-    exact next _ (iv.2.1.defer (i := x) (by simpa [Pins.pending] using defer) _)
+    exact next _ (iv.2.1.defer (i := x) (.inl (by simpa [Pins.pending] using defer)) _)
   · rename_i miss
     obtain ⟨_, old⟩ := iv.2.1.space (.slot x) trivial
     apply h.frameStore iv old
     have clean : ¬ pin.pending x := by simpa [Pins.pending] using miss
-    refine next _ (iv.2.1.put x _ ?_)
-    intro l hl
-    obtain ⟨_, _, a, b⟩ := Pins.loan_ok hl
-    exact ⟨fun eq => clean (eq ▸ a), fun eq => clean (eq ▸ b)⟩
+    exact next _ (iv.2.1.put x _ (Compatible.apart clean) fresh)
 
 theorem Span.assign {x : Slot g} {r : Reg64} {v : W}
     (h : Span p i j (Compiler.assign pin x r)) (iv : Inv pin e st s) (hv : val s r = v)
@@ -50,9 +49,24 @@ theorem Span.assign {x : Slot g} {r : Reg64} {v : W}
       (val t .rax = val s .rax ∧ val t .rdx = val s .rdx ∧ t.status = s.status) → Go p j t P) :
     Go p i s P := by
   subst v
+  unfold Compiler.assign at h
+  split at h
+  · rename_i home eq
+    have mem := bank_hit eq
+    have used : x ∈ pin.bank.map Prod.fst := List.mem_map_of_mem mem
+    obtain ⟨a,b⟩ := pin.compatible.2.2 x used
+    have img := iv.2.1.defer (i := x) (.inr used) (val s r)
+    have held := iv.2.2.2.hit pin.compatible mem (val s r)
+    apply h.mov
+    apply next
+    · cases home <;> exact ⟨iv.1, img, ⟨miss a iv.2.2.1.1, miss b iv.2.2.1.2⟩, held⟩
+    · cases home <;> exact ⟨rfl, rfl, rfl⟩
+  rename_i eq
+  have fresh : x ∉ pin.bank.map Prod.fst := by rw [bank_mem, eq]; simp
+  have held := iv.2.2.2.miss fresh (val s r)
   obtain ⟨_, h, b⟩ := h.cut
   obtain ⟨_, store, a⟩ := h.cut
-  apply store.commit iv
+  apply store.commit iv fresh
   intro m mem
   split at a
   · rename_i ha
@@ -60,20 +74,20 @@ theorem Span.assign {x : Slot g} {r : Reg64} {v : W}
     split at b
     · rename_i hb
       apply b.mov
-      refine next _ ⟨iv.1, mem, hit ha, ?_⟩ ⟨rfl, rfl, rfl⟩
+      refine next _ ⟨iv.1, mem, ⟨hit ha, ?_⟩, held⟩ ⟨rfl, rfl, rfl⟩
       cases r <;> exact hit hb
     · rename_i hb
       rw [b.empty]
-      exact next _ ⟨iv.1, mem, hit ha, miss hb iv.2.2.2⟩ ⟨rfl, rfl, rfl⟩
+      exact next _ ⟨iv.1, mem, ⟨hit ha, miss hb iv.2.2.1.2⟩, held⟩ ⟨rfl, rfl, rfl⟩
   · rename_i ha
     rw [a.empty]
     split at b
     · rename_i hb
       apply b.mov
-      exact next _ ⟨iv.1, mem, miss ha iv.2.2.1, hit hb⟩ ⟨rfl, rfl, rfl⟩
+      exact next _ ⟨iv.1, mem, ⟨miss ha iv.2.2.1.1, hit hb⟩, held⟩ ⟨rfl, rfl, rfl⟩
     · rename_i hb
       rw [b.empty]
-      exact next _ ⟨iv.1, mem, miss ha iv.2.2.1, miss hb iv.2.2.2⟩ ⟨rfl, rfl, rfl⟩
+      exact next _ ⟨iv.1, mem, ⟨miss ha iv.2.2.1.1, miss hb iv.2.2.1.2⟩, held⟩ ⟨rfl, rfl, rfl⟩
 
 private theorem Span.flushOne {r : Reg64} {rest : Slot g → Prop}
     (h : Span p i j (Compiler.flushOne r slot)) (rs : Regs e st.cursor s)
@@ -95,9 +109,9 @@ private theorem Span.flushOne {r : Reg64} {rest : Slot g → Prop}
     intro k hk v hv
     exact mem.valid.other (c := .out k) (d := .slot x) trivial hk (by simp) hv
 
-private theorem Span.restore {loan : Option (Loan g)}
+private theorem Span.restore {loan : Option (Loan g)} {pending : Slot g → Prop} {bank : Bank g}
     (h : Span p i j (Compiler.restore loan))
-    (rs : Regs e st.cursor s loan) (mem : Image e st s.dmem pin.pending loan)
+    (rs : Regs e st.cursor s loan) (mem : Image e st s.dmem pending loan bank)
     (cache : Cached pin e st s)
     (next : ∀ t, Regs e st.cursor t → Cached pin e st t → t.dmem = s.dmem → Go p j t P) :
     Go p i s P := by
@@ -115,7 +129,7 @@ private theorem Span.restore {loan : Option (Loan g)}
     exact next _ ⟨d, t, c, cur, sp, dir, bx, bp, rfl, rfl, r14, r15⟩ cache rfl
 
 /-- Flush pinned values without disturbing already materialized return fields. -/
-theorem Span.flush (h : Span p i j (Compiler.flush pin)) (iv : Inv pin e st s)
+private theorem Span.flushBase (h : Span p i j (Compiler.flushBase pin)) (iv : Base pin e st s)
     (next : ∀ t, Regs e st.cursor t → Image e st t.dmem → Stable e 0 s.dmem t.dmem →
       Go p j t P) : Go p i s P := by
   obtain ⟨_, restore, h⟩ := h.cut
@@ -140,8 +154,8 @@ locations stay disjoint from all other live cells by `Valid.separate`. -/
 private theorem Span.borrow {loan : Option (Loan g)}
     (h : Span p i j (Compiler.borrow loan)) (eq : pin.loan = loan)
     (rs : Regs e st.cursor s) (mem : Image e st s.dmem) (cache : Cached pin e st s)
-    (next : ∀ t, Inv pin e st t → Go p j t P) : Go p i s P := by
-  unfold Inv at next
+    (next : ∀ t, Base pin e st t → Go p j t P) : Go p i s P := by
+  unfold Base at next
   rw [eq] at next
   have base : Image e st s.dmem pin.pending := mem.relax (by simp)
   cases loan with
@@ -200,9 +214,9 @@ private theorem Span.preloadOne {r : Reg64} {pos : Buffer g → Nat}
         exact cell a
       exact next _ (by simp [Mirrors])
 
-theorem Span.preload (h : Span p i j (Compiler.preload pin))
+private theorem Span.preloadBase (h : Span p i j (Compiler.preloadBase pin))
     (rs : Regs e st.cursor s) (mem : Image e st s.dmem)
-    (next : ∀ t, Inv pin e st t → Go p j t P) : Go p i s P := by
+    (next : ∀ t, Base pin e st t → Go p j t P) : Go p i s P := by
   obtain ⟨_, h, loan⟩ := h.cut
   obtain ⟨k, a, b⟩ := h.cut
   have second {u : MachineData} (rs' : Regs e st.cursor u) (mem' : Image e st u.dmem)
@@ -218,5 +232,46 @@ theorem Span.preload (h : Span p i j (Compiler.preload pin))
     exact second (u := set s .r11 v) rs mem cur
   · intro hs hb
     exact second rs mem (by simp [Mirrors, hs, hb])
+
+theorem Span.preload (h : Span p i j (Compiler.preload pin))
+    (rs : Regs e st.cursor s) (mem : Image e st s.dmem)
+    (next : ∀ t, Inv pin e st t → Go p j t P) : Go p i s P := by
+  obtain ⟨_, a, b⟩ := h.cut
+  exact a.preloadBase rs mem (fun _ base => b.acquire pin.compatible base next)
+
+theorem Span.flush (h : Span p i j (Compiler.flush pin)) (iv : Inv pin e st s)
+    (next : ∀ t, Regs e st.cursor t → Image e st t.dmem → Stable e 0 s.dmem t.dmem →
+      Go p j t P) : Go p i s P := by
+  obtain ⟨_, a, b⟩ := h.cut
+  apply a.release pin.compatible iv
+  intro u base keep
+  apply b.flushBase base
+  intro t rs mem keep'
+  exact next _ rs mem ⟨fun n hn v hv => keep'.out n hn v (keep.out n hn v hv), by simp⟩
+
+def privateCells (scratch : Bool) : Slot g → Prop :=
+  if scratch then fun _ => True else fun _ => False
+
+theorem Span.finish (h : Span p i j (Compiler.finish pin)) (iv : Inv pin e st s)
+    (next : ∀ t, Regs e st.cursor t → Image e st t.dmem (privateCells pin.scratch) →
+      Stable e 0 s.dmem t.dmem → Go p j t P) : Go p i s P := by
+  unfold Compiler.finish at h
+  split at h
+  · rename_i mode
+    obtain ⟨_, drop, restore⟩ := h.cut
+    apply drop.discard pin.compatible iv.1 iv.2.2.1 iv.2.2.2 iv.2.1.kept
+    intro u rs c eq
+    have mem := iv.2.1
+    rw [← eq] at mem
+    apply restore.restore rs mem c
+    intro t rs _ same
+    have freed := mem.relax (rest := privateCells pin.scratch) (by simp [privateCells, mode])
+    refine next t rs ?_ ?_
+    · rw [same]
+      exact { freed with backup := by simp, kept := by simp }
+    · rw [same, eq]; exact .refl ..
+  · rename_i mode
+    simp [privateCells, mode] at next
+    exact h.flush iv next
 
 end Kuno.Compiler

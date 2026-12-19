@@ -168,23 +168,58 @@ def operand_policies():
             yield dict(entry=entry, name="p910" + suffix.replace("+", "_"), steps=lowered)
 
 
+def register_policies(trees, scratch):
+    """Keep 9.10a's edits and compare wider global and regional allocations."""
+    earlier = ROOT / "bench/results/phase910a-m4"
+    choices = json.loads((earlier / "selection.json").read_text())
+    recipes = {(r["entry"], "sched_" + r["name"]): r["steps"]
+               for r in json.loads((earlier / "selected-schedules.json").read_text())}
+    for entry, choice in choices.items():
+        base = [] if choice == "fast" else recipes[entry, choice]
+        variants = {}
+        for width in (4, 6):
+            variants[f"global{width}"] = [["registers", str(width)], *base, ["allocate"]]
+        loops = [r for r in trees[entry] if "loop" in r["find"] and r["loads"]]
+        if loops:
+            variants["loops"] = variants["global6"] + [["allocate-loops"]]
+            hot = [["registers", "6"], ["defaults", "compact+temps+fold", "compact+temps+fold"],
+                   ["propagate"], ["allocate"], ["buffer", str(loops[-1]["loads"][0])]]
+            variants["hot"] = hot
+            if any("search" in r["find"] for r in loops):
+                variants["select"] = hot + [["select"]]
+            if any(r["stores"] for r in loops):
+                # Keep the actual swap values live across the two stores.
+                swaps = sorted({i for r in trees[entry] if "load" in r["find"] for i in r["writes"]})
+                variants["swap"] = [hot[0], *[["pin", str(i)] for i in swaps[:2]], *hot[1:]]
+        for name, steps in variants.items():
+            yield dict(entry=entry, name="p910b_" + name, steps=steps)
+        if scratch:
+            for name, steps in {"previous": base, **variants}.items():
+                yield dict(entry=entry, name="p910c_" + name, steps=steps, scratch=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
     parser.add_argument("--expanded", action="store_true", help="add dataflow-guided schedules")
     parser.add_argument("--phase98", action="store_true", help="include all earlier recipes and write-back policies")
     parser.add_argument("--phase910", action="store_true", help="include 9.8 plus paired operand policies")
+    parser.add_argument("--phase910b", action="store_true", help="include allocations of up to six registers")
+    parser.add_argument("--phase910c", action="store_true", help="also include private scratch-cell schedules")
     args = parser.parse_args()
+    wide = args.phase910b or args.phase910c
     if args.inspect:
         result = inspect(args.inspect)
     else:
         result = list(examples())
-        if args.expanded or args.phase98 or args.phase910:
+        if args.expanded or args.phase98 or args.phase910 or wide:
             trees = inspect("all")
             previous = list(adaptive(trees))
             result.extend(previous)
-            if args.phase98 or args.phase910:
+            if args.phase98 or args.phase910 or wide:
                 result.extend(write_back(trees, previous))
-            if args.phase910:
+            if args.phase910 or wide:
                 result.extend(operand_policies())
+            if wide:
+                result.extend(register_policies(trees, args.phase910c))
     print(json.dumps(result, indent=2))

@@ -12,6 +12,8 @@ expressions. RDX holds a high word or remainder. A plan may
 pin scalar slots or a buffer descriptor in R11 and R10. Optional write-back
 keeps pinned scalars in registers until a change of allocation or an exit.
 With two such scalars their frame cells can save R12 and R13 for a buffer.
+Four more scalars can occupy R14, R15, RBX and RBP, with the original
+registers saved in the corresponding frame cells.
 -/
 
 namespace Kuno.Compiler
@@ -118,6 +120,7 @@ structure Plan where
   loops : Passes := {}
   cache : Option Nat := none
   second : Option Nat := none
+  extra : List Nat := []
   regions : List (String × Passes) := []
   allocations : List (String × List Nat) := []
   guarded : Bool := false
@@ -138,18 +141,48 @@ private def slotHint (g : Shape) (index : Option Nat) : Option (Slot g) := do
 
 def Plan.pinned (plan : Plan) (g : Shape) := slotHint g plan.cache
 
+/-- Callee-saved registers independent of the two descriptor registers. -/
+inductive Home where
+  | h14 | h15 | bx | bp
+  deriving DecidableEq, Repr
+
+def Home.reg : Home → Reg64
+  | .h14 => .r14
+  | .h15 => .r15
+  | .bx => .rbx
+  | .bp => .rbp
+
+abbrev Bank (g : Shape) := List (Slot g × Home)
+
 /-- Scalar and buffer allocation. RDX is free during checked buffer accesses. -/
 structure Pins (g : Shape) where
   first : Option (Slot g)
   second : Option (Slot g)
   writeBack : Bool := false
   buffer : Option (Buffer g) := none
+  extra : List Nat := []
+  scratch : Bool := false
   deriving DecidableEq
 
 def Plan.allocate (plan : Plan) (g : Shape) : Pins g :=
   let buf := plan.buffer.bind fun i =>
     if h : i < g.buffers.length then some (⟨i, h⟩ : Buffer g) else none
-  ⟨plan.pinned g, slotHint g plan.second, plan.writeBack, buf⟩
+  ⟨plan.pinned g, slotHint g plan.second, plan.writeBack, buf, plan.extra, false⟩
+
+def Compatible (pin : Pins g) (b : Bank g) : Prop :=
+  (b.map Prod.fst).Nodup ∧ (b.map Prod.snd).Nodup ∧
+  ∀ x ∈ b.map Prod.fst, pin.first ≠ some x ∧ pin.second ≠ some x
+
+instance (pin : Pins g) (b : Bank g) : Decidable (Compatible pin b) := by
+  unfold Compatible
+  infer_instance
+
+/-- Raw plans are untrusted. A conflicting allocation falls back to the
+two ordinary pins. A successful allocation spans the entire region. -/
+def Pins.bank (pin : Pins g) : Bank g :=
+  let b := (pin.extra.filterMap fun i => slotHint g (some i)).zip
+    [Home.h14, .h15, .bx, .bp]
+  if Compatible pin b then b else []
 
 /-- Only the designated register copies may be newer than their frame cells. -/
 def Pins.pending (pin : Pins g) (x : Slot g) : Prop :=
@@ -177,14 +210,32 @@ def restore : Option (Loan g) → Program
   | none => []
   | some l => get .r12 l.x.val ++ get .r13 l.y.val
 
+/-- Exchange the frame cell and its register through RAX. Use ordinary
+loads and stores to avoid a locked memory exchange. -/
+def trade (x : Slot g) (r : Home) : Program :=
+  get .rax x.val ++ put x.val r.reg ++ one (.mov (reg r.reg) (arg .rax))
+
+def acquire : Bank g → Program
+  | [] => []
+  | (x,r) :: b => acquire b ++ trade x r
+
+def release (scratch : Bool) : Bank g → Program
+  | [] => []
+  | (x,r) :: b => (if scratch then get r.reg x.val else trade x r) ++ release scratch b
+
 def flushOne (r : Reg64) : Option (Slot g) → Program
   | none => []
   | some x => put x.val r
 
-def flush (pin : Pins g) : Program :=
+def flushBase (pin : Pins g) : Program :=
   restore pin.loan ++ (if pin.writeBack then flushOne .r11 pin.first ++ flushOne .r10 pin.second else [])
 
-def leave (pin : Pins g) (code : W) := flush pin ++ returnCode code
+def flush (pin : Pins g) := release false pin.bank ++ flushBase pin
+
+def finish (pin : Pins g) :=
+  if pin.scratch then release true pin.bank ++ restore pin.loan else flush pin
+
+def leave (pin : Pins g) (code : W) := finish pin ++ returnCode code
 
 /-- A buffer can use vacant caller-saved registers or the borrowed pair. -/
 def Pins.hasLength (pin : Pins g) (a : Buffer g) : Bool :=
@@ -214,15 +265,22 @@ def shift (n : Fin 64) :=
 def slotRead (pin : Pins g) (r : Reg64) (x : Slot g) :=
   if pin.first = some x then one (.mov (reg r) (arg .r11))
   else if pin.second = some x then one (.mov (reg r) (arg .r10))
-  else get r x.val
+  else match pin.bank.lookup x with
+       | some h => one (.mov (reg r) (arg h.reg))
+       | none => get r x.val
 
 def commit (pin : Pins g) (x : Slot g) (r : Reg64) :=
   if pin.writeBack && (pin.first == some x || pin.second == some x) then [] else put x.val r
 
 /-- Update both copies when a raw plan names the same slot twice. -/
-def assign (pin : Pins g) (x : Slot g) (r : Reg64) :=
+def assignBase (pin : Pins g) (x : Slot g) (r : Reg64) :=
   commit pin x r ++ (if pin.first = some x then one (.mov (reg .r11) (arg r)) else []) ++
     (if pin.second = some x then one (.mov (reg .r10) (arg r)) else [])
+
+def assign (pin : Pins g) (x : Slot g) (r : Reg64) :=
+  match pin.bank.lookup x with
+  | some h => one (.mov (reg h.reg) (arg r))
+  | none => assignBase pin x r
 
 /-- A leaf on the right can load RCX after the whole left operand. -/
 def right (pin : Pins g) : Expr 64 g → Option Program
@@ -257,9 +315,9 @@ def immediate (opt : Passes) : Expr 64 g → Option W
 retain their original instruction sequences. -/
 def resident (pin : Pins g) (opt : Passes) : Expr 64 g → Option Reg64
   | .slot x =>
-    if opt.direct && (pin.second.isSome || pin.writeBack || opt.foldInputs) then
+    if opt.direct && (pin.second.isSome || pin.writeBack || opt.foldInputs || !pin.bank.isEmpty) then
       if pin.first = some x then some .r11
-      else if pin.second = some x then some .r10 else none
+      else if pin.second = some x then some .r10 else (pin.bank.lookup x).map Home.reg
     else none
   | .len a => if opt.direct && pin.hasLength a then some pin.lenReg else none
   | _ => none
@@ -267,7 +325,7 @@ def resident (pin : Pins g) (opt : Passes) : Expr 64 g → Option Reg64
 /-- A borrowed scalar cell can contain a caller's saved register, so use
 the frame only for unpinned scalars and immutable lengths. -/
 def frameInput (pin : Pins g) : Expr 64 g → Option Nat
-  | .slot x => if pin.first = some x ∨ pin.second = some x then none else some x.val
+  | .slot x => if pin.first = some x ∨ pin.second = some x ∨ (pin.bank.lookup x).isSome then none else some x.val
   | .len a => some (lenPos a)
   | _ => none
 
@@ -438,9 +496,11 @@ def preloadOne (r : Reg64) (buf : Option (Buffer g)) (pos : Buffer g → Nat) :
     | some a => get r (pos a)
     | none => []
 
-def preload (pin : Pins g) :=
+def preloadBase (pin : Pins g) :=
   preloadOne .r11 pin.buffer lenPos pin.first ++ preloadOne .r10 pin.buffer ptrPos pin.second ++
     borrow pin.loan
+
+def preload (pin : Pins g) := preloadBase pin ++ acquire pin.bank
 
 /-- Nothing crosses a back edge when the allocation stays the same. -/
 def repin (src dst : Pins g) : Program := if src = dst then [] else flush src ++ preload dst
@@ -450,17 +510,21 @@ def region (outer inner : Pins g) (code : Program) :=
 
 structure Policy (g : Shape) where
   loops : String → Passes
-  place : String → Pins g → Pins g
+  alloc : String → Pins g → Pins g
   guarded : Bool
   propagate : Bool
   select : Bool
 
+/-- A region may change registers but cannot change the exit contract. -/
+def Policy.place (policy : Policy g) (label : String) (pin : Pins g) :=
+  { policy.alloc label pin with scratch := pin.scratch }
+
 def Plan.policy (plan : Plan) (g : Shape) (root : String) : Policy g where
   loops label := (plan.regions.lookup (label.drop root.length).toString).getD plan.loops
-  place label pin :=
+  alloc label pin :=
     match plan.allocations.lookup (label.drop root.length).toString with
     | none => pin
-    | some xs => { pin with first := slotHint g xs[0]?, second := slotHint g xs[1]? }
+    | some xs => { pin with first := slotHint g xs[0]?, second := slotHint g xs[1]?, extra := xs.drop 2 }
   guarded := plan.guarded || plan.propagate
   propagate := plan.propagate
   select := plan.select
@@ -516,8 +580,8 @@ def enter (pin : Pins g) :=
 
 /-- Checked entries cannot fall off the end. Only the original control-flow
 lowering keeps a defensive status-zero exit. -/
-def compileWith (plan : Plan) (name : String) (e : Entry 64 g) : Program :=
-  let pin := plan.allocate g
+def compileWith (plan : Plan) (name : String) (e : Entry 64 g) (scratch : Bool := false) : Program :=
+  let pin := { plan.allocate g with scratch }
   let root := ".L" ++ name ++ "_"
   mark name ++ enter pin ++
     stmt pin plan.outer (plan.policy g root) [] root e.body ++

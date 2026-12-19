@@ -1,0 +1,108 @@
+{
+  "gcc_bound": {
+    "control": "sched_p97_global",
+    "selected": "sched_p97_global",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "cached_bound": {
+    "control": "sched_p910_fold",
+    "selected": "sched_p910_fold",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_pair": {
+    "control": "sched_p97_global",
+    "selected": "sched_p97_global",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "mul_pair": {
+    "control": "slot1",
+    "selected": "slot1",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_shuffle": {
+    "control": "sched_p910_temps_fold",
+    "selected": "sched_p910c_global4",
+    "workloads": {
+      "shuffle_1024": 1.1153682032694188,
+      "shuffle_31": 1.13315210997143,
+      "shuffle_32768": 1.1971712426118284
+    },
+    "speedup": 1.1480326753101782
+  },
+  "mul_shuffle": {
+    "control": "sched_p910_temps_fold",
+    "selected": "sched_p910c_global6",
+    "workloads": {
+      "shuffle_1024": 1.408332353565308,
+      "shuffle_31": 1.5348480524433563,
+      "shuffle_32768": 1.4795099123553366
+    },
+    "speedup": 1.4733167998379433
+  },
+  "weighted": {
+    "control": "sched_p910_fold",
+    "selected": "sched_p910c_global6",
+    "workloads": {
+      "weighted_16384": 1.1869908328410546,
+      "weighted_256": 1.2572145522605218,
+      "weighted_8": 0.9450834659359151
+    },
+    "speedup": 1.1214389685322705
+  },
+  "inverse": {
+    "control": "sched_p910_fold",
+    "selected": "sched_p910_fold",
+    "workloads": {
+      "weighted_16384": 1.0,
+      "weighted_256": 1.0,
+      "weighted_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "speculative": {
+    "control": "sched_p910_temps",
+    "selected": "sched_p910c_hot",
+    "workloads": {
+      "spec_256": 1.0624263217265122,
+      "spec_4096": 1.070626923130869,
+      "spec_8": 1.0389184127530398
+    },
+    "speedup": 1.0572381072944268
+  },
+  "spec_cdf": {
+    "control": "sched_p910_fold",
+    "selected": "sched_p910c_global4",
+    "workloads": {
+      "spec_256": 1.0696306301776537,
+      "spec_4096": 1.1868489238855244,
+      "spec_8": 1.0250016381175004
+    },
+    "speedup": 1.0917367848041875
+  },
+  "spec_reuse": {
+    "control": "sched_p98_fuse_0_lo_hi",
+    "selected": "sched_p910c_global4",
+    "workloads": {
+      "spec_256": 1.0444201792659125,
+      "spec_4096": 1.1969082903780068,
+      "spec_8": 1.0141334895016798
+    },
+    "speedup": 1.0822902631195996
+  }
+}

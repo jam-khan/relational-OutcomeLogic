@@ -57,6 +57,27 @@ theorem Rule.compiled (r : Rule f obs allowed) (s : Store 64 g) (k : ℕ) (ok : 
   rw [r.law _ _ ok, laws, pushforward_pushforward]
   rfl
 
+open Compiler in
+/-- Combine a sampling rule with a scheduled scratch-frame implementation.
+The projected law is the source law. The machine returns the entire optimized
+answer on each tape, including the optimized cursor and checkpoint fields. -/
+theorem Rule.compiledScratch (r : Rule f obs allowed) (a : Artifact r.target)
+    (s : Store 64 g) (k : ℕ) (ok : allowed s k) (fit : TagsFit g) (out : Tape 64 → Result 64)
+    (total : ∀ xs, ∃ t, Exec r.target.body { store := s, tape := xs } t ∧ t.result = out xs) :
+    pushforward obs (finiteLaw f.body s k) =
+      pushforward (obs ∘ out) (iid (uniform (2 ^ 64)) k) ∧
+    ∀ xs, ∃ t, Exec r.target.body { store := s, tape := xs } t ∧ t.result = out xs ∧
+      ∀ (name : String) [Kraken.WellFormedLayout (a.scratchCode name)]
+        (e : Env g), Input e r.target { store := s, tape := xs } →
+        CallSpec (a.scratchCode name) (some name) e.ra (fun m => m = e.entry)
+          (fun _ m => Final e t m true ∧ decode e m = some (out xs))
+          (by simp [Artifact.scratchCode, compileWith, Kraken.Program.labels, mark]) := by
+  refine ⟨(r.compiled s k ok fit out total).1, fun xs => ?_⟩
+  obtain ⟨t, run, eq⟩ := total xs
+  refine ⟨t, run, eq, ?_⟩
+  rw [← eq]
+  exact fun name _ _ init => a.scratch_correct name fit init run
+
 /-- This particular division elimination even preserves the observable cursor. -/
 def rankDivision : Rule (rank 64) id (fun s _ => Pair.Valid s) where
   target := fused 64

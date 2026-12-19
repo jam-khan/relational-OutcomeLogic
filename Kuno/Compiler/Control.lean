@@ -16,17 +16,17 @@ variable {g : Shape} {pin : Pins g} {opt : Passes} {e : Env g}
 
 /-- Concrete System V integer return. The image includes the complete
 post-state of every buffer, the unread input, and the caller's frame. -/
-structure Final (e : Env g) (st : State 64 g) (t : MachineData) : Prop where
+structure Final (e : Env g) (st : State 64 g) (t : MachineData) (scratch : Bool := false) : Prop where
   stack : val t .rsp = val e.entry .rsp + 8
   direction : t.df = false
   preserved : Kraken.X64.SysV.SavedRegs e.entry t
   code : val t .rax = status g st.store.control
   cursor : val t .rdx = num st.cursor
   fields : Outputs e t.dmem 0 (payload st.store.control)
-  memory : Image e st t.dmem
+  memory : Image e st t.dmem (privateCells scratch)
 
-def Return (e : Env g) (st : State 64 g) (P : MachineState → Prop) :=
-  ∀ t, Final e st t → P ⟨t, e.ra⟩
+def Return (e : Env g) (st : State 64 g) (P : MachineState → Prop) (scratch : Bool := false) :=
+  ∀ t, Final e st t scratch → P ⟨t, e.ra⟩
 
 def Continue (pin : Pins g) (e : Env g) (st : State 64 g)
     (p : Program) [WellFormedLayout p] (i : Nat) (P : MachineState → Prop) := ∀ t, Inv pin e st t → Go p i t P
@@ -34,7 +34,7 @@ def Continue (pin : Pins g) (e : Env g) (st : State 64 g)
 /-- A stopped source state has already returned from the procedure. -/
 def Boundary (pin : Pins g) (e : Env g) (st : State 64 g)
     (p : Program) [WellFormedLayout p] (i : Nat) (P : MachineState → Prop) :=
-  if st.active then Continue pin e st p i P else Return e st P
+  if st.active then Continue pin e st p i P else Return e st P pin.scratch
 
 theorem Boundary.move (h : Boundary pin e st p j P)
     (step : ∀ t, Inv pin e st t → Go p j t P → Go p i t P) : Boundary pin e st p i P := by
@@ -46,10 +46,10 @@ theorem Boundary.move (h : Boundary pin e st p j P)
 theorem Span.leave {x : W} (h : Span p i j (Compiler.leave pin x))
     (iv : Inv pin e st s) (code : x = status g st.store.control)
     (outs : Outputs e s.dmem 0 (payload st.store.control))
-    (fit : (payload st.store.control).length ≤ e.cap) (next : Return e st P) :
+    (fit : (payload st.store.control).length ≤ e.cap) (next : Return e st P pin.scratch) :
     Go p i s P := by
   obtain ⟨_, flush, h⟩ := h.cut
-  apply flush.flush iv
+  apply flush.finish iv
   intro t rs mem keep
   obtain ⟨_, h, hr⟩ := h.cut
   obtain ⟨_, ha, hd⟩ := h.cut
@@ -114,7 +114,7 @@ private theorem base_inv (iv : Inv pin e st s) (v : W) :
   · exact iv
   · rename_i h
     simp at h
-    exact ⟨iv.1, iv.2.1, iv.2.2.1, by simp [Mirrors, h]⟩
+    exact ⟨iv.1, iv.2.1, ⟨iv.2.2.1.1, by simp [Mirrors, h]⟩, iv.2.2.2⟩
 
 private theorem Span.loadLimit {a : Buffer g} (h : Span p i j (Compiler.loadLimit pin a))
     (iv : Inv pin e st s)

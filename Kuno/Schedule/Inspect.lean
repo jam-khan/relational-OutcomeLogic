@@ -26,7 +26,7 @@ def Effects.merge (a b : Effects) : Effects where
   fault := a.fault || b.fault
   exits := a.exits || b.exits
 
-private def reads (es : List (Expr 64 g)) : List Nat :=
+def reads (es : List (Expr 64 g)) : List Nat :=
   ((es.flatMap inputs).map Fin.val).eraseDups
 
 def guardReads : Test 64 g → List Nat

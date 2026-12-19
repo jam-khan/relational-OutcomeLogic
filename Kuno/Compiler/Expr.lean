@@ -18,13 +18,13 @@ theorem maxBound {a b k : Nat} : max a b ≤ k ↔ a ≤ k ∧ b ≤ k := by ome
 theorem Span.frameLoad {n : Nat} {r : Reg64} (h : Span p i j (Compiler.get r n)) (iv : Inv pin e st s)
     (old : Has s.dmem (offset (val e.entry .rdi) n) x)
     (next : Go p j (set s r x) P) : Go p i s P :=
-  h.get (by rw [iv.1.1]; exact old) next
+  h.get (by rw [show val s .rdi = val e.entry .rdi from iv.1.1]; exact old) next
 
 theorem Span.frameStore {n : Nat} {r : Reg64} (h : Span p i j (Compiler.put n r)) (iv : Inv pin e st s)
     (old : Has s.dmem (offset (val e.entry .rdi) n) x)
     (next : Go p j { s with dmem := write s.dmem (offset (val e.entry .rdi) n) (val s r) } P) :
     Go p i s P :=
-  h.put (by rw [iv.1.1]; exact old) (by rw [iv.1.1]; exact next)
+  h.put (by rw [show val s .rdi = val e.entry .rdi from iv.1.1]; exact old) (by rw [show val s .rdi = val e.entry .rdi from iv.1.1]; exact next)
 
 /-- Evaluation can clobber only spills starting at `d`. -/
 structure Stable (e : Env g) (d : Nat) (m m' : DataMem) : Prop where
@@ -88,13 +88,18 @@ theorem Span.slotRead {r : Reg64} {x : Slot g}
   split at h
   · rename_i eq
     apply h.mov
-    rwa [iv.2.2.1.1 x eq]
+    rwa [iv.2.2.1.1.1 x eq]
   split at h
   · rename_i eq
     apply h.mov
-    rwa [iv.2.2.2.1 x eq]
+    rwa [iv.2.2.1.2.1 x eq]
   · rename_i h₁ h₂
-    exact h.frameLoad iv (iv.2.1.slot x (fun p => p.2.elim h₁ h₂)) next
+    split at h
+    · rename_i r eq
+      apply h.mov
+      rwa [iv.extra eq]
+    · rename_i eq
+      exact h.frameLoad iv (iv.2.1.slot x (by simp [deferred, Pins.pending, h₁, h₂, bank_mem, eq])) next
 
 theorem Inv.length {a : Buffer g} (iv : Inv pin e st s) (h : pin.hasLength a = true) :
     val s pin.lenReg = num (e.size a) := by
@@ -104,7 +109,7 @@ theorem Inv.length {a : Buffer g} (iv : Inv pin e st s) (h : pin.hasLength a = t
   cases eq : pin.loan with
   | none =>
     have free : pin.first = none := by simpa [eq] using alt
-    exact iv.2.2.1.2 free a hb
+    exact iv.2.2.1.1.2 free a hb
   | some l =>
     obtain ⟨_, _, _, _, _, _, _, _, _, saved, _, _⟩ := iv.1
     rw [eq] at saved
@@ -120,7 +125,7 @@ theorem Inv.pointer {a : Buffer g} (iv : Inv pin e st s) (h : pin.hasPointer a =
   cases eq : pin.loan with
   | none =>
     have free : pin.second = none := by simpa [eq] using alt
-    exact iv.2.2.2.2 free a hb
+    exact iv.2.2.1.2.2 free a hb
   | some l =>
     obtain ⟨_, _, _, _, _, _, _, _, saved, _, _, _⟩ := iv.1
     rw [eq] at saved
@@ -192,6 +197,8 @@ private theorem operands_busy {l r : Program} {b : Expr 64 g}
     · unfold slotRead at free
       split at free
       · contradiction
+      split at free
+      · contradiction
       split at free <;> contradiction
     · unfold lengthRead at free
       split at free <;> contradiction
@@ -208,12 +215,13 @@ theorem resident_value {b : Expr 64 g} {r : Reg64} (h : resident pin opt b = som
     split at h
     · rename_i eq
       obtain rfl := Option.some.inj h
-      exact iv.2.2.1.1 _ eq
+      exact iv.2.2.1.1.1 _ eq
     split at h
     · rename_i eq
       obtain rfl := Option.some.inj h
-      exact iv.2.2.2.1 _ eq
-    contradiction
+      exact iv.2.2.1.2.1 _ eq
+    obtain ⟨_, head, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact iv.extra head
   · split at h <;> try contradiction
     rename_i hr
     obtain rfl := Option.some.inj h
@@ -237,12 +245,15 @@ theorem direct_value {b : Expr 64 g} {src : Operand .W64}
   split at h <;> try contradiction
   obtain ⟨n, hn, rfl⟩ := Option.map_eq_some_iff.mp h
   apply Source.cell n rfl
-  rw [iv.1.1]
+  rw [show val s .rdi = val e.entry .rdi from iv.1.1]
   cases b <;> simp only [frameInput, reduceCtorEq, Option.some.injEq] at hn
   · split at hn <;> try contradiction
     rename_i miss
     obtain rfl := Option.some.inj hn
-    exact iv.2.1.slot _ (fun p => miss p.2)
+    apply iv.2.1.slot
+    rintro (p | p)
+    · exact miss (p.2.imp_right Or.inl)
+    · exact miss (.inr (.inr (bank_mem.mp p)))
   · subst n
     rw [Expr.eval, iv.2.1.size]
     exact iv.2.1.len _

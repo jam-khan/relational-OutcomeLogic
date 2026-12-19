@@ -23,16 +23,17 @@ For every [lowering plan](kuno-plans.md) and every finite derivation `Exec f.bod
 |---|---|
 | [Instruction rules](../Kuno/Compiler/Step.lean) | Split a program into fragments, resolve jumps using unique labels, and prove arithmetic, memory and return steps under Kraken’s `step1`. |
 | [Memory](../Kuno/Compiler/Memory.lean) | Relate source slots, arrays, remaining tape and return address to individual little-endian cells. Preserve every byte outside permitted writes. |
-| [Register allocation](../Kuno/Compiler/Allocation.lean) | Keep pinned scalars current in registers, cache immutable buffer descriptors, and restore the complete memory image on reallocation or exit. |
+| [Register allocation](../Kuno/Compiler/Allocation.lean) and [saved registers](../Kuno/Compiler/Bank.lean) | Keep up to six scalar values and a buffer descriptor in registers. Restore the frame on reallocation and the caller's registers on every exit. |
 | [Expressions](../Kuno/Compiler/Expr.lean) | Prove when a right operand can stay in RCX, when an instruction can read a frame cell directly and when a spill is needed. Preserve earlier spills and output fields. |
 | [Bounds facts](../Kuno/Compiler/Bounds.lean) and [instruction selection](../Kuno/Compiler/Select.lean) | Justify removing redundant bounds checks and index reloads, and replacing a scalar branch with conditional moves. |
 | [Control flow](../Kuno/Compiler/Control.lean) and [operations](../Kuno/Compiler/Operations.lean) | Implement comparisons, short circuiting, checked arithmetic, bounds, requests and all exits. |
 | [`simulate`, `compileWith_spec` and `compile_correct`](../Kuno/Compiler/Correct.lean) | Induct on the source execution, including retries. A return inside a nested loop exits the whole procedure. |
 | [`compileWith_decode`, `compile_decode` and `implements_of_run`](../Kuno/Compiler/Decode.lean) | Recover the exact tag, fields, cursor and arrays. [`Entry.exit_declared`](../Kuno/Lang/Run.lean) excludes fall-through and undeclared exits. |
+| [`Artifact.scratch_correct`](../Kuno/Schedule/Program.lean) and [`prune_correct`](../Kuno/Schedule/Dead.lean) | Discard dead scalar computations and omit final scalar stores for callers that keep those cells private. Preserve the decoded result of the original entry on the same tape. |
 | [`finite_correct` and `rank_fused`](../Kuno/Compiler/Law.lean) | Lift a total tape specification to the pRelOL finite law. The rank sampler and the division-eliminating rewrite compile to functions with the same decoded answer on every representable tape. |
 | [`Speculative.compiled_law`](../Kuno/Compiler/Speculative.lean) | For equal-total integer draft and target tables, uniform input triples give the target token law under the generated call. |
 
-The default `compile` uses `Plan.fast`. The general `compileWith_decode` accepts every `Plan`. A [schedule](kuno-schedules.md) can cache two scalar slots in R11 and R10. A nested loop may change both assignments and restore the enclosing registers from the frame on exit. RDX becomes the temporary address register during buffer operations when R10 is occupied. `Implements` quantifies over plans, so a client may change lowering choices without reopening a distribution proof.
+The default `compile` uses `Plan.fast`. The general `compileWith_decode` accepts every `Plan`. A [schedule](kuno-schedules.md#phase-910b-and-910c) can cache two scalar slots in R11 and R10 and borrow R14, R15, RBX and RBP for four more. A nested loop may change assignments and restore the enclosing allocation on normal exit. The compiler saves the caller's registers in the frame cells of the resident scalars. No additional stack space or frame words are required.
 
 The pair theorem assumes positive bounds whose product fits in one word. The two compiled pair samplers can use different layouts and workspaces. Their common result includes `PairStart` on exhaustion. The separate-draw algorithm can exhaust at a different cursor and needs a different theorem. See [the four-bit example](kuno-language.md).
 
@@ -49,6 +50,8 @@ For `S` scalar slots and `B` buffers, allocate `frameWords f` writable words. In
 | `S + B + a` | Pointer to the first word of array `a` |
 | `S + 2*B + 2*i` | Result or checkpoint field `i` |
 | `S + 2*B + 2*i + 1` | Scratch for nested expressions |
+
+**Choose the exit contract when compiling.** The default `Artifact.code` restores the final source values of all scalar slots, including on faults and short tapes. With `Artifact.scratchCode`, treat words `0 .. S-1` as private workspace after every exit. They may contain saved register values. Keep them out of any shared or serialized result and reinitialize them before the next `Lang.start` call. Read restart data from the returned checkpoint fields. Both contracts preserve the same status, payload, cursor, buffer effects, unread tape and System V guarantees.
 
 Status 1 is division by zero, 2 is a zero trailing-count operand, 3 is an out-of-bounds access and 4 is a read-only store. Status 0 is reserved for fall-through. Result tags start at 5 in declaration order. Request tags follow the result tags. A sample can use every bit pattern, including all ones.
 

@@ -1,5 +1,4 @@
-import Kuno.Schedule.Liveness
-import Kuno.Compiler.Decode
+import Kuno.Schedule.Dead
 
 /-! A schedule can be computed by arbitrary policy code. Each successful
 edit carries its local proof, and finalization checks the original ABI. -/
@@ -28,10 +27,29 @@ theorem Artifact.correct (a : Artifact f) (name : String) [WellFormedLayout (a.c
   compileWith_decode a.plan name a.entry fit
     ⟨init.1, init.2.1, Nat.le_trans a.fits init.2.2.1, init.2.2.2⟩ ((a.same s t).mp run)
 
+/-- Opt-in ABI for clients that consume only the decoded result and never
+read private scalar cells on exit. The ordinary code path remains exact. -/
+abbrev Artifact.scratchCode (a : Artifact f) (name : String) :=
+  compileWith a.plan name (eliminate a.entry).entry true
+
+theorem Artifact.scratch_correct (a : Artifact f) (name : String)
+    [WellFormedLayout (a.scratchCode name)]
+    {e : Env g} {s t : State 64 g} (fit : TagsFit g) (init : Input e f s)
+    (run : Exec f.body s t) :
+    CallSpec (a.scratchCode name) (some name) e.ra (fun m => m = e.entry)
+      (fun _ m => Final e t m true ∧ decode e m = some t.result)
+      (by simp [Artifact.scratchCode, compileWith, Kraken.Program.labels, mark]) := by
+  obtain ⟨_, exec, eq⟩ := (eliminate a.entry).sound ((a.same s t).mp run)
+  have size := Nat.le_trans (eliminate a.entry).fits (Nat.le_trans a.fits init.2.2.1)
+  exact compileMode_spec true a.plan name (eliminate a.entry).entry
+    ⟨init.1, init.2.1, size, init.2.2.2⟩ exec (fun _ ht =>
+      ⟨eq.final ht, (eq.final ht).decode fit (f.exit_declared init.1 run)⟩)
+
 structure Session (f : Entry 64 g) where
   tree : Change f.body := ⟨f.body, .refl _⟩
   cursors : List (String × Path) := []
   registers : List Nat := []
+  capacity : Nat := 2
   auto : Bool := false
   regional : Bool := false
   localLoops : List String := []
@@ -76,7 +94,7 @@ def edit (s : Session f) (name : String) (act : Action) : Except String (Session
 def pin (s : Session f) (i : Nat) : Except String (Session f) := do
   if i ≥ g.slots then throw s!"slot {i} outside entry of {g.slots} slots"
   if s.registers.contains i then throw s!"slot {i} already has a register"
-  if s.registers.length ≥ 2 then throw "R11 and R10 already allocated. Remove one pin"
+  if s.registers.length ≥ s.capacity then throw s!"{s.capacity} scalar registers already allocated"
   return { s with registers := s.registers ++ [i] }
 
 def promote (s : Session f) (name role : String) : Except String (Session f) := do
@@ -99,16 +117,16 @@ def finish (s : Session f) : Except String (Artifact f) := do
     if a ≥ g.buffers.length then throw s!"buffer {a} outside entry of {g.buffers.length} buffers"
     if s.registers.length > 1 && !s.writeBack then
       throw "caching a buffer alongside two scalar pins needs write-back"
-  let capacity := if s.buffer.isSome && !s.writeBack then 1 else 2
+  let capacity := if s.buffer.isSome && !s.writeBack then 1 else s.capacity
   let mut allocations := []
   for (path, code) in walk [] s.tree.out do
     if !path.isEmpty && kind code == "loop" && (s.regional || localPaths.contains path) then
-      allocations := (pathString path, (allocateSlots code).take capacity) :: allocations
+      allocations := (pathString path, allocateSlots code [] capacity) :: allocations
   let registers := if s.auto || localPaths.contains [] then
-    (allocateSlots s.tree.out s.registers).take capacity else s.registers
+    allocateSlots s.tree.out s.registers capacity else s.registers
   let plan : Plan := {
     outer := s.outer, loops := s.loops, cache := registers[0]?
-    second := registers[1]?, regions, allocations
+    second := registers[1]?, extra := registers.drop 2, regions, allocations
     guarded := s.guarded || s.propagate, select := s.select
     writeBack := s.writeBack, buffer := s.buffer, propagate := s.propagate }
   if ok : s.tree.out.valid = true then
@@ -122,6 +140,7 @@ end Session
 inductive Command where
   | find (name pattern : String) (nth : Nat)
   | edit (name : String) (action : Action)
+  | registers (count : Nat)
   | allocate
   | allocateLoops
   | allocateAt (name : String)
@@ -141,6 +160,10 @@ abbrev Script := List Command
 def Command.apply (s : Session f) : Command → Except String (Session f)
   | .find key pat n => s.find key (matchesKind pat) n
   | .edit key a => s.edit key a
+  | .registers count => do
+    unless 2 ≤ count && count ≤ 6 && s.registers.length ≤ count do
+      throw "choose 2 to 6 registers with room for all existing pins"
+    return { s with capacity := count, writeBack := true }
   | .allocate => pure { s with auto := true }
   | .allocateLoops => pure { s with regional := true }
   | .allocateAt key => do

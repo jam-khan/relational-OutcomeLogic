@@ -1,0 +1,340 @@
+[
+  {
+    "entry": "gcc_bound",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "cached_bound",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ],
+      [
+        "pin",
+        "0"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_pair",
+    "name": "p97_global",
+    "steps": [
+      [
+        "guarded"
+      ],
+      [
+        "defaults",
+        "compact",
+        "compact"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p910c_global4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold",
+        "fast+temps+fold"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "allocate"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p910c_global6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold",
+        "fast+temps+fold"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "allocate"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "weighted",
+    "name": "p910c_global6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "inverse",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p910c_hot",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "defaults",
+        "compact+temps+fold",
+        "compact+temps+fold"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p910c_global4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p910c_global4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ]
+    ],
+    "scratch": true
+  }
+]

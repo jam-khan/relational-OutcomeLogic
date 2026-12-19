@@ -159,9 +159,20 @@ static Sample run(const Work *w, const Variant *v, Word calls, Word limit, Word 
         f[0] = n;
         f[1] = w->kind == BOUND && v->plan == TUNED ? table[0] : w->b;
     }
+#ifdef KUNO_SCRATCH
+    // Arguments are caller inputs. Scratch-mode calls can overwrite their
+    // frame cells. Refresh the same inputs for every contender, including C.
+    const Word arg0 = f[0], arg1 = f[1];
+#endif
     Word start = nanos();
     if (cost) fill(seed, limit, cost);
     for (Word k = 0; k < calls; ++k) {
+#ifdef KUNO_SCRATCH
+        if (w->kind == BOUND || w->kind == PAIR || w->kind == WEIGHTED) {
+            f[0] = arg0;
+            if (w->kind != BOUND || v->plan == TUNED) f[1] = arg1;
+        }
+#endif
         if (w->kind == SHUFFLE) f[0] = 1;
         if (w->kind == SPEC) {
             require(used < limit, "decision tape");

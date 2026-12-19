@@ -109,7 +109,8 @@ def Framed (e : Env g) (m : DataMem) :=
 /-- The caller sees a complete image by default. During execution only
 pending scalar cells may differ, and even those must stay allocated. -/
 structure Image (e : Env g) (s : State 64 g) (m : DataMem)
-    (pending : Slot g → Prop := fun _ => False) (loan : Option (Loan g) := none) : Prop where
+    (pending : Slot g → Prop := fun _ => False) (loan : Option (Loan g) := none)
+    (bank : Bank g := []) : Prop where
   valid : Valid e
   frame : Framed e m
   space : ∀ c, e.live c → ∃ v, Has m (e.addr c) v
@@ -123,11 +124,12 @@ structure Image (e : Env g) (s : State 64 g) (m : DataMem)
   backup : ∀ l, loan = some l →
     Has m (e.addr (.slot l.x)) (val e.entry .r12) ∧
     Has m (e.addr (.slot l.y)) (val e.entry .r13)
+  kept : ∀ i r, (i, r) ∈ bank → Has m (e.addr (.slot i)) (val e.entry r.reg)
   count : s.cursor + s.tape.length = e.count
   tape : ∀ i, ∀ v, s.tape[i]? = some v → Has m (e.addr (.input (s.cursor+i))) (.ofFin v)
 
 variable {e : Env g} {s : State 64 g} {c d : Cell g}
-  {pending rest : Slot g → Prop} {loan : Option (Loan g)}
+  {pending rest : Slot g → Prop} {loan : Option (Loan g)} {bank : Bank g}
 
 theorem Pins.loan_ok {pin : Pins g} {l : Loan g} (h : pin.loan = some l) :
     pin.buffer = some l.buf ∧ l.x ≠ l.y ∧ pin.pending l.x ∧ pin.pending l.y := by
@@ -144,15 +146,16 @@ theorem Valid.other (h : Valid e) (hw : e.live d) (hr : e.live c)
     (diff : c ≠ d) (old : Has m (e.addr c) y) : Has (write m (e.addr d) x) (e.addr c) y :=
   old.keep (h.separate c d hr hw diff)
 
-theorem Image.update (h : Image e s m pending loan) {st : Store 64 g}
+theorem Image.update (h : Image e s m pending loan bank) {st : Store 64 g}
     (hw : e.live d) (perm : writable d)
     (apart : ∀ l, loan = some l → Cell.slot l.x ≠ d ∧ Cell.slot l.y ≠ d)
+    (free : ∀ i ∈ bank.map Prod.fst, Cell.slot i ≠ d)
     (slots : ∀ i, ¬ rest i → Has (write m (e.addr d) x) (e.addr (.slot i)) st.slot[i.val])
     (size : ∀ a : Buffer g, st.mem[a.val].size = e.size a)
     (data : ∀ a : Buffer g, ∀ i, ∀ v, st.mem[a.val][i]? = some v →
       Has (write m (e.addr d) x) (e.addr (.elt a i)) v) :
-    Image e { s with store := st } (write m (e.addr d) x) rest loan := by
-  refine ⟨h.valid, ?_, ?_, ?_, ?_, ?_, slots, size, data, ?_, h.count, ?_⟩
+    Image e { s with store := st } (write m (e.addr d) x) rest loan bank := by
+  refine ⟨h.valid, ?_, ?_, ?_, ?_, ?_, slots, size, data, ?_, ?_, h.count, ?_⟩
   · intro z hz
     exact (untouched (hz d hw perm)).trans (h.frame z hz)
   · intro c hc
@@ -170,16 +173,19 @@ theorem Image.update (h : Image e s m pending loan) {st : Store 64 g}
     obtain ⟨hx, hy⟩ := h.backup l hl
     obtain ⟨nx, ny⟩ := apart l hl
     exact ⟨h.valid.other hw trivial nx hx, h.valid.other hw trivial ny hy⟩
+  · intro i r hr
+    exact h.valid.other hw trivial (free i (List.mem_map_of_mem hr)) (h.kept i r hr)
   · intro i v hv
     have hc := h.count
     have hi := (List.getElem?_eq_some_iff.mp (show s.tape[i]? = some v from hv)).choose
     exact h.valid.other hw (show s.cursor + i < e.count by omega)
       (by rintro rfl; exact perm) (h.tape i v hv)
 
-theorem Image.aux (h : Image e s m pending loan) (hw : e.live d)
+theorem Image.aux (h : Image e s m pending loan bank) (hw : e.live d)
     (aux : (∃ i, d = .tmp i) ∨ ∃ i, d = .out i) :
-    Image e s (write m (e.addr d) x) pending loan := by
+    Image e s (write m (e.addr d) x) pending loan bank := by
   apply h.update (st := s.store) hw _
+    (by rcases aux with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> simp)
     (by rcases aux with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> simp) _ h.size
   · intro a i v hv
     have hi := (Array.getElem?_eq_some_iff.mp hv).choose
@@ -191,11 +197,11 @@ theorem Image.aux (h : Image e s m pending loan) (hw : e.live d)
     exact h.valid.other hw trivial
       (by rcases aux with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> simp) (h.slot i clean)
 
-theorem Image.put (h : Image e s m pending loan) (i : Slot g) (v : W)
-    (apart : ∀ l, loan = some l → l.x ≠ i ∧ l.y ≠ i) :
-    Image e { s with store := s.store.put i v } (write m (e.addr (.slot i)) v) pending loan := by
+theorem Image.put (h : Image e s m pending loan bank) (i : Slot g) (v : W)
+    (apart : ∀ l, loan = some l → l.x ≠ i ∧ l.y ≠ i) (free : i ∉ bank.map Prod.fst) :
+    Image e { s with store := s.store.put i v } (write m (e.addr (.slot i)) v) pending loan bank := by
   apply h.update (d := .slot i) (st := s.store.put i v) trivial trivial
-    (by simpa using apart) _ h.size
+    (by simpa using apart) (by intro j hj eq; cases eq; exact free hj) _ h.size
   · intro a j x hx
     have hi := (Array.getElem?_eq_some_iff.mp hx).choose
     change j < s.store.mem[a.val].size at hi
@@ -210,12 +216,12 @@ theorem Image.put (h : Image e s m pending loan) (i : Slot g) (v : W)
       simp only [Store.put, Vector.getElem_set_ne i.isLt j.isLt ne]
       exact h.valid.other (d := .slot i) (c := .slot j) trivial trivial (by simp [Ne.symm eq]) (h.slot j clean)
 
-theorem Image.relax (h : Image e s m pending loan) (incl : ∀ x, pending x → rest x) :
-    Image e s m rest loan :=
+theorem Image.relax (h : Image e s m pending loan bank) (incl : ∀ x, pending x → rest x) :
+    Image e s m rest loan bank :=
   { h with slot := fun x clean => h.slot x (fun p => clean (incl x p)) }
 
-theorem Image.defer (h : Image e s m pending loan) {i : Slot g} (hi : pending i) (v : W) :
-    Image e { s with store := s.store.put i v } m pending loan := by
+theorem Image.defer (h : Image e s m pending loan bank) {i : Slot g} (hi : pending i) (v : W) :
+    Image e { s with store := s.store.put i v } m pending loan bank := by
   refine { h with slot := ?_ }
   intro j clean
   have ne : i.val ≠ j.val := fun eq => clean ((Fin.ext eq : i = j) ▸ hi)
@@ -224,7 +230,7 @@ theorem Image.defer (h : Image e s m pending loan) {i : Slot g} (hi : pending i)
 
 theorem Image.stash (h : Image e s m pending) {i : Slot g} (hi : pending i) (v : W) :
     Image e s (write m (e.addr (.slot i)) v) pending := by
-  have res := (h.put i v (by simp)).defer hi s.store.slot[i.val]
+  have res := (h.put i v (by simp) (by simp)).defer hi s.store.slot[i.val]
   simpa [Store.put] using res
 
 theorem Image.release (h : Image e s m pending loan) : Image e s m pending :=
@@ -233,7 +239,7 @@ theorem Image.release (h : Image e s m pending loan) : Image e s m pending :=
 /-- Writing a resident value restores this slot while preserving all other cells. -/
 theorem Image.flush (i : Slot g) (h : Image e s m (fun j => some i = some j ∨ rest j)) :
     Image e s (write m (e.addr (.slot i)) s.store.slot[i.val]) rest := by
-  have put := h.put i s.store.slot[i.val] (by simp)
+  have put := h.put i s.store.slot[i.val] (by simp) (by simp)
   simp only [Store.put, Vector.set_getElem_self] at put
   refine { put with slot := ?_ }
   intro j clean
@@ -246,10 +252,10 @@ def replace (s : State 64 g) (a : Buffer g) (i : Nat) (v : W) : State 64 g :=
   let buf := s.store.mem[a.val].setIfInBounds i v
   { s with store := { s.store with mem := s.store.mem.set a.val buf } }
 
-theorem Image.save (h : Image e s m pending loan) {a : Buffer g} {i : Nat} (perm : g.buffers.get a = .rw)
+theorem Image.save (h : Image e s m pending loan bank) {a : Buffer g} {i : Nat} (perm : g.buffers.get a = .rw)
     (bound : i < e.size a) (v : W) :
-    Image e (replace s a i v) (write m (e.addr (.elt a i)) v) pending loan := by
-  refine h.update (d := .elt a i) (st := (replace s a i v).store) bound perm (by simp) ?_ ?_ ?_
+    Image e (replace s a i v) (write m (e.addr (.elt a i)) v) pending loan bank := by
+  refine h.update (d := .elt a i) (st := (replace s a i v).store) bound perm (by simp) (by simp) ?_ ?_ ?_
   · intro j clean
     exact h.valid.other (d := .elt a i) bound trivial (by simp) (h.slot j clean)
   · intro b
@@ -278,9 +284,9 @@ theorem Image.save (h : Image e s m pending loan) {a : Buffer g} {i : Nat} (perm
       rw [h.size] at hj
       exact h.valid.other (d := .elt a i) bound hj (by simp [Ne.symm eq]) (h.data b j x hx)
 
-theorem Image.consume (h : Image e s m pending loan) {u : Fin (2 ^ 64)} {us : Tape 64}
+theorem Image.consume (h : Image e s m pending loan bank) {u : Fin (2 ^ 64)} {us : Tape 64}
     (ht : s.tape = u :: us) :
-    Image e { s with cursor := s.cursor+1, tape := us } m pending loan := by
+    Image e { s with cursor := s.cursor+1, tape := us } m pending loan bank := by
   refine { h with count := ?_, tape := ?_ }
   · have hc := h.count
     rw [ht, List.length_cons] at hc
@@ -291,8 +297,8 @@ theorem Image.consume (h : Image e s m pending loan) {u : Fin (2 ^ 64)} {us : Ta
     rw [show s.cursor + (i+1) = s.cursor + 1 + i by omega] at load
     exact load
 
-/-- During a loan the two original register values reside in the protected
-cells above. The other four callee-saved registers never change. -/
+/-- Model the descriptor in R12 and R13 while their original values reside
+in protected frame cells. `Held` separately accounts for the scalar registers. -/
 def Env.expected (e : Env g) : Option (Loan g) → MachineData
   | none => e.entry
   | some l => set (set e.entry .r12 (e.base l.buf)) .r13 (num (e.size l.buf))
@@ -312,8 +318,55 @@ def Cached (pin : Pins g) (e : Env g) (st : State 64 g) (t : MachineData) :=
   Mirrors pin.first pin.buffer (fun a => num (e.size a)) st (val t .r11) ∧
   Mirrors pin.second pin.buffer e.base st (val t .r10)
 
-def Inv (pin : Pins g) (e : Env g) (st : State 64 g) (s : MachineData) :=
-  Regs e st.cursor s pin.loan ∧ Image e st s.dmem pin.pending pin.loan ∧ Cached pin e st s
+/-- The extra four registers are accounted for separately by Held. -/
+def masked (e : Env g) (t : MachineData) :=
+  { t with regs := { t.regs with
+      r14 := e.entry.regs.r14, r15 := e.entry.regs.r15, rbx := e.entry.regs.rbx, rbp := e.entry.regs.rbp } }
+
+private def readHome (a b c d : UInt64) : Home → W
+  | .h14 => a.toBitVec
+  | .h15 => b.toBitVec
+  | .bx => c.toBitVec
+  | .bp => d.toBitVec
+
+def view (s : MachineData) := readHome s.regs.r14 s.regs.r15 s.regs.rbx s.regs.rbp
+
+theorem view_eq (t : MachineData) (r : Home) : view t r = val t r.reg := by cases r <;> rfl
+
+def Held (b : Bank g) (e : Env g) (st : State 64 g) (t : MachineData) :=
+  (∀ x r, (x, r) ∈ b → view t r = st.store.slot[x.val]) ∧
+  ∀ r, r ∉ b.map Prod.snd → view t r = view e.entry r
+
+def deferred (pin : Pins g) (b : Bank g) (i : Slot g) :=
+  pin.pending i ∨ i ∈ b.map Prod.fst
+
+def Active (pin : Pins g) (b : Bank g) (e : Env g) (st : State 64 g) (s : MachineData) :=
+  Regs e st.cursor (masked e s) pin.loan ∧ Image e st s.dmem (deferred pin b) pin.loan b ∧
+    Cached pin e st s ∧ Held b e st s
+
+abbrev Inv (pin : Pins g) (e : Env g) (st : State 64 g) (s : MachineData) :=
+  Active pin pin.bank e st s
+
+theorem Pins.compatible (pin : Pins g) : Compatible pin pin.bank := by
+  unfold Pins.bank
+  dsimp only
+  split
+  · assumption
+  · simp [Compatible]
+
+theorem bank_mem {i : Slot g} : i ∈ bank.map Prod.fst ↔ (bank.lookup i).isSome := by
+  simp
+
+theorem bank_hit {i : Slot g} {r : Home} (h : bank.lookup i = some r) : (i,r) ∈ bank := by
+  obtain ⟨_, _, eq, _⟩ := List.lookup_eq_some_iff.mp h
+  rw [eq]
+  exact List.mem_append_right _ List.mem_cons_self
+
+theorem Inv.extra {pin : Pins g} {t : MachineData} {i : Slot g} {r : Home}
+    (iv : Inv pin e s t) (h : pin.bank.lookup i = some r) :
+    val t r.reg = s.store.slot[i.val] := by
+  rw [← view_eq]
+  exact iv.2.2.2.1 i r (bank_hit h)
 
 theorem Inv.control {pin : Pins g} {t : MachineData} (h : Inv pin e s t)
     (ctrl : Control 64) :

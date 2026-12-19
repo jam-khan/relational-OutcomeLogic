@@ -53,7 +53,7 @@ private theorem read_fields {m : DataMem} {xs : List W} (h : Outputs e m 0 xs) :
   rw [Nat.zero_add] at hx
   exact read_ok hx
 
-private theorem read_arrays {m : DataMem} (h : Image e st m) :
+private theorem read_arrays {m : DataMem} {pending : Slot g → Prop} (h : Image e st m pending) :
     readArrays e m = st.store.mem.toArray := by
   unfold readArrays
   apply Array.ext
@@ -109,12 +109,23 @@ private theorem read_control {c : Control 64} {m : DataMem} (fit : TagsFit g)
     simp only [payload] at fields
     simp [read_fields fields]
 
-theorem Final.decode (h : Final e last s) (fit : TagsFit g)
+theorem Final.decode {scratch : Bool} (h : Final e last s scratch) (fit : TagsFit g)
     (ok : last.store.control.declared g true) : Compiler.decode e s = some last.result := by
   unfold Compiler.decode
   rw [h.code, h.cursor, read_control fit ok h.fields, read_arrays h.memory]
   simp only [num, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.memory.cursor_lt]
   rfl
+
+/-- The caller owns scratch slots but does not inspect their contents after
+a call. Checkpoint fields, faults, tape position and array effects are exact. -/
+theorem compileScratch_decode (plan : Plan) (name : String) (f : Entry 64 g)
+    [WellFormedLayout (compileWith plan name f true)]
+    (fit : TagsFit g) (init : Input e f st) (run : Exec f.body st last) :
+    CallSpec (compileWith plan name f true) (some name) e.ra (fun t => t = e.entry)
+      (fun _ t => Final e last t true ∧ decode e t = some last.result)
+      (by simp [compileWith, Kraken.Program.labels, mark]) :=
+  compileMode_spec true plan name f init run (fun _ ht =>
+    ⟨ht, ht.decode fit (f.exit_declared init.1 run)⟩)
 
 /-- A caller can recover the source `Result` from the registers and memory.
 The same call also obeys the preservation and framing clauses of `Final`. -/

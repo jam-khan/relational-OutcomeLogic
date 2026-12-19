@@ -42,6 +42,15 @@ def schedule_report(path):
         return json.loads((path / (name + ".json")).read_text())
 
     run, choices, scores = read("run"), read("comparison"), read("scores")
+    # Refit with the original exit contract on the same training split.
+    # Identify scratch recipes by their semantics, independently of names.
+    full = {}
+    if run.get("scratch") and (path / "schedules.json").is_file():
+        from optimize import choose
+        private = {(r["entry"], "sched_" + r["name"])
+                   for r in read("schedules") if r.get("scratch")}
+        full = {e: choose({p: v for p, v in rows.items() if (e, p) not in private})
+                for e, rows in scores.items()}
     n = run["rounds_per_split"]
     elapsed = {}
     with gzip.open(path / "rounds.csv.gz", "rt") as file:
@@ -52,7 +61,7 @@ def schedule_report(path):
             elapsed[key] = int(r["elapsed_ns"])
     print(f'{run["timing"]}, {n} held-out rounds, control {run.get("control", "fixed")}')
     print("entry           control/pick  baseline/pick  pick/clang  selected bytes")
-    totals, size = [], 0
+    totals, size, stages = [], 0, []
     for entry, result in choices.items():
         pick = result["selected"]
 
@@ -67,8 +76,19 @@ def schedule_report(path):
         size += count
         totals.append(row)
         print(f"{entry:15} {row[0]:12.3f} {row[1]:14.3f} {row[2]:11.3f} {count:15}")
+        if full:
+            p = full[entry]
+            stages.append((ratio(result["control"], p), ratio(p, pick),
+                           ratio(p, "clang"), scores[entry][p]["bytes"]))
     a, b, c = map(geometric_mean, zip(*totals))
     print(f"{'geomean':15} {a:12.3f} {b:14.3f} {c:11.3f} {size:15} total")
+    if stages:
+        print("\nentry           control/full      full/pick  full/clang      full bytes")
+        for entry, (a, b, c, count) in zip(choices, stages):
+            print(f"{entry:15} {a:12.3f} {b:14.3f} {c:11.3f} {count:15}")
+        x, y, z, sizes = zip(*stages)
+        a, b, c = map(geometric_mean, (x, y, z))
+        print(f"{'geomean':15} {a:12.3f} {b:14.3f} {c:11.3f} {sum(sizes):15} total")
 
 
 def main():

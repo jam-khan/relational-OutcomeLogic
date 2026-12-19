@@ -12,7 +12,10 @@ structure Recipe where
   entry : String
   name : String
   steps : List (List String)
+  scratch? : Option Bool := none
   deriving FromJson, ToJson
+
+def Recipe.scratch (r : Recipe) := r.scratch?.getD false
 
 private def number (s : String) : Except String Nat := do
   let some i := s.toNat? | throw s!"expected an unsigned slot or occurrence, got '{s}'"
@@ -47,6 +50,7 @@ def parseCommand : List String → Except String Command
   | ["dead", key] => pure (.edit key .dead)
   | ["hoist", key] => pure (.edit key .hoist)
   | ["forward", key] => pure (.edit key .forward)
+  | ["registers", count] => do return .registers (← number count)
   | ["allocate"] => pure .allocate
   | ["allocate", key] => pure (.allocateAt key)
   | ["allocate-loops"] => pure .allocateLoops
@@ -86,7 +90,7 @@ def inspectTree {g : Lang.Shape} (tree : Code g) : Json := Id.run do
       ("path", toJson (pathString p)), ("find", queries),
       ("roles", Json.mkObj ((roles c).map fun (r, i) => (r, toJson i))),
       ("liveIn", toJson before), ("liveOut", toJson after),
-      ("allocation", toJson (allocateSlots c)),
+      ("allocation", toJson (allocateSlots c)), ("extended", toJson (allocateSlots c [] 6)),
       ("reads", toJson info.reads), ("writes", toJson info.writes),
       ("loads", toJson info.loads), ("stores", toJson info.stores),
       ("tape", toJson info.tape), ("mayFault", toJson info.fault),

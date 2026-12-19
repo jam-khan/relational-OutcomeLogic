@@ -237,7 +237,7 @@ private def frameImage (k : Kernel) (c : Trial) :=
   slots ++ sizes ++ ptrs ++ List.replicate (2 * budget k.entry.body) top
 
 private def checkCompiled (k : Kernel) (c : Trial) (plan : Plan := .fast)
-    (target : Entry 64 k.shape := k.entry) : Except String (Result 64) := do
+    (target : Entry 64 k.shape := k.entry) (scratch : Bool := false) : Except String (Result 64) := do
   let some st := start k.shape (c.args.map UInt64.toBitVec)
       (c.buffers.map (fun xs => (xs.map UInt64.toBitVec).toArray)).toArray
       (c.tape.map (fun x => x.toBitVec.toFin)) | throw "invalid source arguments"
@@ -248,7 +248,7 @@ private def checkCompiled (k : Kernel) (c : Trial) (plan : Plan := .fast)
   let env : Env k.shape := {
     entry := init, ra := ra.toInt64, size := fun a => (c.buffers.getD a.val []).length,
     base := fun a => (buf a.val).toBitVec, cap := budget k.entry.body }
-  let prog := compileWith plan (symbol k) target
+  let prog := compileWith plan (symbol k) target scratch
   let layout ← checkedLayout prog
   let t ← execute (layout.toLayout.apply prog) (symbol k) init
   unless decode env t == some r do
@@ -260,7 +260,8 @@ private def checkCompiled (k : Kernel) (c : Trial) (plan : Plan := .fast)
     expected := words expected (buf i) (xs.toList.map UInt64.ofBitVec)
   let mut target := frame.toArray
   for x in last.store.slot.toArray, i in [:k.shape.slots] do
-    target := target.set! i (.ofBitVec x)
+    let value ← if scratch then wordAt t.dmem i else pure (.ofBitVec x)
+    target := target.set! i value
   for i in [:budget k.entry.body] do
     let pos := outPos k.shape i
     if let some v := (payload r.control)[i]? then target := target.set! pos (.ofBitVec v)
@@ -348,15 +349,16 @@ private def aliasSelect : Entry 64 stressShape where
     done "OK" [.slot i%0, .slot i%1]]
   checked := by rfl
 
--- Start with a valid index. The read can stop, the arithmetic can fault,
--- and the branch may invalidate the bound before the load.
+-- The first multiply's outputs are overwritten or private at every exit.
+-- The read can stop, arithmetic can fault, and the index may change.
 private def exitShape : Shape :=
   { slots := 4, args := 1, buffers := [.ro], results := [("OK", 2), ("Other", 0)],
     requests := [("More", 1)] }
 
 private def exits : Entry 64 exitShape where
   body := .branch (.lt (.slot i%0) (.len i%0))
-    (block [.op (.set i%1 (.lit 17)), .read i%2 "More" [.slot i%1],
+    (block [.op (.set i%1 (.lit 17)), .op (.set i%2 (.lit 42)),
+      .op (.mulWide i%3 i%2 (.slot i%2) (.slot i%1)), .read i%2 "More" [.slot i%1],
       .op (.ctz i%3 (.slot i%2)), .op (.divRem i%1 i%2 (.slot i%1) (.slot i%3)),
       .branch (.lt (.lit 1) (.slot i%3)) (.op (.set i%0 (.lit 8))) (.op .skip),
       .op (.load i%2 i%0 (.slot i%0)), done "OK" [.slot i%1, .slot i%2]])
@@ -391,8 +393,34 @@ private def checkTemporaries : IO Unit := do
   if (lower 127).contains spill || !(lower 128).contains spill then
     throw (IO.userError "incorrect RCX lifetime or missing spill fallback")
 
+-- Every saved register is in use, including the two descriptor loans.
+-- Change all the homes on entry to the second loop and inside its body.
+private def checkBank : IO Unit := do
+  let k := kernel "bank" Tuned.mulShuffle
+    ([[], [0], [top], [0,top,top], List.replicate 16 top].map fun tape =>
+      {args := [1], tape, buffers := [(List.range 10).map Nat.toUInt64]})
+  let fused : Passes := { temps := true, foldInputs := true, reorder := true }
+  let full : Plan := {
+    cache := some 0, second := some 1, extra := [2,3,4,5],
+    buffer := some 0, writeBack := true, guarded := true, propagate := true,
+    outer := fused, loops := fused }
+  let regions := { full with
+    allocations := [("a", [5,4,3,2,1,0]), ("ba", [0,1,4,5,6,7]), ("baa", [7,6,5,4,1,0])] }
+  let pruned := (Kuno.Schedule.eliminate k.entry).entry
+  unless (compileWith full "bank" pruned true).length < (compileWith full "bank" k.entry).length do
+    throw (IO.userError "scratch exit did not remove any instructions")
+  for plan in [full, regions, {full with extra := [0, 3]}, {full with extra := [3, 3]}] do
+    for c in k.trials do
+      let _ ← IO.ofExcept (checkCompiled k c plan)
+      let _ ← IO.ofExcept (checkCompiled k c plan pruned true)
+
 private def checkOptimizations : IO Unit := do
   checkTemporaries
+  checkBank
+  let a ← IO.ofExcept (Kuno.Schedule.run exits [])
+  let mul := ins (.mul (reg .rcx))
+  unless (a.code "exits").contains mul && !(a.scratchCode "exits").contains mul do
+    throw (IO.userError "the dead multiply should disappear only on the scratch path")
   let tests := [kernel "alias_select" aliasSelect
       ([0, 9, 10, top].map fun x => {args := [x], buffers := [[], []]}),
     kernel "reindex" reindex
@@ -409,10 +437,13 @@ private def checkOptimizations : IO Unit := do
     { wb with allocations := [("a", [1,2]), ("ab", [0,1]), ("abb", [2,3])] },
     { both with allocations := [("a", [1,2]), ("ab", [0]), ("abb", [2,3])] }]
   for k in tests do
+    let pruned := (Kuno.Schedule.eliminate k.entry).entry
+    let wide := { both with extra := [2,3], outer := fused, loops := fused }
     for c in k.trials do
+      let _ ← IO.ofExcept (checkCompiled k c wide pruned true)
       for candidate in plans do
         let _ ← IO.ofExcept (checkCompiled k c candidate)
-  IO.println "Checked write-back on returns, requests, faults, aliases and regional reallocations"
+  IO.println "Checked full and scratch exits, requests, faults, aliases and regional reallocations"
 
 private def zeroCount : Entry 64 drawSig where
   body := .seq (.op (.ctz i%2 (.slot i%0))) (.op (.ret "Sample" [.slot i%2]))
@@ -425,6 +456,9 @@ private def zeroCount : Entry 64 drawSig where
 #guard (({ cache := some 0, second := some 0, buffer := some 0, writeBack := true } : Plan).allocate stressShape).loan.isNone
 #guard ({ cache := some 2 } : Plan).pinned stressShape == none
 #guard ({ cache := some 1 } : Plan).pinned stressShape == some (i%1)
+#guard (({ cache := some 0, extra := [0,1] } : Plan).allocate stressShape).bank.isEmpty
+#guard (({ extra := [1,1] } : Plan).allocate stressShape).bank.isEmpty
+#guard (({ extra := [2,3] } : Plan).allocate stressShape).bank.isEmpty
 
 private def probes := [
   kernel "stress" stress ([0, 1, 2, 3].map fun x =>
@@ -542,11 +576,12 @@ private def schedules (file : String) : IO Unit := do
     seen := (r.entry, id) :: seen
     let a ← IO.ofExcept ((r.script >>= Kuno.Schedule.run k.entry).mapError fun msg =>
       s!"{r.entry}/{id}: {msg}")
-    let prog := a.code (symbol k)
+    let target := if r.scratch then (eliminate a.entry).entry else a.entry
+    let prog := compileWith a.plan (symbol k) target r.scratch
     let _ ← IO.ofExcept (checkedLayout prog)
     -- The comparison uses the unmodified source entry and caller frame.
     for c in k.trials do
-      let _ ← IO.ofExcept ((checkCompiled k c a.plan a.entry).mapError fun msg =>
+      let _ ← IO.ofExcept ((checkCompiled k c a.plan target r.scratch).mapError fun msg =>
         s!"{r.entry}/{id} on {repr c}: {msg}")
     rows := rows.push (Json.mkObj [
       ("entry", toJson r.entry), ("id", toJson id), ("steps", toJson r.steps),
@@ -554,6 +589,7 @@ private def schedules (file : String) : IO Unit := do
       ("writeBack", toJson a.plan.writeBack), ("buffer", toJson a.plan.buffer),
       ("propagate", toJson a.plan.propagate),
       ("select", toJson a.plan.select), ("cache", toJson a.plan.cache), ("second", toJson a.plan.second),
+      ("extra", toJson a.plan.extra), ("scratch", toJson r.scratch),
       ("cases", toJson k.trials.length), ("assembly", toJson (toATT prog))])
   IO.println (Json.compress (.arr rows))
 

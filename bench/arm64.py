@@ -5,7 +5,8 @@ import sys
 
 REG = {"%rdi": "x0", "%rsi": "x1", "%rdx": "x2", "%rax": "x3", "%rcx": "x4",
        "%r8": "x5", "%r9": "x6", "%r10": "x7", "%r11": "x9",
-       "%r12": "x19", "%r13": "x20"}
+       "%r12": "x19", "%r13": "x20", "%r14": "x21", "%r15": "x22",
+       "%rbx": "x23", "%rbp": "x24"}
 INDEX = {"(%rsi,%r9,8)": "[x1,x6,lsl #3]", "(%r10,%rax,8)": "[x7,x3,lsl #3]",
          "(%rdx,%rax,8)": "[x2,x3,lsl #3]", "(%r12,%rax,8)": "[x19,x3,lsl #3]"}
 BRANCH = {"jb": "b.lo", "jae": "b.hs", "je": "b.eq", "jne": "b.ne", "jmp": "b"}

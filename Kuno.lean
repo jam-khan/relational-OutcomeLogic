@@ -15,7 +15,9 @@ import Kuno.X64.Vector
 `Kuno.Compiler.compile_decode` proves per-tape correctness of generated code.
 `Kuno.Compiler.rank_fused` connects a source rewrite to two compiled functions
 and their common finite law. `Kuno.Schedule.Artifact.correct` lifts a schedule
-to the original ABI. `Kuno.Schedule.Pack.compiled` permits a different cursor
+to the original ABI. `Kuno.Schedule.Artifact.scratch_correct` preserves the
+decoded result while allowing private scalar slots to differ on exit.
+`Kuno.Schedule.Pack.compiled` permits a different cursor
 under an explicit distributional contract. The proofs below concern the
 independent hand translations.
 

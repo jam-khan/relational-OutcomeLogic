@@ -203,6 +203,7 @@ def main():
     source.add_argument("--object", type=Path, help="an already built 11-entry Kuno object")
     parser.add_argument("--output", type=Path, default=BUILD / "assembly")
     parser.add_argument("--trace", action="store_true", help="trace and check both objects in Unicorn")
+    parser.add_argument("--scratch", action="store_true", help="accept scratch-mode recipes during replay")
     parser.add_argument("--mca", nargs="?", const="llvm-mca", metavar="EXE",
                         help="also model traced paths with LLVM-MCA")
     parser.add_argument("--cpus", nargs="+", default=["skylake", "znver3"])
@@ -222,6 +223,7 @@ def main():
     if not args.object:
         selection = (args.selection or DEFAULT).resolve()
         subprocess.run([sys.executable, HERE / "optimize.py", "--apply", selection,
+                        *(["--scratch"] if args.scratch else []),
                         "--output", out / "replay"], check=True)
         args.object = out / "replay/selected.o"
         files += [selection, HERE / "optimize.py", BUILD / "kuno-plans.jsonl"]

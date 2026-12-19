@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "sched_p97_global",
+  "cached_bound": "sched_p910_fold",
+  "gcc_pair": "sched_p97_global",
+  "mul_pair": "slot1",
+  "gcc_shuffle": "sched_p910c_global4",
+  "mul_shuffle": "sched_p910c_global6",
+  "weighted": "sched_p910c_global6",
+  "inverse": "sched_p910_fold",
+  "speculative": "sched_p910c_hot",
+  "spec_cdf": "sched_p910c_global4",
+  "spec_reuse": "sched_p910c_global4"
+}

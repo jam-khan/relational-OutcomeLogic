@@ -155,6 +155,45 @@ private def checkAllocation : IO Unit := do
   bad (Kuno.Schedule.run weighted [.buffer 0, .buffer 0]) "already cached"
   bad (Kuno.Schedule.run weighted [.pin 1, .buffer 0, .pin 2]) "needs write-back"
   bad (Kuno.Schedule.run weighted [.find "set" "set" 0, .allocateAt "set"]) "loop"
+  bad (Kuno.Schedule.run weighted [.registers 7]) "2 to 6"
+  bad (Kuno.Schedule.run weighted [.registers 1]) "2 to 6"
+  bad (Kuno.Schedule.run weighted [.registers 4, .pin 0, .pin 1, .pin 2, .registers 2]) "room"
+  let cmd ← IO.ofExcept (parseCommand ["registers", "6"])
+  let wide ← IO.ofExcept (Kuno.Schedule.run Tuned.mulShuffle
+    [cmd, .pin 0, .pin 1, .pin 2, .pin 3, .pin 4, .pin 5, .buffer 0, .allocateLoops])
+  let pin := wide.plan.allocate gccShuffleSig
+  unless pin.loan.isSome && pin.bank.length == 4 && wide.plan.extra == [2,3,4,5] &&
+      wide.plan.allocations.any (fun (_, xs) => xs.length > 2) do
+    throw (IO.userError "wider allocation missed the descriptor or a loop")
+
+-- Only the pure writes to y and the unused multiply can disappear. The
+-- last two operations may still fault even though their results are dead.
+private def deadTrial : Entry 64 { trialShape with requests := [("More", 1)] } where
+  body := block [
+    .op (.set y (.lit 42)), .op (.mulWide x y (.slot i) (.slot y)),
+    .op (.set x (.lit 3)),
+    .loop (.lt (.slot i) (.lit 2)) (block [
+      .op (.set y (.lit 88)), .op (.set x (.add (.slot x) (.slot i))),
+      .op (.set i (.add (.slot i) (.lit 1)))]),
+    .read y "More" [.slot x], .op (.load y a (.slot y)),
+    .op (.divRem i y (.slot x) (.slot y)), done "OK" [.slot x]]
+  checked := by rfl
+
+private def checkDead : IO Unit := do
+  let trimmed := (eliminate deadTrial).entry
+  let kinds := (walk [] trimmed.body).map fun (_, c) => kind c
+  unless kinds.count "set" == 3 && kinds.count "skip" == 3 && !kinds.contains "mulWide" &&
+      ["read", "load", "divRem"].all kinds.contains do
+    throw (IO.userError s!"unexpected dead scalar elimination {kinds}")
+  for j in [0,1,2] do
+    for tape in [[], [0], [1], [2]] do
+      let before := deadTrial.run 64 [j] tape #[#[0, 7]]
+      unless before.isSome && trimmed.run 64 [j] tape #[#[0, 7]] == before do
+        throw (IO.userError "pruning changed a checkpoint, loop result or fault")
+  let oneArm : Code trialShape := .seq (.op (.mulWide x y (.slot i) (.lit 3)))
+    (.branch (.eq (.slot i) (.lit 0)) (done "OK" [.lit 0]) (done "OK" [.slot y]))
+  unless (walk [] (prune oneArm [])).any (fun (_, c) => kind c == "mulWide") do
+    throw (IO.userError "dropped an output used by one arm")
 
 private def checkLaw : IO Unit := do
   bad (Pack.select 2 true []) "public cursor"
@@ -177,5 +216,6 @@ def main : IO Unit := do
   checkLegality
   checkEdits
   checkAllocation
+  checkDead
   checkLaw
-  IO.println "Schedules checked: cursors, data flow, motion, guarded edits, faults and packing"
+  IO.println "Schedules checked: cursors, data flow, allocation, dead writes, motion, faults and packing"

@@ -166,8 +166,8 @@ theorem Span.op {a : Op 64 g} {fact : Guard g}
     intro t ht out _
     exact hr.leave (ht.control (.done k (es.map (Expr.eval st.store)))) rfl out (by simpa [payload] using hd.1) next
 
-theorem Image.cursor_lt {m : DataMem} {pending : Slot g → Prop} {loan : Option (Loan g)}
-    (h : Image e st m pending loan) : st.cursor < 2 ^ 64 := by
+theorem Image.cursor_lt {m : DataMem} {pending : Slot g → Prop} {loan : Option (Loan g)} {bank : Bank g}
+    (h : Image e st m pending loan bank) : st.cursor < 2 ^ 64 := by
   have hc := h.count
   have hl : e.count < 2 ^ 64 := (val e.entry .rdx).isLt
   omega
@@ -179,8 +179,9 @@ theorem Span.read {x : Slot g} {tag : String} {es : List (Expr 64 g)}
   obtain ⟨_, h, hp⟩ := h.cut
   obtain ⟨_, h, hi⟩ := h.cut
   obtain ⟨_, hc, hf⟩ := h.cut
+  have cur : val s .r9 = num st.cursor := iv.1.2.2.2.1
   have cmp : (val s .r9).ult (val s .r8) = decide (st.cursor < e.count) := by
-    rw [iv.1.2.2.2.1, iv.1.2.2.1, BitVec.ult_eq_decide, BitVec.toNat_ofNat,
+    rw [cur, show val s .r8 = val e.entry .rdx from iv.1.2.2.1, BitVec.ult_eq_decide, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt iv.2.1.cursor_lt]
     rfl
   have total := iv.2.1.count
@@ -196,13 +197,13 @@ theorem Span.read {x : Slot g} {tag : String} {es : List (Expr 64 g)}
       have fetch := iv.2.1.tape 0 word (by rw [ht]; rfl)
       refine hf.fetch (x := .ofFin word) ?_ ?_
       · change Has s.dmem (index (val s .rsi) (val s .r9)) _
-        rw [iv.1.2.1, iv.1.2.2.2.1]
+        rw [show val s .rsi = val e.entry .rsi from iv.1.2.1, cur]
         exact fetch
       apply hi.inc
       intro flags
       refine hp.assign (x := x) (e := e) (st := { st with cursor := st.cursor+1, tape := us })
         (v := .ofFin word) ?_ rfl ?_
-      · obtain ⟨d, t, c, cur, sp, dir, saved⟩ := iv.1
+      · obtain ⟨d, t, c, _, sp, dir, saved⟩ := iv.1
         refine ⟨⟨d, t, c,?_, sp, dir, saved⟩, iv.2.1.consume ht, iv.2.2⟩
         change val s .r9 + 1 = num (st.cursor+1)
         rw [cur]
