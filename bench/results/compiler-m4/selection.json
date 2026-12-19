@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "direct",
+  "cached_bound": "slot0",
+  "gcc_pair": "slot4",
+  "mul_pair": "slot0",
+  "gcc_shuffle": "slot0",
+  "mul_shuffle": "slot0",
+  "weighted": "slot5",
+  "inverse": "fast",
+  "speculative": "slot2",
+  "spec_cdf": "slot5",
+  "spec_reuse": "slot5"
+}

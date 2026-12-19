@@ -1,0 +1,70 @@
+import Kuno.Schedule.Program
+import Lean.Data.Json
+
+/-! A data-only interchange format. Agents can generate a list of steps in
+any language. Parsing never evaluates external Lean, Python or assembly. -/
+
+namespace Kuno.Schedule
+open Lean
+open Kuno.Compiler
+
+structure Recipe where
+  entry : String
+  name : String
+  steps : List (List String)
+  deriving FromJson, ToJson
+
+private def number (s : String) : Except String Nat := do
+  let some i := s.toNat? | throw s!"expected an unsigned slot or occurrence, got '{s}'"
+  return i
+
+private def passes : String → Except String Passes
+  | "fast" => pure {}
+  | "baseline" => pure Plan.baseline.outer
+  | "branch" => pure { direct := false }
+  | "direct" => pure { fallthrough := false }
+  | s => throw s!"unknown lowering '{s}'"
+
+def parseCommand : List String → Except String Command
+  | ["find", key, pattern] => pure (.find key pattern 0)
+  | ["find", key, pattern, nth] => do return .find key pattern (← number nth)
+  | ["peel", key] => pure (.edit key .peel)
+  | ["unroll", key] => pure (.edit key .unroll)
+  | ["group", key] => pure (.edit key .group)
+  | ["swap", key] => pure (.edit key .swap)
+  | ["forward", key] => pure (.edit key .forward)
+  | ["pin", i] => do return .pin (← number i)
+  | ["promote", key, role] => pure (.promote key role)
+  | ["lower", key, opt] => do return .lower key (← passes opt)
+  | ["defaults", outer, loops] => do return .defaults (← passes outer) (← passes loops)
+  | args => throw s!"unknown command or incorrect arity: {args}"
+
+def Recipe.script (r : Recipe) : Except String Script := do
+  unless !r.name.isEmpty && r.name.length ≤ 64 &&
+      r.name.toList.all (fun c => c.isAlphanum || c == '_') do
+    throw "use 1–64 letters, digits or underscores for a schedule name"
+  let mut result := []
+  for step in r.steps, i in [:r.steps.length] do
+    let cmd ← (parseCommand step).mapError fun err => s!"step {i}: {err}"
+    result := cmd :: result
+  return result.reverse
+
+/-- Preorder indices distinguish occurrences with the same pattern. -/
+def inspectTree {g : Lang.Shape} (tree : Code g) : Json := Id.run do
+  let mut rows := #[]
+  let mut counts : List String := []
+  for (p, c) in walk [] tree do
+    let info := effects c
+    let patterns := [kind c] ++ if (searchRoles c).isSome then ["search"] else []
+    let queries := Json.mkObj (patterns.map fun pat => (pat, toJson (counts.count pat)))
+    counts := patterns ++ counts
+    rows := rows.push (Json.mkObj [
+      ("path", toJson (pathString p)), ("find", queries),
+      ("roles", Json.mkObj ((roles c).map fun (r, i) => (r, toJson i))),
+      ("reads", toJson info.reads), ("writes", toJson info.writes),
+      ("loads", toJson info.loads), ("stores", toJson info.stores),
+      ("tape", toJson info.tape), ("mayFault", toJson info.fault),
+      ("mayExit", toJson info.exits)])
+  return .arr rows
+
+end Kuno.Schedule

@@ -118,26 +118,36 @@ theorem Final.decode (h : Final e last s) (fit : TagsFit g)
 
 /-- A caller can recover the source `Result` from the registers and memory.
 The same call also obeys the preservation and framing clauses of `Final`. -/
+theorem compileWith_decode (plan : Plan) (name : String) (f : Entry 64 g)
+    [WellFormedLayout (compileWith plan name f)]
+    (fit : TagsFit g) (init : Input e f st) (run : Exec f.body st last) :
+    CallSpec (compileWith plan name f) (some name) e.ra (fun t => t = e.entry)
+      (fun _ t => Final e last t ∧ decode e t = some last.result)
+      (by simp [compileWith, Kraken.Program.labels, mark]) := by
+  exact compileWith_spec plan name f init run (fun _ ht =>
+    ⟨ht, ht.decode fit (f.exit_declared init.1 run)⟩)
+
+/-- The standard lowering specializes the plan-independent decoding theorem. -/
 theorem compile_decode (name : String) (f : Entry 64 g) [WellFormedLayout (compile name f)]
     (fit : TagsFit g) (init : Input e f st) (run : Exec f.body st last) :
     CallSpec (compile name f) (some name) e.ra (fun t => t = e.entry)
       (fun _ t => Final e last t ∧ decode e t = some last.result)
-      (by simp [compile, Kraken.Program.labels, mark]) := by
-  exact compile_spec name f init run (fun _ ht =>
-    ⟨ht, ht.decode fit (f.exit_declared init.1 run)⟩)
+      (by simp [compile, compileWith, Kraken.Program.labels, mark]) :=
+  compileWith_decode .fast name f fit init run
 
-/-- The generated function implements an observable answer. Each caller may
+/-- All lowering plans implement the same observable answer. Each caller may
 choose different addresses, workspace capacity and valid instruction layout. -/
 def Implements (f : Entry 64 g) (st : State 64 g) (r : Result 64) : Prop :=
-  ∀ (name : String) [WellFormedLayout (compile name f)] (e : Env g), Input e f st →
-    CallSpec (compile name f) (some name) e.ra (fun t => t = e.entry)
+  ∀ (plan : Plan) (name : String) [WellFormedLayout (compileWith plan name f)]
+    (e : Env g), Input e f st →
+    CallSpec (compileWith plan name f) (some name) e.ra (fun t => t = e.entry)
       (fun _ t => decode e t = some r)
-      (by simp [compile, Kraken.Program.labels, mark])
+      (by simp [compileWith, Kraken.Program.labels, mark])
 
 theorem implements_of_exec (f : Entry 64 g) (fit : TagsFit g) (run : Exec f.body st last) :
     Implements f st last.result := by
-  intro name layout e init
-  exact compile_spec name f init run (fun _ ht => ht.decode fit (f.exit_declared init.1 run))
+  intro plan name layout e init
+  exact compileWith_spec plan name f init run (fun _ ht => ht.decode fit (f.exit_declared init.1 run))
 
 theorem implements_of_run {args : List W} {xs : Tape 64} {mem : Array (Array W)}
     {fuel : Nat} {r : Result 64} (f : Entry 64 g) (fit : TagsFit g)

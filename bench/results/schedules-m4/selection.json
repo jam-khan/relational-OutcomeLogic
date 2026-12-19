@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "direct",
+  "cached_bound": "direct",
+  "gcc_pair": "fast",
+  "mul_pair": "slot3",
+  "gcc_shuffle": "sched_index_2",
+  "mul_shuffle": "sched_index_6",
+  "weighted": "slot5",
+  "inverse": "fast",
+  "speculative": "sched_scan",
+  "spec_cdf": "sched_mid_pivot",
+  "spec_reuse": "sched_mid_pivot"
+}

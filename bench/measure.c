@@ -36,6 +36,15 @@ typedef struct {
 
 #define VARIANT(name, fn, plan, id) {name, fn, plan, KUNO_GEN_##id##_OUTPUT, \
     KUNO_GEN_##id##_SIZES, KUNO_GEN_##id##_PTRS}
+#ifdef KUNO_SEARCH
+typedef struct {
+    const char *entry;
+    enum Kind kind;
+    const Variant *variants;
+    unsigned count;
+} Group;
+#include "candidates.h"
+#else
 #define BOTH(ref, id, opt, oid) \
     VARIANT("kuno", kuno_gen_##ref, ORIGINAL, id), VARIANT("c", c_##ref, ORIGINAL, id), \
     VARIANT("tuned", kuno_gen_##opt, TUNED, oid), VARIANT("hand", c_##opt, TUNED, oid)
@@ -63,6 +72,8 @@ static const Variant variants[][MAX_VARIANTS] = {
               VARIANT("hand_reuse", c_spec_reuse, REUSE, SPEC_REUSE),
               VARIANT("lazy", c_spec_cdf, LAZY, SPEC_CDF) REG(spec_cdf, SPEC_CDF) REG_REUSE}
 };
+
+#endif
 
 enum { CALLS = 131072, MAX_ROWS = 32768, CAP = 4 * CALLS };
 static Word tape[CAP], ids[MAX_ROWS], q[MAX_ROWS], p[MAX_ROWS], table[4 * MAX_ROWS];
@@ -175,13 +186,49 @@ static Sample run(const Work *w, const Variant *v, Word calls, Word limit, Word 
     return (Sample){used, hash, elapsed};
 }
 
+static Word repetitions(const Work *w) {
+    if (w->kind == SHUFFLE) return CALLS / w->a;
+    if (w->kind == SPEC && w->a > 64) return (64 * CALLS) / w->a;
+    return CALLS;
+}
+
+#ifdef KUNO_SEARCH
+// Every variant in a group implements the same entry and uses the same inputs.
+static void compare(const Work *w, const Group *g, unsigned rounds) {
+    const Variant *vs = g->variants;
+    unsigned count = g->count;
+    Word calls = repetitions(w);
+    setup(w, 1);
+    for (unsigned round = 0; round < rounds; ++round) {
+        Word seed = mix(80000 + round);
+        fill(seed, CAP, 1);
+        Sample ref = run(w, vs, calls, CAP, seed, 0);
+        for (unsigned j = 0; j < count; ++j) {
+            unsigned i = (round + ((round / count) % 2 ? count-j : j)) % count;
+            Sample s = run(w, vs + i, calls, ref.used, seed, 0);
+            require(s.hash == ref.hash && s.used == ref.used, "compiler plan mismatch");
+            printf("%s,%s,%s,%u,%u,%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%016" PRIx64 "\n",
+                   g->entry, w->name, vs[i].name, round, j, calls, s.used, s.elapsed, s.hash);
+        }
+    }
+}
+
+int main(int argc, char **argv) {
+    int rounds = argc == 2 ? atoi(argv[1]) : 0;
+    require(rounds >= 2 && rounds <= 2000, "expected 2 to 2000 rounds");
+    puts("entry,workload,plan,round,position,calls,words,elapsed_ns,checksum");
+    for (unsigned k = 0; k < sizeof(groups)/sizeof(*groups); ++k)
+        for (unsigned i = 0; i < sizeof(workloads)/sizeof(*workloads); ++i)
+            if (workloads[i].kind == groups[k].kind)
+                compare(workloads + i, groups + k, rounds);
+    return 0;
+}
+#else
 static void measure(const Work *w, unsigned rounds) {
     const Variant *vs = variants[w->kind];
     unsigned count = 0;
     while (count < MAX_VARIANTS && vs[count].call) ++count;
-    Word calls = CALLS;
-    if (w->kind == SHUFFLE) calls = CALLS / w->a;
-    if (w->kind == SPEC && w->a > 64) calls = (64 * CALLS) / w->a;
+    Word calls = repetitions(w);
     Word builds = w->kind == BOUND ? CALLS : CALLS / w->a;
     unsigned costs[] = {0, 1, 8};
     for (unsigned round = 0; round < rounds; ++round) {
@@ -224,3 +271,4 @@ int main(int argc, char **argv) {
         measure(workloads + i, rounds);
     return 0;
 }
+#endif

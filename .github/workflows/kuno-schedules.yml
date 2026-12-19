@@ -1,0 +1,37 @@
+name: Kuno x86-64 schedule measurements
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+      - name: Check proofs, generate code and run the paired comparison
+        run: |
+          ./scripts/check.sh
+          out=.lake/build/native-schedules
+          mkdir -p "$out"
+          lscpu > "$out/cpu.txt"
+          python3 bench/schedules.py > "$out/schedules.json"
+          python3 bench/optimize.py --native-x64 --rounds 32 \
+            --schedules "$out/schedules.json" --output "$out"
+          python3 bench/optimize.py --apply "$out/selection.json" --output "$out/replay"
+          cmp "$out/selected.o" "$out/replay/selected.o"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kuno-native-x64
+          include-hidden-files: true
+          path: |
+            .lake/build/native-schedules/*.json
+            .lake/build/native-schedules/rounds.csv.gz
+            .lake/build/native-schedules/cpu.txt
+            .lake/build/native-schedules/selected.S
+            .lake/build/native-schedules/selected.o
+            .lake/build/kuno-ports.h

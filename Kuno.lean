@@ -3,6 +3,8 @@ import Kuno.Compiler.Law
 import Kuno.Compiler.Speculative
 import Kuno.Lang.Tuned
 import Kuno.Recycle
+import Kuno.Schedule.Pack
+import Kuno.Schedule.Recipe
 import Kuno.X64.Batch
 import Kuno.X64.Recycle
 
@@ -11,8 +13,10 @@ import Kuno.X64.Recycle
 
 `Kuno.Compiler.compile_decode` proves per-tape correctness of generated code.
 `Kuno.Compiler.rank_fused` connects a source rewrite to two compiled functions
-and their common finite law. The proofs below concern the independent hand
-translations.
+and their common finite law. `Kuno.Schedule.Artifact.correct` lifts a schedule
+to the original ABI. `Kuno.Schedule.Pack.compiled` permits a different cursor
+under an explicit distributional contract. The proofs below concern the
+independent hand translations.
 
 The observer sees an integer, or a pair encoded by its mixed-radix rank,
 and can distinguish exhaustion. The machine contract also fixes the cursor

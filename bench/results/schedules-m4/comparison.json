@@ -1,0 +1,108 @@
+{
+  "gcc_bound": {
+    "control": "direct",
+    "selected": "direct",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "cached_bound": {
+    "control": "direct",
+    "selected": "direct",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_pair": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "mul_pair": {
+    "control": "slot3",
+    "selected": "slot3",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_shuffle": {
+    "control": "slot0",
+    "selected": "sched_index_2",
+    "workloads": {
+      "shuffle_1024": 1.0461897551031822,
+      "shuffle_31": 1.0851769062742025,
+      "shuffle_32768": 1.0239951586415814
+    },
+    "speedup": 1.0514847290419997
+  },
+  "mul_shuffle": {
+    "control": "slot0",
+    "selected": "sched_index_6",
+    "workloads": {
+      "shuffle_1024": 1.0391271315178567,
+      "shuffle_31": 1.0351157732078533,
+      "shuffle_32768": 1.0322420026418158
+    },
+    "speedup": 1.0354911207826278
+  },
+  "weighted": {
+    "control": "slot5",
+    "selected": "slot5",
+    "workloads": {
+      "weighted_16384": 1.0,
+      "weighted_256": 1.0,
+      "weighted_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "inverse": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "weighted_16384": 1.0,
+      "weighted_256": 1.0,
+      "weighted_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "speculative": {
+    "control": "slot2",
+    "selected": "sched_scan",
+    "workloads": {
+      "spec_256": 1.1814437070197386,
+      "spec_4096": 1.1977682706676132,
+      "spec_8": 1.052278745843597
+    },
+    "speedup": 1.1419284121791469
+  },
+  "spec_cdf": {
+    "control": "slot5",
+    "selected": "sched_mid_pivot",
+    "workloads": {
+      "spec_256": 1.0930463156903998,
+      "spec_4096": 1.1254580379290722,
+      "spec_8": 1.0666713333777973
+    },
+    "speedup": 1.0947950669756992
+  },
+  "spec_reuse": {
+    "control": "slot5",
+    "selected": "sched_mid_pivot",
+    "workloads": {
+      "spec_256": 1.0656178006979053,
+      "spec_4096": 1.072000012254827,
+      "spec_8": 1.044139581082313
+    },
+    "speedup": 1.0605185565843696
+  }
+}

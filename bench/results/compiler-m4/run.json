@@ -1,0 +1,19 @@
+{
+  "objective": "speed",
+  "timing": "ARM64 translation (experimental)",
+  "rounds_per_split": 32,
+  "workloads": null,
+  "plans": null,
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "sha256": {
+    "kuno-plans.jsonl": "908fa00197283a0132609972ab531584debd6b8d4850f8a4e478db3e14312141",
+    "kuno-ports.h": "4411a873340c01919fa5d3ead442d9463f862c7bc51a1a1a5d86847c47b996a3",
+    "kernels.c": "d476f077c723d7093a37690e92ad8590d9d44dbeee7b283b7cdc582222aeadd4",
+    "kernels.h": "33d1e061a8382bbb9f88919973d5bd69cbb9e99d0f2e5d12294b56bf326e8ac0",
+    "measure.c": "b5ca14839a4fa2eefd033cbd92dd1452c035183477cb93f829413ba1f51bd00f",
+    "arm64.py": "b56d55e4c0024cc13c3d16ddc001b50005dfee2242cd1001a992dde99b666cfa",
+    "run.py": "0f850c1bd5992a8738483ec6085a3f410df4e947e0bfe83dc4bf43e1478dd7b6",
+    "optimize.py": "3878ee7417e0dea99c873f5022ac8f5b68bad2a764fe035721bee5992a795918"
+  }
+}

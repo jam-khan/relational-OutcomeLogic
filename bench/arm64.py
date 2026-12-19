@@ -4,9 +4,10 @@ import re
 import sys
 
 REG = {"%rdi": "x0", "%rsi": "x1", "%rdx": "x2", "%rax": "x3", "%rcx": "x4",
-       "%r8": "x5", "%r9": "x6", "%r10": "x7"}
-INDEX = {"(%rsi,%r9,8)": "[x1,x6,lsl #3]", "(%r10,%rax,8)": "[x7,x3,lsl #3]"}
-BRANCH = {"jb": "b.lo", "je": "b.eq", "jne": "b.ne", "jmp": "b"}
+       "%r8": "x5", "%r9": "x6", "%r10": "x7", "%r11": "x9"}
+INDEX = {"(%rsi,%r9,8)": "[x1,x6,lsl #3]", "(%r10,%rax,8)": "[x7,x3,lsl #3]",
+         "(%rdx,%rax,8)": "[x2,x3,lsl #3]"}
+BRANCH = {"jb": "b.lo", "jae": "b.hs", "je": "b.eq", "jne": "b.ne", "jmp": "b"}
 
 
 def operand(s, promoted):
@@ -49,24 +50,25 @@ def instruction(line, previous, promoted):
     raise ValueError(f"unhandled instruction or flag dependency: {line}")
 
 
-def translate(functions, header):
+def translate(functions, header, promote=True):
     layout = dict(re.findall(r"#define (\w+) (\d+)", header))
     body = [".text"]
     for original, lines in functions.items():
-        for cache in [False, True]:
+        for cache in ([False, True] if promote else [False]):
             name = original.replace("kuno_gen_", "reg_") if cache else original
             symbol = "_" + name if sys.platform == "darwin" else name
             body.extend([f".globl {symbol}", symbol + ":"])
             promoted = {}
             if cache:
-                # Allocate the nine spare caller-saved registers to spills then
+                # Allocate spare caller-saved registers to spills then
                 # slots. Leave all output fields and array descriptors in place.
                 base = original.upper()
                 slots = int(layout[base + "_SIZES"])
                 end = int(layout[base + "_WORDS"])
                 output = int(layout[base + "_OUTPUT"])
                 cells = list(range(output + 1, end, 2)) + list(range(slots))
-                for reg, i in zip(range(9, 18), cells):
+                first = 10 if any("%r11" in line for line in lines) else 9
+                for reg, i in zip(range(first, 18), cells):
                     promoted[8*i] = f"x{reg}"
                     if i < slots:
                         body.append(f"ldr x{reg},[x0,#{8*i}]")

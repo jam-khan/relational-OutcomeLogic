@@ -17,18 +17,20 @@ open Kuno.Lang.Programs Kuno.Compiler Kraken.X64
 
 ## What the proof covers
 
-For every finite derivation `Exec f.body start finish`, a machine initialized according to `Input` reaches the caller’s return address under **every well-formed Kraken layout**. This includes every possible choice of undefined arithmetic flags. The result satisfies `Final`. With enough status codes for the signature, `decode` returns `some finish.result`. The proof uses the derivation directly, so the evaluator and executor step limits in the tests play no role.
+For every [lowering plan](kuno-plans.md) and every finite derivation `Exec f.body start finish`, a machine initialized according to `Input` reaches the caller’s return address under **every well-formed Kraken layout**. This includes every possible choice of undefined arithmetic flags. The result satisfies `Final`. With enough status codes for the signature, `decode` returns `some finish.result`. The proof uses the derivation directly, so the evaluator and executor step limits in the tests play no role.
 
 | Proof | What it establishes |
 |---|---|
 | [Instruction rules](../Kuno/Compiler/Step.lean) | Split a program into fragments, resolve jumps using unique labels, and prove arithmetic, memory and return steps under Kraken’s `step1`. |
 | [Memory](../Kuno/Compiler/Memory.lean) | Relate source slots, arrays, remaining tape and return address to individual little-endian cells. Preserve every byte outside permitted writes. |
-| [Expressions](../Kuno/Compiler/Expr.lean) | Spill right operands while evaluating left operands. Preserve earlier spills and output fields. |
+| [Expressions](../Kuno/Compiler/Expr.lean) | Load simple operands directly, encode small constants inline and spill complex right operands. Preserve earlier spills and output fields. |
 | [Control flow](../Kuno/Compiler/Control.lean) and [operations](../Kuno/Compiler/Operations.lean) | Implement comparisons, short circuiting, checked arithmetic, bounds, requests and all exits. |
-| [`simulate` and `compile_correct`](../Kuno/Compiler/Correct.lean) | Induct on the source execution, including retries. A return inside a nested loop exits the whole procedure. |
-| [`compile_decode` and `implements_of_run`](../Kuno/Compiler/Decode.lean) | Recover the exact tag, fields, cursor and arrays. [`Entry.exit_declared`](../Kuno/Lang/Run.lean) excludes fall-through and undeclared exits. |
+| [`simulate`, `compileWith_spec` and `compile_correct`](../Kuno/Compiler/Correct.lean) | Induct on the source execution, including retries. A return inside a nested loop exits the whole procedure. |
+| [`compileWith_decode`, `compile_decode` and `implements_of_run`](../Kuno/Compiler/Decode.lean) | Recover the exact tag, fields, cursor and arrays. [`Entry.exit_declared`](../Kuno/Lang/Run.lean) excludes fall-through and undeclared exits. |
 | [`finite_correct` and `rank_fused`](../Kuno/Compiler/Law.lean) | Lift a total tape specification to the pRelOL finite law. The rank sampler and the division-eliminating rewrite compile to functions with the same decoded answer on every representable tape. |
 | [`Speculative.compiled_law`](../Kuno/Compiler/Speculative.lean) | For equal-total integer draft and target tables, uniform input triples give the target token law under the generated call. |
+
+The default `compile` uses `Plan.fast`. The general `compileWith_decode` accepts every `Plan`. A [schedule](kuno-schedules.md) can cache two scalar slots in R11 and R10, including writes inside retries. RDX becomes the temporary address register during buffer operations when R10 is occupied. `Implements` quantifies over plans, so a client may change lowering choices without reopening a distribution proof.
 
 The pair theorem assumes positive bounds whose product fits in one word. The two compiled pair samplers can use different layouts and workspaces. Their common result includes `PairStart` on exhaustion. The separate-draw algorithm can exhaust at a different cursor and needs a different theorem. See [the four-bit example](kuno-language.md).
 
@@ -67,7 +69,7 @@ lake env lean --run scripts/CompilerGate.lean
 
 [CompilerGate](../scripts/CompilerGate.lean) runs 655 comparisons. Ten entries use the original [three proved routines](../Kuno/X64/Program.lean) and [seven additional hand translations](../scripts/KunoReference.S). Five more entries use those routines with caller-side thresholds, rank splitting or sequential calls on the unread suffix. The gate checks the complete decoded result and private slot contents against the source, then compares the projection exposed by the hand ABI. The [five library samplers](kuno-ports.md) add 358 calls checked against the source. Ten additional tests cover faults, nested spills, two buffers, short circuiting and shift distances 0 and 63.
 
-The gate checks that every generated program admits a well-formed layout. It round-trips the AT&T text through Kraken’s parser and writes `kuno-compiled-x64.S`, `kuno-compiled.jsonl` and the C header `kuno-ports.h` under `.lake/build`. The default assembly exports 20 functions. Define `KUNO_TUNED` to include the [six hand-optimized entries](kuno-tuning.md). With Clang available, `check.sh` cross-assembles them and compiles the [epoch client](../clients/epoch.c) to x86-64 Linux objects.
+The gate checks that every generated program admits a well-formed layout. It round-trips the default AT&T text through Kraken’s parser, emits the [plan catalog](kuno-plans.md) and writes `kuno-compiled-x64.S`, `kuno-compiled.jsonl` and the C header `kuno-ports.h` under `.lake/build`. The default assembly exports 20 functions. Define `KUNO_TUNED` to include the [six hand-optimized entries](kuno-tuning.md). With Clang available, `check.sh` cross-assembles them and compiles the [epoch client](../clients/epoch.c) to x86-64 Linux objects.
 
 The optional [byte-level check](../scripts/check-x64.py) enables the tuned entries and two additional test functions with `KUNO_TEST`, rejects unresolved text relocations and executes all 1,367 vectors using Unicorn. It requires Clang and a host that allows the emulator to allocate executable memory.
 

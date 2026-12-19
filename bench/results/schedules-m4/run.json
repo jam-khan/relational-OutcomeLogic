@@ -1,0 +1,36 @@
+{
+  "objective": "speed",
+  "timing": "ARM64 translation (experimental)",
+  "rounds_per_split": 32,
+  "workloads": null,
+  "plans": null,
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "candidates": 183,
+  "entry_points": [
+    "gcc_bound",
+    "cached_bound",
+    "gcc_pair",
+    "mul_pair",
+    "gcc_shuffle",
+    "mul_shuffle",
+    "weighted",
+    "inverse",
+    "speculative",
+    "spec_cdf",
+    "spec_reuse"
+  ],
+  "image_sha256": "23cb1b984cb605ea982c2c032fc78436631752282a05dc9f47f9580dd7f63930",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "sha256": {
+    "kuno-plans.jsonl": "908fa00197283a0132609972ab531584debd6b8d4850f8a4e478db3e14312141",
+    "kuno-ports.h": "4411a873340c01919fa5d3ead442d9463f862c7bc51a1a1a5d86847c47b996a3",
+    "kernels.c": "d476f077c723d7093a37690e92ad8590d9d44dbeee7b283b7cdc582222aeadd4",
+    "kernels.h": "33d1e061a8382bbb9f88919973d5bd69cbb9e99d0f2e5d12294b56bf326e8ac0",
+    "measure.c": "b5ca14839a4fa2eefd033cbd92dd1452c035183477cb93f829413ba1f51bd00f",
+    "arm64.py": "b3a920d4d9b55ac3ac5d14a153e488beced172f8a11a7e301ff3de7488070ff4",
+    "run.py": "0f850c1bd5992a8738483ec6085a3f410df4e947e0bfe83dc4bf43e1478dd7b6",
+    "optimize.py": "261bad545802da78b24c5a3c2093029294bf18e1fa38b065780b67a63072fe55",
+    "schedules.py": "7e0e80b43362b18aea4ade4b40adf51a6ad88847b94387c7ba12b10cc95d75b1",
+    "schedules.json": "1bc2f7b01ec4411560a6dc8a247130640d58f98b5d53b2edd24d303cfd549f65"
+  }
+}

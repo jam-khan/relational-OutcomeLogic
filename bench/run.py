@@ -43,14 +43,22 @@ def emit():
             functions[current].append(line)
     if list(functions) != names or len(names) != 11:
         raise ValueError("regenerate the Phase 7 assembly and header with CompilerGate")
+    x86 = OUT / "x64.S"
+    assemble(functions, x86)
+    return native_image(functions, header, x86)
+
+
+def assemble(functions, x86):
     elf = [".text"]
     for name, instructions in functions.items():
         elf += [f".globl {name}", f".type {name},@function", f"{name}:",
                 *instructions, f".size {name},.-{name}"]
     elf.append('.section .note.GNU-stack,"",@progbits')
-    x86 = OUT / "x64.S"
     x86.write_text("\n".join(elf) + "\n")
-    subprocess.run(["clang", *TARGET, "-c", x86, "-o", OUT / "x64.o"], check=True)
+    subprocess.run(["clang", *TARGET, "-c", x86, "-o", x86.with_suffix(".o")], check=True)
+
+
+def native_image(functions, header, x86):
     subprocess.run([*CC, *TARGET, "-ffreestanding", "-c", HERE / "kernels.c",
                     "-o", OUT / "c-x64.o"], check=True)
     if platform.machine() in ("arm64", "aarch64"):
@@ -63,14 +71,12 @@ def emit():
     subprocess.run([*CC, "-ffreestanding", "-fPIC", "-c", HERE / "kernels.c", "-o", OUT / "kernels.o"], check=True)
     subprocess.run(["clang", "-c", native, "-o", OUT / "native.o"], check=True)
     objects = [OUT / "kernels.o", OUT / "native.o"]
-    subprocess.run(["clang", "-dynamiclib" if sys.platform == "darwin" else "-shared",
-                    *objects, "-o", OUT / "check.so"], check=True)
-    return objects, names
+    return objects, list(functions)
 
 
-def text_sizes():
-    for obj in ["x64.o", "c-x64.o"]:
-        symbols = subprocess.check_output(["objdump", "-t", OUT / obj], text=True)
+def text_sizes(*objects):
+    for obj in objects:
+        symbols = subprocess.check_output(["objdump", "-t", obj], text=True)
         for line in symbols.splitlines():
             parts = line.split()
             if ".text" in parts and "F" in parts:
@@ -79,8 +85,10 @@ def text_sizes():
                 yield parts[-1], int(parts[-2], 16)
 
 
-def replay(names):
-    lib = ct.CDLL(str(OUT / "check.so"))
+def replay(groups, objects, out):
+    subprocess.run(["clang", "-dynamiclib" if sys.platform == "darwin" else "-shared",
+                    *objects, "-o", out / "check.so"], check=True)
+    lib = ct.CDLL(str(out / "check.so"))
     counts = Counter()
 
     def words(xs):
@@ -88,13 +96,7 @@ def replay(names):
 
     for line in (BUILD / "kuno-compiled.jsonl").read_text().splitlines():
         c = json.loads(line)
-        if c["name"] not in names:
-            continue
-        prefixes = ["kuno_gen_", "c_"]
-        if platform.machine() in ("arm64", "aarch64"):
-            prefixes.append("reg_")
-        for prefix in prefixes:
-            symbol = c["name"].replace("kuno_gen_", prefix)
+        for symbol in groups.get(c["name"], []):
             f = getattr(lib, symbol)
             f.argtypes = (ct.POINTER(W), ct.POINTER(W), W)
             f.restype = Result
@@ -109,7 +111,7 @@ def replay(names):
             if actual != want:
                 raise ValueError(f"{symbol} returned {actual}, expected {want} on {line}")
             counts[symbol] += 1
-    if not all(counts[name] for name in names):
+    if set(counts) != {symbol for group in groups.values() for symbol in group}:
         raise ValueError("missing replay cases")
     print(f"Native replay passed {sum(counts.values())} calls to {len(counts)} procedures")
 
@@ -122,8 +124,12 @@ def main():
     options = parser.parse_args()
     OUT.mkdir(exist_ok=True)
     objects, names = emit()
-    replay(names)
-    sizes = dict(text_sizes())
+    prefixes = ["kuno_gen_", "c_"]
+    if platform.machine() in ("arm64", "aarch64"):
+        prefixes.append("reg_")
+    replay({name: [name.replace("kuno_gen_", prefix) for prefix in prefixes]
+            for name in names}, objects, OUT)
+    sizes = dict(text_sizes(OUT / "x64.o", OUT / "c-x64.o"))
     if not all(sizes.get(name) for name in names):
         raise ValueError("could not read x86-64 symbol sizes")
     out = options.output

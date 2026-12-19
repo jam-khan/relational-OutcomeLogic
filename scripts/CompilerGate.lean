@@ -1,4 +1,5 @@
-import Kuno.Compiler.Decode
+import Kuno.Schedule.Recipe
+import Kuno.Schedule.Pack
 import Kuno.Lang.Tuned
 import Kuno.X64.Program
 import Kraken.X64.PrintATT
@@ -174,7 +175,7 @@ private def firstOne : Nat := (2^64 + 4 + 5) / 6
   Result.control == some (.done "Invalid" [])
 
 private def symbol (k : Kernel) := "kuno_gen_" ++ k.name
-private def code (k : Kernel) := compile (symbol k) k.entry
+private def kernelCode (k : Kernel) := compile (symbol k) k.entry
 
 private def work : UInt64 := 0x2000
 private def src : UInt64 := 0x4000
@@ -234,7 +235,8 @@ private def frameImage (k : Kernel) (c : Trial) :=
   let ptrs := (List.range c.buffers.length).map buf
   slots ++ sizes ++ ptrs ++ List.replicate (2 * budget k.entry.body) top
 
-private def checkCompiled (k : Kernel) (c : Trial) : Except String (Result 64) := do
+private def checkCompiled (k : Kernel) (c : Trial) (plan : Plan := .fast)
+    (target : Entry 64 k.shape := k.entry) : Except String (Result 64) := do
   let some st := start k.shape (c.args.map UInt64.toBitVec)
       (c.buffers.map (fun xs => (xs.map UInt64.toBitVec).toArray)).toArray
       (c.tape.map (fun x => x.toBitVec.toFin)) | throw "invalid source arguments"
@@ -245,8 +247,9 @@ private def checkCompiled (k : Kernel) (c : Trial) : Except String (Result 64) :
   let env : Env k.shape := {
     entry := init, ra := ra.toInt64, size := fun a => (c.buffers.getD a.val []).length,
     base := fun a => (buf a.val).toBitVec, cap := budget k.entry.body }
-  let layout ← checkedLayout (code k)
-  let t ← execute (layout.toLayout.apply (code k)) (symbol k) init
+  let prog := compileWith plan (symbol k) target
+  let layout ← checkedLayout prog
+  let t ← execute (layout.toLayout.apply prog) (symbol k) init
   unless decode env t == some r do
     throw s!"decoded {repr (decode env t)}, expected {repr r}"
   unless t.regs.rax.toBitVec == status k.shape r.control && t.regs.rdx.toNat == r.cursor do
@@ -332,6 +335,13 @@ private def zeroCount : Entry 64 drawSig where
   body := .seq (.op (.ctz i%2 (.slot i%0))) (.op (.ret "Sample" [.slot i%2]))
   checked := by rfl
 
+-- Preserve the sign and width of immediates at the compact encoding boundary.
+#guard immediate Plan.fast.outer (g := stressShape) (.lit 127) == some 127
+#guard immediate Plan.fast.outer (g := stressShape) (.lit 128) == none
+#guard immediate Plan.baseline.outer (g := stressShape) (.lit 1) == none
+#guard ({ cache := some 2 } : Plan).pinned stressShape == none
+#guard ({ cache := some 1 } : Plan).pinned stressShape == some (i%1)
+
 private def probes := [
   kernel "stress" stress ([0, 1, 2, 3].map fun x =>
     {args := [x], buffers := [[0, top, 2^63],[123, 456]]}),
@@ -346,7 +356,7 @@ private def faults := [
 open Lean Meta Kraken.Parser in
 run_meta do
   for k in suite ++ production ++ tuned ++ probes do
-    let prog := code k
+    let prog := kernelCode k
     let parsed ← Meta.parse (toATT prog)
     unless parsed == prog do
       for (a, b) in prog.zip parsed do
@@ -394,7 +404,101 @@ private def checkSplits (c : Trial) (r : Result 64) : Except String Nat := do
     unless combined == r do throw s!"tuned shuffle split {i}: {repr c}"
   return tape.length + 1
 
-def main : IO Unit := do
+/-- A small search space. Candidates change lowering only. The generated
+header and every caller-visible input and output stay fixed. -/
+private def candidates (g : Shape) : List (String × Plan) :=
+  let off := Plan.baseline.outer
+  let direct : Passes := { fallthrough := false }
+  let branch : Passes := { direct := false }
+  [("baseline", .baseline), ("fast", .fast), ("direct", { outer := direct, loops := direct }),
+   ("branch", { outer := branch, loops := branch }), ("loop", { outer := off }), ("outer", { loops := off })] ++
+    (List.range g.slots).map fun i => (s!"slot{i}", { cache := some i })
+
+open Lean in
+private def catalog (all : Bool) : IO Unit := do
+  let mut lines := #[]
+  let mut checked := 0
+  for k in production ++ tuned do
+    for (id, plan) in candidates k.shape do
+      let prog := compileWith plan (symbol k) k.entry
+      let _ ← IO.ofExcept (checkedLayout prog)
+      -- Check a nonempty case as well as a possible early return for each
+      -- plan. The optional full sweep and object replay cover all vectors.
+      let trials := if all then k.trials else k.trials.take 1 ++ k.trials.reverse.take 1
+      checked := checked + trials.length
+      for c in trials do
+        let _ ← IO.ofExcept ((checkCompiled k c plan).mapError fun s =>
+          s!"{k.name}/{id} {repr c}: {s}")
+      let passes := fun (o : Passes) => Json.mkObj [
+        ("direct", toJson o.direct), ("fallthrough", toJson o.fallthrough)]
+      lines := lines.push (Json.compress (Json.mkObj [
+        ("entry", toJson k.name), ("id", toJson id), ("outer", passes plan.outer),
+        ("loops", passes plan.loops), ("cache", toJson plan.cache),
+        ("assembly", toJson (toATT prog))]))
+  IO.FS.writeFile ".lake/build/kuno-plans.jsonl" ("\n".intercalate lines.toList ++ "\n")
+  IO.println s!"Checked {checked} calls to {lines.size} plans across {(production ++ tuned).length} entries"
+
+private def findKernel (name : String) : IO Kernel := do
+  let some k := (production ++ tuned).find? fun k => k.name == name |
+    throw (IO.userError s!"unknown scheduled entry '{name}'")
+  return k
+
+open Lean Kuno.Schedule in
+private def schedules (file : String) : IO Unit := do
+  let json ← IO.ofExcept (Json.parse (← IO.FS.readFile file))
+  let recipes : List Recipe ← IO.ofExcept (fromJson? json)
+  if recipes.isEmpty then throw (IO.userError "empty schedule list")
+  let mut seen := []
+  let mut rows := #[]
+  for r in recipes do
+    let k ← findKernel r.entry
+    let id := "sched_" ++ r.name
+    if seen.contains (r.entry, id) then
+      throw (IO.userError s!"duplicate schedule {r.entry}/{id}")
+    seen := (r.entry, id) :: seen
+    let a ← IO.ofExcept ((r.script >>= Kuno.Schedule.run k.entry).mapError fun msg =>
+      s!"{r.entry}/{id}: {msg}")
+    let prog := a.code (symbol k)
+    let _ ← IO.ofExcept (checkedLayout prog)
+    -- The comparison uses the unmodified source entry and caller frame.
+    for c in k.trials do
+      let _ ← IO.ofExcept ((checkCompiled k c a.plan a.entry).mapError fun msg =>
+        s!"{r.entry}/{id} on {repr c}: {msg}")
+    rows := rows.push (Json.mkObj [
+      ("entry", toJson r.entry), ("id", toJson id), ("steps", toJson r.steps),
+      ("cache", toJson a.plan.cache), ("second", toJson a.plan.second),
+      ("cases", toJson k.trials.length), ("assembly", toJson (toATT prog))])
+  IO.println (Json.compress (.arr rows))
+
+open Kuno.Schedule in
+private def checkPack : IO Unit := do
+  let choice ← IO.ofExcept (Pack.select 2 false [.pin 0, .pin 1])
+  let trials : List Trial := [[], [0], [top], [0,top], [top,0], [2^32,1],
+    [0x12345678abcdef01,0x44444444,0]].map fun tape => {args := [], tape}
+  let pairs := [(kernel "two_words" Pack.original trials, Plan.fast),
+    (kernel "one_word" choice.artifact.entry trials, choice.artifact.plan)]
+  let mut asm := ".text\n"
+  let mut cases := #[]
+  for (k, plan) in pairs do
+    let p := compileWith plan (symbol k) k.entry
+    asm := asm ++ s!".globl {symbol k}\n" ++ toATT p ++ "\n"
+    for c in k.trials do
+      let r ← IO.ofExcept (checkCompiled k c plan)
+      cases := cases.push (vector k c r)
+  IO.FS.writeFile ".lake/build/kuno-pack-x64.S" asm
+  IO.FS.writeFile ".lake/build/kuno-pack.jsonl" ("\n".intercalate cases.toList ++ "\n")
+  IO.println s!"Checked {cases.size} packing calls including short tapes"
+
+def main (args : List String) : IO Unit := do
+  if let ["--inspect", name] := args then
+    let k ← findKernel name
+    return ← IO.println (Lean.Json.compress (Kuno.Schedule.inspectTree k.entry.body))
+  if let ["--schedules", file] := args then
+    return ← schedules file
+  unless args == [] || args == ["--all-plans"] do
+    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans or no arguments")
+  checkPack
+  catalog (args == ["--all-plans"])
   let mut lines := #[]
   for k in suite do
     for c in k.trials do
@@ -436,10 +540,10 @@ def main : IO Unit := do
       lines := lines.push (vector k c r)
   IO.println s!"Checked {lines.size - beforeTuned} tuned calls, {tuned.length} entries, {splits} splits"
   let all := suite ++ production ++ tuned ++ probes
-  let prog := all.flatMap code
+  let prog := all.flatMap kernelCode
   let _ ← IO.ofExcept (checkedLayout prog)
   let render := fun (ks : List Kernel) =>
-    String.join (ks.map fun k => s!".globl {symbol k}\n") ++ toATT (ks.flatMap code) ++ "\n"
+    String.join (ks.map fun k => s!".globl {symbol k}\n") ++ toATT (ks.flatMap kernelCode) ++ "\n"
   let assembly := ".text\n" ++ render (suite ++ production) ++
     "#ifdef KUNO_TUNED\n" ++ render tuned ++ "#endif\n" ++
     "#ifdef KUNO_TEST\n" ++ render probes ++ "#endif\n"

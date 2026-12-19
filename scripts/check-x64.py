@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Optional execution of Clang's x86-64 bytes, using the Lean gate's input vectors."""
 
+import argparse
+from collections import defaultdict
 import json
 import struct
 import subprocess
@@ -22,6 +24,10 @@ def assemble():
     obj = BUILD / "kuno-test-x64.o"
     subprocess.run(["clang", "-target", "x86_64-unknown-linux-gnu", "-DKUNO_TEST", "-DKUNO_TUNED",
                     "-c", str(src), "-o", str(obj)], check=True)
+    return obj
+
+
+def read_object(obj):
     with obj.open("rb") as stream:
         elf = ELFFile(stream)
         if elf.get_section_by_name(".rela.text") or elf.get_section_by_name(".rel.text"):
@@ -44,6 +50,8 @@ def run(cpu, address, case):
     for i, xs in enumerate(case["buffers"]):
         pack(mem, BUFFER + 4096 * i, xs)
     cpu.mem_write(0x1000, bytes(mem[0x1000:]))
+    cpu.reg_write(x86.UC_X86_REG_R10, 0xD1FF3E)
+    cpu.reg_write(x86.UC_X86_REG_R11, 0xBADAB1E)
     cpu.reg_write(x86.UC_X86_REG_RSP, SP)
     cpu.reg_write(x86.UC_X86_REG_RDI, FRAME)
     cpu.reg_write(x86.UC_X86_REG_RSI, TAPE)
@@ -75,25 +83,38 @@ def run(cpu, address, case):
 
 
 def main():
-    code, symbols = assemble()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--object", type=Path, help="replay an emitted selection or candidate object")
+    parser.add_argument("--cases", type=Path, default=BUILD / "kuno-compiled.jsonl",
+                        help="Lean-generated test vectors for the object")
+    args = parser.parse_args()
+    code, symbols = read_object(args.object or assemble())
+    groups = defaultdict(list)
+    for symbol in symbols:
+        groups[symbol.partition("__")[0]].append(symbol)
     cpu = Uc(UC_ARCH_X86, UC_MODE_64)
     cpu.mem_map(TEXT, (len(code) + 4095) & ~4095, UC_PROT_READ | UC_PROT_EXEC)
     cpu.mem_write(TEXT, code)
     cpu.mem_map(0x1000, 0x18000, UC_PROT_READ | UC_PROT_WRITE)
     initial = cpu.context_save()
-    cases = (BUILD / "kuno-compiled.jsonl").read_text().splitlines()
+    cases = args.cases.read_text().splitlines()
     tested = set()
+    calls = 0
     for line in cases:
         case = json.loads(line)
-        cpu.context_restore(initial)
-        try:
-            run(cpu, symbols[case["name"]], case)
-        except Exception as exc:
-            raise RuntimeError(f"{case['name']} on {line}") from exc
-        tested.add(case["name"])
-    if not cases or tested != set(symbols):
+        if not args.object and case["name"] not in groups:
+            raise ValueError(f"missing procedure {case['name']}")
+        for symbol in groups.get(case["name"], []):
+            cpu.context_restore(initial)
+            try:
+                run(cpu, symbols[symbol], case)
+            except Exception as exc:
+                raise RuntimeError(f"{symbol} on {line}") from exc
+            tested.add(symbol)
+            calls += 1
+    if not calls or tested != set(symbols):
         raise ValueError("test coverage does not match the exported procedures")
-    print(f"Emulated {len(cases)} calls to {len(symbols)} x86-64 procedures ({len(code)} text bytes)")
+    print(f"Emulated {calls} calls to {len(symbols)} x86-64 procedures ({len(code)} text bytes)")
 
 
 if __name__ == "__main__":

@@ -241,11 +241,19 @@ def Regs (e : Env g) (cursor : Nat) (s : MachineData) :=
   val s .r8 = val e.entry .rdx ∧ val s .r9 = num cursor ∧
   val s .rsp = val e.entry .rsp ∧ s.df = e.entry.df ∧ Kraken.X64.SysV.SavedRegs e.entry s
 
-def Inv (e : Env g) (st : State 64 g) (s : MachineData) :=
-  Regs e st.cursor s ∧ Image e st s.dmem
+def Mirrors (slot : Option (Slot g)) (st : State 64 g) (v : W) :=
+  ∀ x : Slot g, slot = some x → v = st.store.slot[x.val]
 
-theorem Inv.control {t : MachineData} (h : Inv e s t) (ctrl : Control 64) :
-    Inv e { s with store := { s.store with control := ctrl } } t :=
-  ⟨h.1, { h.2 with }⟩
+/-- Every allocated register mirrors its slot, including on loop back edges. -/
+def Cached (pin : Pins g) (st : State 64 g) (t : MachineData) :=
+  Mirrors pin.first st (val t .r11) ∧ Mirrors pin.second st (val t .r10)
+
+def Inv (pin : Pins g) (e : Env g) (st : State 64 g) (s : MachineData) :=
+  Regs e st.cursor s ∧ Image e st s.dmem ∧ Cached pin st s
+
+theorem Inv.control {pin : Pins g} {t : MachineData} (h : Inv pin e s t)
+    (ctrl : Control 64) :
+    Inv pin e { s with store := { s.store with control := ctrl } } t :=
+  ⟨h.1, { h.2.1 with }, h.2.2⟩
 
 end Kuno.Compiler

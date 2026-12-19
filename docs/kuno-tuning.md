@@ -2,7 +2,7 @@
 
 **The largest gains came from changing the data structure.** For a fixed 256-entry weight table the generated inverse lookup saved about 54 ns per draw and cost about 445 ns to build. With hand-written C the same table saved about 4 ns per draw. Whether to build it depends on how long the distribution stays fixed and which code runs the search.
 
-The [six hand-written Kuno candidates](../Kuno/Lang/Tuned.lean) use the existing compiler. The [Phase 6 programs](kuno-ports.md) remain the reference. This run used an Apple M4 with Apple Clang 17. **All timings are native ARM64.** The Kuno columns use an experimental [ARM64 translation](../bench/arm64.py) of the emitted instructions. The separate x86-64 results cover code size and execution tests. There are no native x86-64 timings in this run.
+These measurements use the compiler at `576b990`. The [compiler study](kuno-plans.md) keeps each algorithm fixed and changes how Kuno emits its instructions. The [six hand-written Kuno candidates](../Kuno/Lang/Tuned.lean) use the same ABI as before. The [Phase 6 programs](kuno-ports.md) remain the reference. This run used an Apple M4 with Apple Clang 17. **All timings are native ARM64.** The Kuno columns use an experimental [ARM64 translation](../bench/arm64.py) of the emitted instructions. The separate x86-64 results cover code size and execution tests. There are no native x86-64 timings in this run.
 
 ## Hot calls with prefilled words
 
@@ -60,6 +60,8 @@ The following first failures use unsigned inputs in increasing order for the spe
 | Recovery CDF and offset reuse | 449 → 417 → 554 | Draft `[4,0,0]`, target `[2,1,1]`, decision 2. Its high bit selects token 2. Its offset selects token 1. With two rejecting proposals the local offset may cover only part of the target surplus. |
 
 ## Reproduce
+
+Use revision `576b990` for the original emitter. On the current branch these commands time the current default lowering. The archived results remain available to the report script.
 
 ```sh
 ./scripts/check.sh

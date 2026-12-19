@@ -1,0 +1,106 @@
+[
+  {
+    "entry": "gcc_shuffle",
+    "name": "index_2",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "0"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "index_6",
+    "steps": [
+      [
+        "find",
+        "pairs",
+        "loop",
+        "2"
+      ],
+      [
+        "promote",
+        "pairs",
+        "guard"
+      ],
+      [
+        "pin",
+        "6"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "scan",
+    "steps": [
+      [
+        "find",
+        "scan",
+        "loop"
+      ],
+      [
+        "promote",
+        "scan",
+        "guard"
+      ],
+      [
+        "pin",
+        "2"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ]
+    ]
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "mid_pivot",
+    "steps": [
+      [
+        "find",
+        "bs",
+        "search"
+      ],
+      [
+        "promote",
+        "bs",
+        "mid"
+      ],
+      [
+        "promote",
+        "bs",
+        "pivot"
+      ]
+    ]
+  }
+]

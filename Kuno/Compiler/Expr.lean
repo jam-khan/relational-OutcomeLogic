@@ -9,17 +9,18 @@ open Kraken (WellFormedLayout)
 set_option maxHeartbeats 120000
 set_option maxRecDepth 650
 
-variable {g : Shape} {e : Env g} {st : State 64 g} {s : MachineData} {i j d : Nat}
+variable {g : Shape} {pin : Pins g} {opt : Passes} {e : Env g}
+  {st : State 64 g} {s : MachineData} {i j d : Nat}
   {p : Program} [WellFormedLayout p] {P : MachineState → Prop} {x y : W}
 
 theorem maxBound {a b k : Nat} : max a b ≤ k ↔ a ≤ k ∧ b ≤ k := by omega
 
-theorem Span.frameLoad {n : Nat} {r : Reg64} (h : Span p i j (Compiler.get r n)) (iv : Inv e st s)
+theorem Span.frameLoad {n : Nat} {r : Reg64} (h : Span p i j (Compiler.get r n)) (iv : Inv pin e st s)
     (old : Has s.dmem (offset (val e.entry .rdi) n) x)
     (next : Go p j (set s r x) P) : Go p i s P :=
   h.get (by rw [iv.1.1]; exact old) next
 
-theorem Span.frameStore {n : Nat} {r : Reg64} (h : Span p i j (Compiler.put n r)) (iv : Inv e st s)
+theorem Span.frameStore {n : Nat} {r : Reg64} (h : Span p i j (Compiler.put n r)) (iv : Inv pin e st s)
     (old : Has s.dmem (offset (val e.entry .rdi) n) x)
     (next : Go p j { s with dmem := write s.dmem (offset (val e.entry .rdi) n) (val s r) } P) :
     Go p i s P :=
@@ -43,44 +44,133 @@ theorem Stable.spill {m t u : DataMem} (h : Stable e d m t)
     exact h'.tmp i (by omega) v (valid.other (d := .tmp d) hd (Nat.lt_trans hi hd)
       (by simp [Nat.ne_of_lt hi]) (h.tmp i hi v hv))
 
-def Eval (e : Env g) (st : State 64 g) (d : Nat) (code : Program) (x : W) : Prop :=
+def Eval (pin : Pins g) (e : Env g) (st : State 64 g)
+    (d : Nat) (code : Program) (x : W) : Prop :=
   ∀ {p : Program} [WellFormedLayout p] {i j : Nat} {s : MachineData} {P : MachineState → Prop},
-    Span p i j code → Inv e st s →
-    (∀ t, Inv e st t → Stable e d s.dmem t.dmem → val t .rax = x → Go p j t P) → Go p i s P
+    Span p i j code → Inv pin e st s →
+    (∀ t, Inv pin e st t → Stable e d s.dmem t.dmem → val t .rax = x → Go p j t P) → Go p i s P
 
-theorem evalPair {l r : Program} (hd : d < e.cap) (hl : Eval e st (d+1) l x)
-    (hr : Eval e st d r y) (h : Span p i j (pairCode g d l r)) (iv : Inv e st s)
-    (next : ∀ t, Inv e st t → Stable e d s.dmem t.dmem → val t .rax = x →
+theorem evalPair {l r : Program} (hd : d < e.cap) (hl : Eval pin e st (d+1) l x)
+    (hr : Eval pin e st d r y) (h : Span p i j (pairCode g d l r)) (iv : Inv pin e st s)
+    (next : ∀ t, Inv pin e st t → Stable e d s.dmem t.dmem → val t .rax = x →
       val t .rcx = y → Go p j t P) : Go p i s P := by
   obtain ⟨_, h, hc⟩ := h.cut
   obtain ⟨_, h, ha⟩ := h.cut
   obtain ⟨_, hb, hspill⟩ := h.cut
   apply hr hb iv
   intro t ht keep hy
-  obtain ⟨_, hv⟩ := ht.2.space (.tmp d) hd
+  obtain ⟨_, hv⟩ := ht.2.1.space (.tmp d) hd
   apply hspill.frameStore ht hv
   rw [hy]
-  have hw := ht.2.aux (x := y) (d := .tmp d) hd (.inl ⟨d, rfl⟩)
+  have hw := ht.2.1.aux (x := y) (d := .tmp d) hd (.inl ⟨d, rfl⟩)
   refine hl ha ?_ ?_
-  · exact ⟨ht.1, hw⟩
+  · exact ⟨ht.1, hw, ht.2.2⟩
   intro u hu keep' hx
   have load := keep'.tmp d (Nat.lt_succ_self _) y (written ..)
   apply hc.frameLoad hu load
-  exact next _ hu (keep.spill hd ht.2.valid keep') hx rfl
+  exact next _ hu (keep.spill hd ht.2.1.valid keep') hx rfl
 
-theorem evalExpr (a : Expr 64 g) (st : State 64 g) (hd : d + depth a ≤ e.cap) :
-    Eval e st d (expr d a) (a.eval st.store) := by
+theorem Span.slotRead {r : Reg64} {x : Slot g}
+    (h : Span p i j (Compiler.slotRead pin r x)) (iv : Inv pin e st s)
+    (next : Go p j (set s r st.store.slot[x.val]) P) : Go p i s P := by
+  unfold Compiler.slotRead at h
+  split at h
+  · rename_i eq
+    apply h.mov
+    rwa [iv.2.2.1 x eq]
+  split at h
+  · rename_i eq
+    apply h.mov
+    rwa [iv.2.2.2 x eq]
+  · exact h.frameLoad iv (iv.2.1.slot x) next
+
+theorem Span.right {b : Expr 64 g} {load : Program}
+    (h : Span p i j load) (eq : Compiler.right pin b = some load) (iv : Inv pin e st s)
+    (next : Go p j (set s .rcx (b.eval st.store)) P) : Go p i s P := by
+  cases b <;> simp only [Compiler.right, Option.some.injEq, reduceCtorEq] at eq
+  · subst load
+    exact h.immRight next
+  · subst load
+    exact h.slotRead iv next
+  · subst load
+    rw [Expr.eval, iv.2.1.size] at next
+    exact h.frameLoad iv (iv.2.1.len _) next
+
+theorem evalOperands {l r : Program} {b : Expr 64 g} (hd : d < e.cap)
+    (hl : Eval pin e st (d+1) l x) (hr : Eval pin e st d r (b.eval st.store))
+    (h : Span p i j (operands pin opt d b l r)) (iv : Inv pin e st s)
+    (next : ∀ t, Inv pin e st t → Stable e d s.dmem t.dmem → val t .rax = x →
+      val t .rcx = b.eval st.store → Go p j t P) : Go p i s P := by
+  unfold operands at h
+  split at h
+  · rename_i load eq
+    split at eq
+    · obtain ⟨_, ha, hb⟩ := h.cut
+      apply hl ha iv
+      intro t ht keep hx
+      apply hb.right eq ht
+      exact next _ ht ⟨keep.out, fun i hi => keep.tmp i (by omega)⟩ hx rfl
+    · contradiction
+  · exact evalPair hd hl hr h iv next
+
+theorem resident_value {b : Expr 64 g} {r : Reg64} (h : resident pin opt b = some r)
+    (iv : Inv pin e st s) : val s r = b.eval st.store := by
+  cases b <;> simp only [resident, reduceCtorEq] at h
+  split at h
+  · split at h
+    · rename_i eq
+      obtain rfl := Option.some.inj h
+      exact iv.2.2.1 _ eq
+    split at h
+    · rename_i eq
+      obtain rfl := Option.some.inj h
+      exact iv.2.2.2 _ eq
+    contradiction
+  contradiction
+
+theorem evalBinary {l r : Program} {b : Expr 64 g} {alu : Operand .W64 → Operation .W64}
+    (hd : d < e.cap) (hl : Eval pin e st (d+1) l x) (hr : Eval pin e st d r (b.eval st.store))
+    (h : Span p i j (binary pin opt d b l r alu)) (iv : Inv pin e st s)
+    (next : ∀ k t src, Span p k j (one (alu src)) → Inv pin e st t →
+      Stable e d s.dmem t.dmem → val t .rax = x → Source t src (b.eval st.store) →
+      Go p k t P) : Go p i s P := by
+  unfold binary at h
+  split at h
+  · rename_i v eq
+    have same : b.eval st.store = v := by
+      cases b <;> simp only [immediate, reduceCtorEq] at eq
+      split at eq
+      · exact Option.some.inj eq
+      · contradiction
+    obtain ⟨_, ha, hc⟩ := h.cut
+    apply hl ha iv
+    intro t ht keep hx
+    exact next _ t _ hc ht ⟨keep.out, fun i hi => keep.tmp i (by omega)⟩ hx
+      (.inr (congrArg lit same.symm))
+  · split at h
+    · rename_i r eq
+      obtain ⟨_, ha, hc⟩ := h.cut
+      apply hl ha iv
+      intro t ht keep hx
+      exact next _ t _ hc ht ⟨keep.out, fun i hi => keep.tmp i (by omega)⟩ hx
+        (.inl ⟨r, rfl, resident_value eq ht⟩)
+    · obtain ⟨_, hab, hc⟩ := h.cut
+      apply evalOperands hd hl hr hab iv
+      exact fun t ht keep hx hy => next _ t _ hc ht keep hx (.inl ⟨.rcx, rfl, hy⟩)
+
+theorem evalExpr (opt : Passes) (a : Expr 64 g) (st : State 64 g) (hd : d + depth a ≤ e.cap) :
+    Eval pin e st d (expr pin opt d a) (a.eval st.store) := by
   induction a generalizing d with
   | lit x =>
     intro p wf i j s P h iv next
     exact h.imm (next _ iv (.refl ..) rfl)
   | slot x =>
     intro p wf i j s P h iv next
-    exact h.frameLoad iv (iv.2.slot x) (next _ iv (.refl ..) rfl)
+    exact h.slotRead iv (next _ iv (.refl ..) rfl)
   | len a =>
     intro p wf i j s P h iv next
-    apply h.frameLoad iv (iv.2.len a)
-    exact next _ iv (.refl ..) (by rw [Expr.eval, iv.2.size]; rfl)
+    apply h.frameLoad iv (iv.2.1.len a)
+    exact next _ iv (.refl ..) (by rw [Expr.eval, iv.2.1.size]; rfl)
   | shr a n ih =>
     intro p wf i j s P h iv next
     obtain ⟨_, ha, hs⟩ := h.cut
@@ -95,31 +185,33 @@ theorem evalExpr (a : Expr 64 g) (st : State 64 g) (hd : d + depth a ≤ e.cap) 
   | add a b ia ib | sub a b ia ib | mask a b ia ib =>
     simp only [depth] at hd
     intro p wf i j s P h iv next
-    obtain ⟨_, hab, hc⟩ := h.cut
-    apply evalPair (by omega) (ia (d := d+1) (by omega)) (ib (d := d) (by omega)) hab iv
-    intro t ht keep hx hy
-    first | apply hc.add | apply hc.sub | apply hc.mask
+    simp only [expr] at h
+    apply evalBinary (b := b) (opt := opt) (by omega)
+      (ia (d := d+1) (by omega)) (ib (d := d) (by omega)) h iv
+    intro k t src hc ht keep hx hy
+    first | apply hc.add hy | apply hc.sub hy | apply hc.mask hy
     intro f
     refine next _ ?_ ?_ ?_
     · exact ht
     · exact keep
-    rw [Expr.eval, ← hx, ← hy]
+    rw [Expr.eval, ← hx]
     rfl
 
-theorem Span.pair {a b : Expr 64 g} (h : Span p i j (Compiler.pair a b))
-    (iv : Inv e st s) (hd : pairDepth a b ≤ e.cap)
-    (next : ∀ t, Inv e st t → val t .rax = a.eval st.store →
+theorem Span.pair {a b : Expr 64 g} (h : Span p i j (Compiler.pair pin opt a b))
+    (iv : Inv pin e st s) (hd : pairDepth a b ≤ e.cap)
+    (next : ∀ t, Inv pin e st t → val t .rax = a.eval st.store →
       val t .rcx = b.eval st.store → Go p j t P) : Go p i s P := by
   simp only [pairDepth, maxBound] at hd
-  apply evalPair (d := 0) (by omega) (evalExpr a st (by omega)) (evalExpr b st (by omega)) h iv
+  apply evalOperands (b := b) (opt := opt) (d := 0) (by omega)
+    (evalExpr opt a st (by omega)) (evalExpr opt b st (by omega)) h iv
   exact fun t ht _ => next t ht
 
 def Outputs (e : Env g) (m : DataMem) (n : Nat) (vs : List W) :=
   ∀ i v, vs[i]? = some v → Has m (e.addr (.out (n+i))) v
 
-theorem Span.fields {es : List (Expr 64 g)} {n : Nat} (h : Span p i j (Compiler.fields n es))
-    (iv : Inv e st s) (hd : fieldsDepth es ≤ e.cap) (hn : n + es.length ≤ e.cap)
-    (next : ∀ t, Inv e st t → Outputs e t.dmem n (es.map (Expr.eval st.store)) →
+theorem Span.fields {es : List (Expr 64 g)} {n : Nat} (h : Span p i j (Compiler.fields pin opt n es))
+    (iv : Inv pin e st s) (hd : fieldsDepth es ≤ e.cap) (hn : n + es.length ≤ e.cap)
+    (next : ∀ t, Inv pin e st t → Outputs e t.dmem n (es.map (Expr.eval st.store)) →
       (∀ k, k < n → ∀ v, Has s.dmem (e.addr (.out k)) v → Has t.dmem (e.addr (.out k)) v) →
       Go p j t P) : Go p i s P := by
   induction es generalizing i n s with
@@ -132,13 +224,13 @@ theorem Span.fields {es : List (Expr 64 g)} {n : Nat} (h : Span p i j (Compiler.
     have lt : n < e.cap := by omega
     obtain ⟨_, h, htail⟩ := h.cut
     obtain ⟨_, ha, hout⟩ := h.cut
-    apply evalExpr a st (by simpa using hd.1) ha iv
+    apply evalExpr opt a st (by simpa using hd.1) ha iv
     intro t ht keep hx
-    obtain ⟨_, old⟩ := ht.2.space (.out n) lt
+    obtain ⟨_, old⟩ := ht.2.1.space (.out n) lt
     apply hout.frameStore ht old
     rw [hx]
     refine ih htail ?_ hd.2 (by omega) ?_
-    · exact ⟨ht.1, ht.2.aux (d := .out n) lt (.inr ⟨n, rfl⟩)⟩
+    · exact ⟨ht.1, ht.2.1.aux (d := .out n) lt (.inr ⟨n, rfl⟩), ht.2.2⟩
     intro u hu outs preserve
     apply next u hu
     · intro k v hv
@@ -152,7 +244,7 @@ theorem Span.fields {es : List (Expr 64 g)} {n : Nat} (h : Span p i j (Compiler.
         exact outs k v hv
     · intro k hk v hv
       have bound := Nat.lt_trans hk lt
-      exact preserve k (by omega) v (ht.2.valid.other (d := .out n) lt bound
+      exact preserve k (by omega) v (ht.2.1.valid.other (d := .out n) lt bound
         (by simp [Nat.ne_of_lt hk]) (keep.out k bound v hv))
 
 end Kuno.Compiler

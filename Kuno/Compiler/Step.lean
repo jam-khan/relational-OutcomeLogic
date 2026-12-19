@@ -88,6 +88,12 @@ theorem Span.imm {x : W} (h : Span p i j (Compiler.imm x)) (next : Go p j (set s
   apply step_at hd
   exact next
 
+theorem Span.immRight {x : W} (h : Span p i j (one (.mov (reg .rcx) (lit x))))
+    (next : Go p j (set s .rcx x) P) : Go p i s P := by
+  obtain ⟨hd, rfl⟩ := h.single
+  apply step_at hd
+  exact next
+
 variable {r u : Reg64} {x : W}
 
 private theorem reg64 (rs : Reg64s) (r : Reg64) : rs.get (.low r .W64) = rs.get64 r := by
@@ -114,25 +120,30 @@ theorem Span.zero (h : Span p i j (one (.mov (reg r) (lit 0))))
   apply step_at hd
   exact next
 
-theorem Span.add (h : Span p i j (one (.add (reg .rax) (arg .rcx))))
-    (next : ∀ f, Go p j { set s .rax (val s .rax + val s .rcx) with status := f } P) :
-    Go p i s P := by
-  exec_one h
-  rw [BitVec.add_comm (s.regs.get64 .rcx)]
-  exact next _
+/-- An arithmetic source is either the prepared right operand or a literal. -/
+def Source (s : MachineData) (src : Operand .W64) (v : W) : Prop :=
+  (∃ r, src = arg r ∧ val s r = v) ∨ src = lit v
 
-theorem Span.sub (h : Span p i j (one (.sub (reg .rax) (arg .rcx))))
-    (next : ∀ f, Go p j { set s .rax (val s .rax - val s .rcx) with status := f } P) :
-    Go p i s P := by
-  exec_one h
-  exact next _
+variable {src : Operand .W64} {v : W}
 
-theorem Span.mask (h : Span p i j (one (.and (reg .rax) (arg .rcx))))
-    (next : ∀ f, Go p j { set s .rax (val s .rax &&& val s .rcx) with status := f } P) :
+theorem Span.add (h : Span p i j (one (.add (reg .rax) src))) (hv : Source s src v)
+    (next : ∀ f, Go p j { set s .rax (val s .rax + v) with status := f } P) :
     Go p i s P := by
-  exec_one h
-  intro
-  exact next _
+  rcases hv with ⟨reg', rfl, rfl⟩ | rfl <;> exec_one h
+  · rw [BitVec.add_comm (s.regs.get64 reg')]
+    exact next _
+  · rw [BitVec.add_comm v]
+    exact next _
+
+theorem Span.sub (h : Span p i j (one (.sub (reg .rax) src))) (hv : Source s src v)
+    (next : ∀ f, Go p j { set s .rax (val s .rax - v) with status := f } P) :
+    Go p i s P := by
+  rcases hv with ⟨reg', rfl, rfl⟩ | rfl <;> exec_one h <;> exact next _
+
+theorem Span.mask (h : Span p i j (one (.and (reg .rax) src))) (hv : Source s src v)
+    (next : ∀ f, Go p j { set s .rax (val s .rax &&& v) with status := f } P) :
+    Go p i s P := by
+  rcases hv with ⟨reg', rfl, rfl⟩ | rfl <;> exec_one h <;> intro <;> exact next _
 
 theorem Span.inc (h : Span p i j (one (.inc (reg .r9))))
     (next : ∀ f, Go p j { set s .r9 (val s .r9 + 1) with status := f } P) :
@@ -244,6 +255,14 @@ theorem Span.cmp (h : Span p i j (one (.cmp (reg r) (arg u))))
   exec_one h
   exact next _ (diff _ _) (cf _ _)
 
+theorem Span.compare (h : Span p i j (one (.cmp (reg .rax) src))) (hv : Source s src v)
+    (next : ∀ f : StatusFlags, f.zf = (val s .rax == v) → f.cf = (val s .rax).ult v →
+      Go p j { s with status := f } P) : Go p i s P := by
+  rcases hv with ⟨reg', rfl, rfl⟩ | rfl
+  · exact h.cmp next
+  exec_one h
+  exact next _ (diff _ _) (cf _ _)
+
 theorem Span.cmpZero (h : Span p i j (one (.cmp (reg r) (lit 0))))
     (next : ∀ f : StatusFlags, f.zf = (val s r == 0) →
       Go p j { s with status := f } P) : Go p i s P := by
@@ -309,9 +328,9 @@ theorem Span.fetch (h : Span p i j (one (.mov (reg .rax) (.regOrMem (indexed r u
   apply load hm
   exact next
 
-theorem Span.save (h : Span p i j (one (.mov (indexed .r10 .rax) (arg .rcx))))
-    (hm : Has s.dmem (index (val s .r10) (val s .rax)) x)
-    (next : Go p j { s with dmem := write s.dmem (index (val s .r10) (val s .rax)) (val s .rcx) } P) :
+theorem Span.save (h : Span p i j (one (.mov (indexed r .rax) (arg .rcx))))
+    (hm : Has s.dmem (index (val s r) (val s .rax)) x)
+    (next : Go p j { s with dmem := write s.dmem (index (val s r) (val s .rax)) (val s .rcx) } P) :
     Go p i s P := by
   exec_one h
   addr

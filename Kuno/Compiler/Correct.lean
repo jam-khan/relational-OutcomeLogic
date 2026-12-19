@@ -12,12 +12,35 @@ set_option maxRecDepth 800
 variable {g : Shape} {e : Env g} {st : State 64 g} {s : MachineData} {i j k : Nat}
   {p : Program} [WellFormedLayout p] {P : MachineState → Prop} {l : String}
 
+private theorem inactive {c : Stmt 64 g} {last : State 64 g}
+    (run : Exec c st last) (h : terminal c = true) : last.active = false := by
+  induction run with
+  | op a s =>
+    cases a <;> try contradiction
+    cases hs : s.active
+    · simp only [State.perform, hs, Bool.false_eq_true, ↓reduceIte]
+    · rw [State.perform, ite_eq_left hs]
+      rfl
+  | seq _ _ _ ih => exact ih h
+  | yes _ _ ih => exact ih (Bool.and_eq_true_iff.mp h).1
+  | no _ _ ih => exact ih (Bool.and_eq_true_iff.mp h).2
+  | read | stop | step => contradiction
+
+theorem Span.joinJump {opt : Passes} {a : Stmt 64 g} {last : State 64 g} {pin : Pins g}
+    (h : Span p i j (Compiler.joinJump opt a l)) (dest : Target p l k)
+    (run : Exec a st last) (next : Boundary pin e last p k P) : Boundary pin e last p i P := by
+  unfold Compiler.joinJump at h
+  split at h
+  · rename_i ht
+    simpa [Boundary, inactive run (Bool.and_eq_true_iff.mp ht).2] using next
+  · exact next.move (fun _ _ h' => h.jmp dest h')
+
 /-- Backwards simulation across the continuation at the end of a fragment.
 The induction follows the finite derivation, including each loop back edge. -/
-theorem simulate {c : Stmt 64 g} {last : State 64 g} (run : Exec c st last)
-    (h : Span p i j (stmt l c)) (hd : budget c ≤ e.cap)
-    (next : Boundary e last p j P) : Boundary e st p i P := by
-  induction run generalizing i j l with
+theorem simulate {pin : Pins g} {opt : Passes} {loops : String → Passes} {c : Stmt 64 g} {last : State 64 g}
+    (run : Exec c st last) (h : Span p i j (stmt pin opt loops l c))
+    (hd : budget c ≤ e.cap) (next : Boundary pin e last p j P) : Boundary pin e st p i P := by
+  induction run generalizing i j l opt with
   | op a s =>
     cases ha : s.active with
     | false =>
@@ -37,7 +60,7 @@ theorem simulate {c : Stmt 64 g} {last : State 64 g} (run : Exec c st last)
     obtain ⟨_, ha, hb⟩ := h.cut
     rw [budget, maxBound] at hd
     exact ia ha hd.1 (ib hb hd.2 next)
-  | @yes q a b s t hp _ ia =>
+  | @yes q a b s t hp ra ia =>
     obtain ⟨_, h, hend⟩ := h.cut
     obtain ⟨_, h, _⟩ := h.cut
     obtain ⟨_, h, hn⟩ := h.cut
@@ -48,10 +71,10 @@ theorem simulate {c : Stmt 64 g} {last : State 64 g} (run : Exec c st last)
     obtain ⟨hs, hq⟩ := Bool.and_eq_true_iff.mp hp
     rw [Boundary, ite_eq_left hs]
     intro m iv
-    apply ht.test iv hd.1 hy.target hn.target
+    apply ht.test iv hd.1 hy.target hn.target (fun _ => rfl)
     rw [ite_eq_left hq]
     have atEnd := next.move (i := _) (fun _ _ h' => hend.label h')
-    have atJump := atEnd.move (i := _) (fun _ _ h' => hjmp.jmp hend.target h')
+    have atJump := hjmp.joinJump hend.target ra atEnd
     have run := (ia ha hd.2.1 atJump).resume hs
     exact fun _ ht' => hy.label (run _ ht')
   | @no q a b s t hp _ ib =>
@@ -70,7 +93,7 @@ theorem simulate {c : Stmt 64 g} {last : State 64 g} (run : Exec c st last)
       simp only [Test.holds, hs, Bool.true_and] at hp
       rw [Boundary, ite_eq_left hs]
       intro m iv
-      apply ht.test iv hd.1 hy.target hn.target
+      apply ht.test iv hd.1 hy.target hn.target (fun _ => rfl)
       rw [hp]
       exact fun _ ht' => hn.label (run.resume hs _ ht')
   | @stop q c s hp =>
@@ -87,7 +110,7 @@ theorem simulate {c : Stmt 64 g} {last : State 64 g} (run : Exec c st last)
       rw [Boundary, ite_eq_left hs]
       intro m iv
       apply hh.label
-      apply ht.test iv hd.1 hy.target hend.target
+      apply ht.test iv hd.1 hy.target hend.target (fun _ => rfl)
       rw [hp]
       exact fun _ ht' => hend.label (next.resume hs _ ht')
   | @step q c s t u hp _ _ body loop =>
@@ -102,7 +125,7 @@ theorem simulate {c : Stmt 64 g} {last : State 64 g} (run : Exec c st last)
     rw [Boundary, ite_eq_left hs]
     intro m iv
     apply hh.label
-    apply ht.test iv hd.1 hy.target hend.target
+    apply ht.test iv hd.1 hy.target hend.target (fun _ => rfl)
     rw [ite_eq_left hq]
     have atJump := again.move (i := _) (fun _ _ h' => hjmp.jmp hh.target h')
     exact fun _ ht' => hy.label ((body hb hd.2 atJump).resume hs _ ht')
@@ -112,44 +135,85 @@ memory. The caller also provides the uninitialized work cells. -/
 def Input (e : Env g) (f : Entry 64 g) (st : State 64 g) :=
   st.active = true ∧ st.cursor = 0 ∧ budget f.body ≤ e.cap ∧ Image e st e.entry.dmem
 
-theorem Span.procedure {name : String} {f : Entry 64 g} {last : State 64 g}
-    (h : Span p i j (compile name f)) (init : Input e f st) (run : Exec f.body st last)
+theorem Span.preload {pin : Pins g} (h : Span p i j (Compiler.preload pin))
+    (rs : Regs e st.cursor s) (mem : Image e st s.dmem)
+    (next : Continue pin e st p j P) : Go p i s P := by
+  obtain ⟨_, a, b⟩ := h.cut
+  have loadSecond {u : MachineData} {m : Nat}
+      (rs' : Regs e st.cursor u) (mem' : Image e st u.dmem)
+      (first : Mirrors pin.first st (val u .r11))
+      (hb : Span p m j (preloadOne .r10 pin.second)) : Go p m u P := by
+    cases eq : pin.second with
+    | none =>
+      rw [eq] at hb
+      rw [hb.empty]
+      exact next _ ⟨rs', mem', first, by simp [eq, Mirrors]⟩
+    | some x =>
+      rw [eq] at hb
+      apply hb.get (x := st.store.slot[x.val])
+      · rw [rs'.1]
+        exact mem'.slot x
+      refine next _ ⟨rs', mem', first, ?_⟩
+      intro y hy
+      obtain rfl := Option.some.inj (eq.symm.trans hy)
+      rfl
+  cases eq : pin.first with
+  | none =>
+    rw [eq] at a
+    rw [a.empty]
+    exact loadSecond rs mem (by simp [eq, Mirrors]) b
+  | some x =>
+    rw [eq] at a
+    apply a.get (x := st.store.slot[x.val])
+    · rw [rs.1]
+      exact mem.slot x
+    refine loadSecond rs mem ?_ b
+    intro y hy
+    obtain rfl := Option.some.inj (eq.symm.trans hy)
+    rfl
+
+theorem Span.procedure {plan : Plan} {name : String} {f : Entry 64 g} {last : State 64 g}
+    (h : Span p i j (compileWith plan name f)) (init : Input e f st) (run : Exec f.body st last)
     (next : Return e last P) : Go p i e.entry P := by
   obtain ⟨hs, hz, hd, mem⟩ := init
-  obtain ⟨k, h, hret⟩ := h.cut
+  obtain ⟨k, h, _⟩ := h.cut
   obtain ⟨_, h, hbody⟩ := h.cut
   obtain ⟨_, hl, he⟩ := h.cut
+  obtain ⟨_, he, pre⟩ := he.cut
   obtain ⟨_, hm, hz'⟩ := he.cut
   apply hl.label
   apply hm.mov
   apply hz'.zero
-  have fall : Boundary e last p k P := by
-    unfold Boundary
-    split
-    · rename_i active
-      intro t ht
-      have control : last.store.control = .running := by
-        cases hc : last.store.control <;> first | rfl | simp [State.active, hc] at active
-      refine hret.leave ht ?_ ?_ next
-      · rw [control]; rfl
-      · simp [control, payload, Outputs]
-    · exact next
-  apply (simulate run hbody hd fall).resume hs
-  exact ⟨⟨rfl, rfl, rfl, by rw [hz]; rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, mem⟩
+  have fall : Boundary (plan.allocate g) e last p k P := by
+    have declared := f.exit_declared hs run
+    have stopped : last.active = false := by
+      cases hc : last.store.control <;> simp [State.active, hc, Control.declared] at declared ⊢
+    simpa only [Boundary, stopped, Bool.false_eq_true, ↓reduceIte] using next
+  refine pre.preload ?_ mem ((simulate run hbody hd fall).resume hs)
+  exact ⟨rfl, rfl, rfl, by rw [hz]; rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+theorem compileWith_spec (plan : Plan) (name : String) (f : Entry 64 g)
+    [WellFormedLayout (compileWith plan name f)]
+    {last : State 64 g} (init : Input e f st) (run : Exec f.body st last)
+    {post : MachineData → Prop} (sufficesFor : ∀ t, Final e last t → post t) :
+    CallSpec (compileWith plan name f) (some name) e.ra (fun t => t = e.entry)
+      (fun _ => post)
+      (by simp [compileWith, Kraken.Program.labels, mark]) := by
+  have entry : (compileWith plan name f).findIdx? (·.isLabel name) = some 0 := by
+    simp [compileWith, mark, List.findIdx?_cons, Kraken.Directive.isLabel]
+  rw [CallSpec, Kraken.CallSpec.eq_of_findIdx? entry]
+  rintro t rfl
+  have loc : Span (compileWith plan name f) 0 (compileWith plan name f).length
+      (compileWith plan name f) := ⟨[], [], by simp, rfl, by simp⟩
+  exact loc.procedure init run (fun t ht => ⟨rfl, sufficesFor t ht⟩)
 
 theorem compile_spec (name : String) (f : Entry 64 g) [WellFormedLayout (compile name f)]
     {last : State 64 g} (init : Input e f st) (run : Exec f.body st last)
     {post : MachineData → Prop} (sufficesFor : ∀ t, Final e last t → post t) :
     CallSpec (compile name f) (some name) e.ra (fun t => t = e.entry)
       (fun _ => post)
-      (by simp [compile, Kraken.Program.labels, mark]) := by
-  have entry : (compile name f).findIdx? (·.isLabel name) = some 0 := by
-    simp [compile, mark, List.findIdx?_cons, Kraken.Directive.isLabel]
-  rw [CallSpec, Kraken.CallSpec.eq_of_findIdx? entry]
-  rintro t rfl
-  have loc : Span (compile name f) 0 (compile name f).length (compile name f) :=
-    ⟨[],[], by simp, rfl, by simp⟩
-  exact loc.procedure init run (fun t ht => ⟨rfl, sufficesFor t ht⟩)
+      (by simp [compile, compileWith, Kraken.Program.labels, mark]) :=
+  compileWith_spec .fast name f init run sufficesFor
 
 /-- Per-tape compiler correctness under Kraken's omnisemantics. This is
 uniform over layouts, all choices for undefined flags, and all terminating
@@ -158,7 +222,7 @@ theorem compile_correct (name : String) (f : Entry 64 g) [WellFormedLayout (comp
     {last : State 64 g} (init : Input e f st) (run : Exec f.body st last) :
     CallSpec (compile name f) (some name) e.ra (fun t => t = e.entry)
       (fun _ => Final e last)
-      (by simp [compile, Kraken.Program.labels, mark]) :=
+      (by simp [compile, compileWith, Kraken.Program.labels, mark]) :=
   compile_spec name f init run (fun _ ht => ht)
 
 end Kuno.Compiler
