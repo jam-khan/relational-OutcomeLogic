@@ -160,11 +160,11 @@ def samplingSchedule :
     rcases hrel with ⟨hsum, hrem⟩
     simp only [samplingMode]
     split_ifs with hphase hn
-    · simp only [if_pos hphase] at hrem
+    · simp only [ite_eq_left hphase] at hrem
       omega
-    · simp only [if_neg hphase] at hrem
+    · simp only [ite_eq_right hphase] at hrem
       exact ⟨hn, by omega⟩
-    · simp only [if_neg hphase] at hrem
+    · simp only [ite_eq_right hphase] at hrem
       exact ⟨hn, by omega⟩
   left := by
     intro s t hrel hm
@@ -177,9 +177,9 @@ def samplingSchedule :
     rw [sem_ite_pos (g := fun s : SlowState => s.catchUp = true) hphase]
     apply Coupled.pure
     rcases hrel with ⟨hsum, hrem⟩
-    simp only [if_pos hphase] at hrem
+    simp only [ite_eq_left hphase] at hrem
     constructor
-    · simp only [samplingRel, catchUpState, Bool.false_eq_true, if_false]
+    · simp only [samplingRel, catchUpState, Bool.false_eq_true, ite_false]
       exact ⟨hsum, by omega⟩
     · simp [samplingRank, catchUpState, hphase]
   right := by
@@ -202,8 +202,8 @@ def samplingSchedule :
     subst b'
     apply Coupled.pure
     rcases hrel with ⟨hsum, hrem⟩
-    simp only [if_neg hphase.1] at hrem
-    simp only [samplingRel, slowDrawState, fastDrawState, if_true]
+    simp only [ite_eq_right hphase.1] at hrem
+    simp only [samplingRel, slowDrawState, fastDrawState, ite_true]
     exact ⟨by rw [hsum], by omega⟩
 
 /-- Aligned fair draws and additional left-only bookkeeping preserve the accumulated sum. -/

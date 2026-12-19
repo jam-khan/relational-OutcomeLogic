@@ -11,7 +11,7 @@ import Mathlib.Topology.Algebra.InfiniteSum.Order
 import Mathlib.Topology.Algebra.InfiniteSum.Constructions
 import Mathlib.Topology.Order.T5
 import Mathlib.Algebra.Tropical.Basic
-import Mathlib.Data.ENNReal.Operations
+import Mathlib.Basic.ENNReal.Operations
 import Mathlib.Computability.Language
 
 /-!
@@ -188,19 +188,19 @@ namespace RelOL.Algebra
 /-- Nonnegative sums commute with increasing sequential limits. -/
 theorem ennreal_tsum_iSup_of_monotone {ι : Type*} (f : ℕ → ι → ℝ≥0∞) (hf : Monotone f) :
     (∑' i, ⨆ n, f n i) = ⨆ n, ∑' i, f n i := by
-  simp only [ENNReal.tsum_eq_iSup_sum]
+  simp only [tsum_eq_iSup_sum]
   simp_rw [ENNReal.finsetSum_iSup_of_monotone (fun a i j hij => hf hij a)]
   exact iSup_comm
 
 noncomputable instance : SummationSemiring ℝ≥0∞ where
   sum f := ∑' i, f i
   sum_zero := tsum_zero
-  sum_add _ _ := ENNReal.tsum_add
+  sum_add _ _ := tsum_add
   sum_single j x := by
     classical
     simp
-  sum_comm _ := ENNReal.tsum_comm
-  sum_prod _ := ENNReal.tsum_prod'
+  sum_comm _ := tsum_comm
+  sum_prod _ := tsum_prod'
   mul_sum _ _ := ENNReal.tsum_mul_left
   sum_mul _ _ := ENNReal.tsum_mul_right
 
@@ -209,13 +209,13 @@ noncomputable instance : SummationSemiring ℝ≥0∞ where
     SummationSemiring.sum f = ∑' i, f i := rfl
 
 instance : PositiveSummation ℝ≥0∞ where
-  sum_eq_zero _ := ENNReal.tsum_eq_zero
+  sum_eq_zero _ := tsum_eq_zero_iff
 
 instance : OmegaSummationSemiring ℝ≥0∞ where
   zero_eq_bot := rfl
   add_mono := add_le_add
   mul_mono := fun h₁ h₂ => mul_le_mul' h₁ h₂
-  sum_mono := ENNReal.tsum_le_tsum
+  sum_mono := tsum_le_tsum
   sum_iSup := ennreal_tsum_iSup_of_monotone
   mul_iSup_left a f _ := ENNReal.mul_iSup a f
   mul_iSup_right f _ a := ENNReal.iSup_mul f a
@@ -223,7 +223,7 @@ instance : OmegaSummationSemiring ℝ≥0∞ where
 /-- The chosen summation is the finite-subsum supremum used by Outcome Logic. -/
 theorem ennreal_sum_eq_iSup_finset {ι : Type*} (f : ι → ℝ≥0∞) :
     SummationSemiring.sum f = ⨆ s : Finset ι, ∑ i ∈ s, f i :=
-  ENNReal.tsum_eq_iSup_sum
+  tsum_eq_iSup_sum
 
 end RelOL.Algebra
 
@@ -288,23 +288,23 @@ the numerical minimum cost. Semiring zero is infinite cost; one is cost zero.
 namespace RelOL.Algebra
 
 /-- Nonnegative tropical costs, with their natural (reverse numerical) order. -/
-def Cost : Type := Tropical ℝ≥0∞
+def Cost : Type := MinTropical ℝ≥0∞
 
 namespace Cost
 
 /-- The numerical cost represented by a tropical weight. -/
-def value (c : Cost) : ℝ≥0∞ := Tropical.untrop c
+def value (c : Cost) : ℝ≥0∞ := MinTropical.untrop c
 
 /-- Regard a nonnegative extended number as a cost. -/
-def ofValue (c : ℝ≥0∞) : Cost := Tropical.trop c
+def ofValue (c : ℝ≥0∞) : Cost := MinTropical.trop c
 
-noncomputable instance : CommSemiring Cost := inferInstanceAs (CommSemiring (Tropical ℝ≥0∞))
+noncomputable instance : CommSemiring Cost := inferInstanceAs (CommSemiring (MinTropical ℝ≥0∞))
 
 private def orderEquiv : Cost ≃ ℝ≥0∞ᵒᵈ where
   toFun := value
   invFun := ofValue
-  left_inv := Tropical.trop_untrop
-  right_inv := Tropical.untrop_trop
+  left_inv := MinTropical.trop_untrop
+  right_inv := MinTropical.untrop_trop
 
 noncomputable instance : CompleteLattice Cost := orderEquiv.completeLattice
 
@@ -312,7 +312,7 @@ private def orderIso : Cost ≃o ℝ≥0∞ᵒᵈ where
   toEquiv := orderEquiv
   map_rel_iff' := Iff.rfl
 
-@[ext] theorem ext {a b : Cost} (h : value a = value b) : a = b := Tropical.untrop_injective h
+@[ext] theorem ext {a b : Cost} (h : value a = value b) : a = b := MinTropical.untrop_injective h
 
 @[simp] theorem value_ofValue (c : ℝ≥0∞) : value (ofValue c) = c := rfl
 @[simp] theorem ofValue_value (c : Cost) : ofValue (value c) = c := rfl

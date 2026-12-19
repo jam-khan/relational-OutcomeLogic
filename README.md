@@ -39,5 +39,7 @@ example (k : ℕ → Weight ℕ) :
 | [Dropout replay](RelationalOutcomeLogic/Examples/Probability/DropoutReplay.lean) | Replaying saved random tape intervals preserves the mask trace and stream position. |
 | [Importance correction](RelationalOutcomeLogic/Examples/Probability/ImportanceCorrection.lean) | In the rollout example, a clipping cap of at least 3/2 exactly repairs the bias. |
 
+[Kuno](docs/kuno.md) connects pRelOL to three hand-written x86-64 samplers verified in Kraken.
+
 Run `lake exe cache get` on a fresh checkout, then `./scripts/check.sh`.
 See the [proof walkthrough](docs/walkthrough.md), [case studies](docs/case-studies.md) and [theorem index](docs/theorem-index.md).

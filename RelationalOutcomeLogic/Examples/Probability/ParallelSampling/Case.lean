@@ -88,7 +88,7 @@ theorem ordered_race {θ : ℝ≥0∞} (hθ : θ ≤ 1) {workers window : Nat} (
   have hlaw : Weight.IsProbability (raceLaw θ) := by
     simpa only [Weight.IsProbability, raceLaw, mass_pushforward] using coin_probability hθ
   have hacc : acceptedWeight (raceLaw θ) = coin θ := by
-    simp only [acceptedWeight, raceLaw, bind_pushforward, raceJob, if_true]
+    simp only [acceptedWeight, raceLaw, bind_pushforward, raceJob, ite_true]
     exact Weight.bind_pure _
   have ha : acceptance (raceLaw θ) = 1 := by rw [acceptance, hacc]; exact coin_probability hθ
   rw [collector_values hlaw (by rw [ha]; exact one_pos) hw hv, conditional, normalize,
@@ -171,9 +171,9 @@ theorem validate_quad {law : ι → Weight α} (hlaw : ∀ v, Weight.IsProbabili
   rw [versionBuffer, bind_pushforward]
   unfold validate
   by_cases hv : valid c.generated c.required = true
-  · simp only [hv, if_true]
+  · simp only [hv, ite_true]
     exact (Weight.bind_pure _).trans (hsound _ _ hv)
-  · simp only [hv, if_false, Bool.false_eq_true]
+  · simp only [hv, ite_false, Bool.false_eq_true]
     exact Weight.bind_const_of_isProbability _ (hlaw _) _
 
 /-- A validated look-ahead sampler can feed a whole generation of the collector. -/

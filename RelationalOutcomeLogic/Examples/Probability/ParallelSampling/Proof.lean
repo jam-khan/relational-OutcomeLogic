@@ -73,7 +73,7 @@ theorem Tally.addAll_append (t : Tally α) (js : List (Job α)) (j : Job α) :
   | cons j' js ih =>
     by_cases h : t.quota = 0
     · simp [Tally.addAll, h]
-    · simp only [List.cons_append, Tally.addAll, h, if_false, ih]
+    · simp only [List.cons_append, Tally.addAll, h, ite_false, ih]
 
 theorem Tally.surplus_append (t : Tally α) (js : List (Job α)) (j : Job α) :
     t.surplus (js ++ [j]) = t.surplus js + if (t.addAll js).quota = 0 then 1 else 0 := by
@@ -82,7 +82,7 @@ theorem Tally.surplus_append (t : Tally α) (js : List (Job α)) (j : Job α) :
   | cons j' js ih =>
     by_cases h : t.quota = 0
     · simp [Tally.surplus, Tally.addAll, h]
-    · simp only [List.cons_append, Tally.surplus, Tally.addAll, h, if_false, ih]
+    · simp only [List.cons_append, Tally.surplus, Tally.addAll, h, ite_false, ih]
 
 theorem Tally.surplus_of_addAll (t : Tally α) (js : List (Job α))
     (h : (t.addAll js).quota ≠ 0) : t.surplus js = 0 := by
@@ -91,8 +91,8 @@ theorem Tally.surplus_of_addAll (t : Tally α) (js : List (Job α))
   | cons j js ih =>
     by_cases ht : t.quota = 0
     · simp [Tally.addAll, ht] at h
-    · simp only [Tally.addAll, ht, if_false] at h
-      simp only [Tally.surplus, ht, if_false, ih _ h]
+    · simp only [Tally.addAll, ht, ite_false] at h
+      simp only [Tally.surplus, ht, ite_false, ih _ h]
 
 theorem Tally.owed_append (t : Tally α) (ss : List (Slot α)) (x : Slot α)
     (h : (t.addAll (ss.map Slot.job)).quota = 0) : t.owed (ss ++ [x]) = t.owed ss := by
@@ -101,8 +101,8 @@ theorem Tally.owed_append (t : Tally α) (ss : List (Slot α)) (x : Slot α)
   | cons s ss ih =>
     by_cases ht : t.quota = 0
     · simp [Tally.owed, ht]
-    · simp only [List.map_cons, Tally.addAll, ht, if_false] at h
-      simp only [List.cons_append, Tally.owed, ht, if_false, ih _ h]
+    · simp only [List.map_cons, Tally.addAll, ht, ite_false] at h
+      simp only [List.cons_append, Tally.owed, ht, ite_false, ih _ h]
 
 theorem Tally.owed_tick_le (t : Tally α) (ss : List (Slot α)) :
     t.owed (ss.map Slot.tick) ≤ t.owed ss := by
@@ -111,14 +111,14 @@ theorem Tally.owed_tick_le (t : Tally α) (ss : List (Slot α)) :
   | cons s ss ih =>
     by_cases ht : t.quota = 0
     · simp [Tally.owed, ht]
-    · simp only [List.map_cons, Tally.owed, ht, if_false, Slot.tick]
+    · simp only [List.map_cons, Tally.owed, ht, ite_false, Slot.tick]
       have := ih (t.add s.job)
       omega
 
 theorem Tally.owed_tick_lt (t : Tally α) (s : Slot α) (ss : List (Slot α))
     (ht : t.quota ≠ 0) (hs : s.remaining ≠ 0) :
     t.owed ((s :: ss).map Slot.tick) < t.owed (s :: ss) := by
-  simp only [List.map_cons, Tally.owed, ht, if_false, Slot.tick]
+  simp only [List.map_cons, Tally.owed, ht, ite_false, Slot.tick]
   have := Tally.owed_tick_le (t.add s.job) ss
   omega
 
@@ -155,7 +155,7 @@ theorem State.view_commit (h : s.tally.quota ≠ 0) : s.commit.view = s.view := 
 theorem State.view_launch_surplus (h : (s.tally.addAll s.jobs).quota = 0)
     (hb : s.budget ≠ some 0) (j : Job α) : (s.launch j).view = s.view := by
   simp only [State.view, State.launch_tally, State.launch_budget, State.launch_jobs,
-    Tally.addAll_append, Tally.surplus_append, h, if_true, Ref.mk.injEq, true_and]
+    Tally.addAll_append, Tally.surplus_append, h, ite_true, Ref.mk.injEq, true_and]
   rcases hbud : s.budget with _ | b
   · rfl
   · have : b ≠ 0 := fun hb0 => hb (by rw [hbud, hb0])
@@ -166,7 +166,7 @@ theorem State.view_launch_visible (h : (s.tally.addAll s.jobs).quota ≠ 0) (j :
     (s.launch j).view = s.view.next j := by
   have hs0 := Tally.surplus_of_addAll _ _ h
   simp only [State.view, State.launch_tally, State.launch_budget, State.launch_jobs,
-    Tally.addAll_append, h, if_false, Tally.surplus_append, hs0, Ref.next, Ref.mk.injEq,
+    Tally.addAll_append, h, ite_false, Tally.surplus_append, hs0, Ref.next, Ref.mk.injEq,
     true_and]
   rcases s.budget with _ | b <;> simp
 
@@ -193,7 +193,7 @@ theorem State.stop_cases (hw : 0 < workers) (hv : 0 < window)
   unfold State.action at h
   by_cases hq : s.tally.quota = 0
   · exact Or.inl hq
-  · simp only [hq, if_false] at h
+  · simp only [hq, ite_false] at h
     right
     rcases hs : s.slots with _ | ⟨head, tail⟩
     · simp only [hs] at h
@@ -278,7 +278,7 @@ def observation {law : Weight (Job α)} (hlaw : Weight.IsProbability law)
       · intro t ht
         simp only [step, ha] at ht
         rw [Algebra.Weighted.eq_of_mem_support_pure ht]
-        simp only [State.rank, State.commit, hs', Tally.owed, hq, if_false, hrem,
+        simp only [State.rank, State.commit, hs', Tally.owed, hq, ite_false, hrem,
           List.length_cons]
         omega
     · -- tick

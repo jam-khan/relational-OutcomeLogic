@@ -391,7 +391,7 @@ structure SetAsyncSchedule (R : α → β → Prop) (g : α → Prop) (h : β �
 
 namespace SetAsyncSchedule
 
-open Algebra SetEncoding
+open RelOL.Algebra SetEncoding
 
 variable {R : α → β → Prop} {g : α → Prop} {h : β → Prop} {k : α → Set α} {l : β → Set β}
 

@@ -52,10 +52,10 @@ noncomputable def sem : Cmd M α → α → M α
     sem (.while g c) = loopSem g (sem c) := rfl
 
 @[simp] theorem sem_ite_pos {g : α → Prop} {a : α} (h : g a) (c d : Cmd M α) :
-    sem (.ite g c d) a = sem c a := if_pos h
+    sem (.ite g c d) a = sem c a := ite_eq_left h
 
 @[simp] theorem sem_ite_neg {g : α → Prop} {a : α} (h : ¬ g a) (c d : Cmd M α) :
-    sem (.ite g c d) a = sem d a := if_neg h
+    sem (.ite g c d) a = sem d a := ite_eq_right h
 
 /-- Unfold a loop for at most `n` guard tests. Running out of fuel gives no outcome. -/
 def Cmd.truncate (g : α → Prop) (c : Cmd M α) : ℕ → Cmd M α
@@ -296,12 +296,13 @@ syntax "symexec" (" [" (simpStar <|> simpErase <|> simpLemma),* "]")? (location)
 macro_rules
   | `(tactic| symexec $[$loc:location]?) => `(tactic| symexec [and_true] $[$loc]?)
   | `(tactic| symexec [$ts,*] $[$loc:location]?) =>
-    `(tactic| simp only [$ts,*, relol_symexec, Generic.sem_ite_pos, Generic.sem_ite_neg,
+    `(tactic| set_option backward.isDefEq.respectTransparency false in
+      simp only [$ts,*, relol_symexec, Generic.sem_ite_pos, Generic.sem_ite_neg,
         Function.update_self, Function.update_of_ne, ne_eq, String.reduceEq,
         Int.reduceLT, Int.reduceLE, Int.reduceGT, Int.reduceGE, Int.reduceAdd, Int.reduceSub,
         Int.reduceMul, Int.reduceEq, Int.reduceNeg, Int.reduceMod,
         gt_iff_lt, ge_iff_le, not_lt, not_le, true_and, and_true, and_self,
-        not_true_eq_false, not_false_eq_true, if_true, if_false, ite_true, ite_false,
+        not_true_eq_false, not_false_eq_true, ite_true, ite_false,
         forall_eq, reduceCtorEq] $[$loc]?)
 
 end RelOL

@@ -264,19 +264,19 @@ theorem mode_guards {s t : State} (h : Related s t) :
     | .both => fullGuard s ∧ earlyGuard t
     | .done => ¬ fullGuard s ∧ ¬ earlyGuard t := by
   by_cases hn : s.1 = 0
-  · simp only [mode, if_pos hn]
+  · simp only [mode, ite_eq_left hn]
     refine ⟨by simp [fullGuard, hn], ?_⟩
     intro ht
     have hsfalse : s.2 = false := h.1.trans ht.2
     have htzero : t.1 = 0 := (h.2.2 hsfalse).symm.trans hn
     exact (Nat.ne_of_gt ht.1) htzero
   · by_cases hb : s.2 = true
-    · simp only [mode, if_neg hn, if_pos hb]
+    · simp only [mode, ite_eq_right hn, ite_eq_left hb]
       exact Nat.pos_of_ne_zero hn
     · have hsfalse : s.2 = false := by cases hs : s.2 <;> simp_all
       have htfalse : t.2 = false := h.1.symm.trans hsfalse
       have hcount : s.1 = t.1 := h.2.2 hsfalse
-      simp only [mode, if_neg hn, if_neg hb]
+      simp only [mode, ite_eq_right hn, ite_eq_right hb]
       exact ⟨Nat.pos_of_ne_zero hn, hcount ▸ Nat.pos_of_ne_zero hn, htfalse⟩
 
 /-- A finite unilateral cleanup follows success; the rank is the full scan's budget. -/

@@ -160,7 +160,7 @@ theorem relational_incorrectness_iff_derives :
         (withGhost α c) (withGhost α d)
         (fun X Y => ∀ u v, S u v → ∃ x, (x, u) ∈ X ∧ (x, v) ∈ Y) := by
   rw [derives_exact_iff]
-  simp only [mem_ghost_image, Set.mem_setOf_eq]
+  simp only [mem_ghost_image, Set.mem_ofPred_eq]
   constructor
   · intro h u v s
     obtain ⟨x, y, r, hu, hv⟩ := h u v s

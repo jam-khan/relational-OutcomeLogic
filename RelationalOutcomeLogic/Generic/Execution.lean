@@ -67,11 +67,11 @@ theorem ite {g : α → Prop} [DecidablePred g] (yes : Executes c k) (no : Execu
   apply of_pure
   intro a
   by_cases ha : g a
-  · rw [if_pos ha]
+  · rw [ite_eq_left ha]
     refine .ite_pos ?_ (by simpa only [OutcomeModel.pure_bind] using yes (OutcomeModel.pure a))
     rintro _ _ ⟨rfl, rfl⟩
     simp [SupportedIn, filter, ha]
-  · rw [if_neg ha]
+  · rw [ite_eq_right ha]
     refine .ite_neg ?_ (by simpa only [OutcomeModel.pure_bind] using no (OutcomeModel.pure a))
     rintro _ _ ⟨rfl, rfl⟩
     simp [SupportedIn, filter, ha]

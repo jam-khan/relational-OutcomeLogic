@@ -188,7 +188,7 @@ theorem bind_loopSem_ranked
           bind (C s) (loopIter g k (n + 1)) ≤ bind (loopSem G K s) C := by
         intro r
         induction r using Nat.strong_induction_on with
-        | h r ihr =>
+        | ind r ihr =>
           intro s hrs hs
           by_cases hG : G s
           · rw [loopSem_pos hG, bind_assoc]

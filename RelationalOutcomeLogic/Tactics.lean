@@ -100,7 +100,7 @@ macro_rules
         Set.mem_singleton_iff, Set.notMem_empty,
         and_imp, forall_eq, forall_eq', true_and, and_true, implies_true, forall_const,
         false_implies, not_false_eq_true, not_true_eq_false, Bool.false_eq_true,
-        Bool.true_eq_false, reduceCtorEq, if_true, if_false])
+        Bool.true_eq_false, reduceCtorEq, ite_true, ite_false])
 
 /-- Normalize local outcome algebra without expanding a kernel into scalar sums. -/
 syntax "rol_normalize" (" [" (simpStar <|> simpErase <|> simpLemma),* "]")? : tactic
@@ -121,7 +121,7 @@ macro_rules
         Weight.expectation_bind, Weight.expectation_add, Weight.expectation_smul,
         Weight.expectation_pushforward, Algebra.Weighted.mass_pushforward, smul_add, smul_smul,
         pow_succ, one_smul, zero_smul, zero_add, add_zero, one_mul, mul_one, and_true,
-        Bool.false_eq_true, Bool.true_eq_false, if_true, if_false] <;>
+        Bool.false_eq_true, Bool.true_eq_false, ite_true, ite_false] <;>
       try exact Generic.exactly_self _ _)
 
 /-- Combine closure instances and indexed exit laws. Named sums leave
@@ -268,7 +268,7 @@ Cost contracts produce an outcome judgment and two pointwise budgets. -/
 macro "rol_quad" : tactic =>
   `(tactic| focus
     first
-      | refine Prob.CostQuad.of_pointwise ?_ ?_ ?_
+      | with_reducible refine Prob.CostQuad.of_pointwise ?_ ?_ ?_
       | refine Generic.quad_guardedInput_iff.mpr ?_
       | refine Generic.quad_pure_iff.mpr ?_
       | refine Generic.quad_exactly_iff.mpr ?_
@@ -276,9 +276,9 @@ macro "rol_quad" : tactic =>
       | refine quadSem_couple_lift_iff.mpr ?_
       | refine quadSem_coupleL_lift_iff.mpr ?_
       | refine quadSem_atom_iff.mpr ?_
-      | refine Prob.quad_sample_map ?_
-      | refine Generic.quad_lifted ?_
-      | refine Generic.quad_couple ?_
+      | with_reducible refine Prob.quad_sample_map ?_
+      | with_reducible refine Generic.quad_lifted ?_
+      | with_reducible refine Generic.quad_couple ?_
       | with_reducible refine Generic.quad_both ?_ ?_
       | with_reducible refine Generic.quad_split ?_ ?_
     all_goals try rol_normalize [Algebra.Weighted.coupled_eq_iff])

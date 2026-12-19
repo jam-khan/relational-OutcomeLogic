@@ -8,11 +8,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 PREFIX = "RelationalOutcomeLogic"
+LIBRARIES = (PREFIX, "Kuno")
 IMPORT = re.compile(r"^[ \t]*(?:(?:public|meta)[ \t]+)*import[ \t]+([^\n]+)", re.MULTILINE)
 
 
 def check_structure() -> list[str]:
-    sources = [ROOT / f"{PREFIX}.lean", *(ROOT / PREFIX).rglob("*.lean")]
+    sources = [path for lib in LIBRARIES
+               for path in [ROOT / f"{lib}.lean", *(ROOT / lib).rglob("*.lean")]]
     modules = {".".join(p.relative_to(ROOT).with_suffix("").parts): p for p in sources}
     graph: dict[str, list[str]] = {}
     errors: list[str] = []
@@ -21,16 +23,22 @@ def check_structure() -> list[str]:
         # Imports in this repository are single-line commands in the source header.
         imports = IMPORT.findall(path.read_text())
         dependencies = [name for line in imports for name in line.split("--", 1)[0].split()
-                        if name == PREFIX or name.startswith(PREFIX + ".")]
+                        if name.partition(".")[0] in LIBRARIES]
         graph[module] = dependencies
-        layer = module.split(".")[1] if module != PREFIX else None
+        root, _, rest = module.partition(".")
+        layer = rest.partition(".")[0] or None
         if layer == "Bridges":
             errors.append(f"{module}: the Bridges layer was removed. Use the model or Subsumption.")
         for dependency in dependencies:
             if dependency not in modules:
                 errors.append(f"{module}: imported source does not exist: {dependency}")
                 continue
-            target = dependency.split(".")[1] if dependency != PREFIX else None
+            dep_root, _, dep_rest = dependency.partition(".")
+            if root == PREFIX and dep_root != PREFIX:
+                errors.append(f"{module}: pRelOL depends on application {dependency}")
+            if dep_root != PREFIX:
+                continue
+            target = dep_rest.partition(".")[0] or None
             if layer and layer != "Examples" and target in {None, "Examples"}:
                 errors.append(f"{module}: library code imports example {dependency}")
             if layer == "Algebra" and target != "Algebra":
@@ -60,10 +68,11 @@ def check_structure() -> list[str]:
     # to users of the library-only import.
     visit(PREFIX + ".Logic")
     for module in sorted(modules.keys() - visited):
-        if module != PREFIX and module.split(".")[1] != "Examples":
+        if module.startswith(PREFIX + ".") and module.split(".")[1] != "Examples":
             errors.append(f"{module}: missing from {PREFIX}.Logic")
     visited.clear()
-    visit(PREFIX)
+    for lib in LIBRARIES:
+        visit(lib)
     missing = sorted(modules.keys() - visited)
     for module in missing:
         errors.append(f"{module}: not imported by the root; build and axiom gate would miss it")

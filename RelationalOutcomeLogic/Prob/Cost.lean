@@ -48,12 +48,12 @@ def costIter (g : α → Prop) (k : α → Weight α)
     (k : α → Weight α) (cost post : α → ℝ≥0∞) (n : ℕ) :
     costIter g k cost post (n + 1) s =
       cost s + Weight.expectation (k s) (costIter g k cost post n) := by
-  simp only [costIter, if_pos hg]
+  simp only [costIter, ite_eq_left hg]
 
 @[simp] theorem costIter_succ_neg {g : α → Prop} {s : α} (hg : ¬g s)
     (k : α → Weight α) (cost post : α → ℝ≥0∞) (n : ℕ) :
     costIter g k cost post (n + 1) s = post s := by
-  simp only [costIter, if_neg hg]
+  simp only [costIter, ite_eq_right hg]
 
 theorem costIter_mono_succ (g : α → Prop) (k : α → Weight α)
     (cost post : α → ℝ≥0∞) (n : ℕ) :
@@ -100,22 +100,22 @@ theorem costSem_unfold (g : α → Prop) (k : α → Weight α)
     · exact iSup_le fun n => costIter_le_costSem g k cost post (n + 1) s
   rw [hshift]
   by_cases hg : g s
-  · simp only [costIter_succ_pos hg, if_pos hg]
+  · simp only [costIter_succ_pos hg, ite_eq_left hg]
     rw [← ENNReal.add_iSup]
     congr 1
     exact (expectation_iSup_cost _ _ (costIter_monotone g k cost post)).symm
-  · simp only [costIter_succ_neg hg, if_neg hg, iSup_const]
+  · simp only [costIter_succ_neg hg, ite_eq_right hg, iSup_const]
 
 @[simp] theorem costSem_pos {g : α → Prop} {s : α} (hg : g s)
     (k : α → Weight α) (cost post : α → ℝ≥0∞) :
     costSem g k cost post s =
       cost s + Weight.expectation (k s) (costSem g k cost post) := by
-  rw [costSem_unfold, if_pos hg]
+  rw [costSem_unfold, ite_eq_left hg]
 
 @[simp] theorem costSem_neg {g : α → Prop} {s : α} (hg : ¬g s)
     (k : α → Weight α) (cost post : α → ℝ≥0∞) :
     costSem g k cost post s = post s := by
-  rw [costSem_unfold, if_neg hg]
+  rw [costSem_unfold, ite_eq_right hg]
 
 /-- A one-step potential budget bounds every finite stopped execution. -/
 theorem costIter_le_of_potential (g : α → Prop) (k : α → Weight α)
@@ -585,7 +585,7 @@ theorem while_of_quad (g : α → Prop) (h : β → Prop)
     (hexitL : ∀ a, ¬g a → postL a ≤ V a)
     (hexitR : ∀ b, ¬h b → postR b ≤ W b) :
     CostQuad P (F.loop g) (G.loop h) Q V W postL postR := by
-  apply of_pointwise hout
+  refine of_pointwise (F := F.loop g) (G := G.loop h) hout ?_ ?_
   · intro a
     rw [CostedKernel.loop_wp_eq_costSem]
     exact costSem_le_of_potential g F.run F.cost postL V hstepL hexitL a

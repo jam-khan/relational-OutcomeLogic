@@ -177,7 +177,7 @@ theorem counting_eq_branchMass (p q : Model α) (K i : ℕ) (h : List α) :
   · simp [branchMass, counting_all_accepted]
   · have hn : ¬ i < K := by omega
     have he : i ≠ K := by omega
-    rw [counting_above p q K i hi h, branchMass, if_neg hn, if_neg he]
+    rw [counting_above p q K i hi h, branchMass, ite_eq_right hn, ite_eq_right he]
 
 /-- The count law as a finite sum of its cases. -/
 theorem counting_decomposition (p q : Model α) (K : ℕ) (h : List α) :
@@ -189,11 +189,11 @@ theorem counting_decomposition (p q : Model α) (K : ℕ) (h : List α) :
   simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Weight.pure,
     mul_ite, mul_one, mul_zero, Finset.sum_ite_eq]
   by_cases hi : i < K + 1
-  · simp only [Finset.mem_range, hi, if_true]
-  · simp only [Finset.mem_range, hi, if_false]
+  · simp only [Finset.mem_range, hi, ite_true]
+  · simp only [Finset.mem_range, hi, ite_false]
     have hn : ¬ i < K := by omega
     have he : i ≠ K := by omega
-    rw [branchMass, if_neg hn, if_neg he]
+    rw [branchMass, ite_eq_right hn, ite_eq_right he]
 
 theorem branchMass_sum (p q : Model α) (K : ℕ) (h : List α) :
     (∑ i ∈ Finset.range (K + 1), branchMass p q K h i) = 1 := by
@@ -373,7 +373,7 @@ private theorem counting_expected_at_budget (p q : Model α) (n : ℕ) (h : List
     · subst i
       simp
     · have hil : i + 1 ≤ n := by omega
-      simp only [he, if_false, add_zero, Nat.min_eq_left hil, Nat.cast_add, Nat.cast_one]
+      simp only [he, ite_false, add_zero, Nat.min_eq_left hil, Nat.cast_add, Nat.cast_one]
   rw [Weight.expectation_add_cost, expectation_indicator, counting_all_accepted,
     Weight.expectation_add_cost, counting_expected, Weight.expectation_const, counting_mass,
     mul_one] at hs
@@ -487,11 +487,11 @@ theorem two_token_packets (p q : Model α) (h : List α) :
   funext v
   rcases v with ⟨b, x⟩
   cases b
-  · simp only [Bool.false_eq_true, if_false]
+  · simp only [Bool.false_eq_true, ite_false]
     rw [packets_prepend_one (fixedWidth 1) _ _ (decode_isProbability p q _ 1 1 le_rfl _)
       (fun result hr => decode_accounted p q _ 1 1 le_rfl _ result hr)]
     rfl
-  · simp only [if_true]
+  · simp only [ite_true]
     rw [pushforward_bind]
     simp only [decode, pushforward_pure, Run.packets, Run.prepend, List.map_cons,
       List.map_nil]
@@ -508,7 +508,7 @@ theorem expected_two_token_calls (p q : Model α) (h : List α) :
   change Weight.expectation _ (fun result : Run α => (result.rounds.length : ℝ≥0∞)) = _
   rw [ho]
   unfold Weight.expectation
-  rw [ENNReal.tsum_prod']
+  rw [tsum_prod']
   simp only [tsum_bool, Bool.false_eq_true, ↓reduceIte, List.length_cons, List.length_nil,
     Nat.reduceAdd, Nat.cast_ofNat, Nat.cast_one, step_apply_true, step_apply_false, mul_one,
     ENNReal.tsum_mul_right]

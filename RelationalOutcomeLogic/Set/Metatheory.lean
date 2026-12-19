@@ -29,8 +29,8 @@ theorem not_atom_iff {r : α → β → Prop} {m : Set α} {m' : Set β} :
     · exact Or.inl hm
     by_cases hm' : m' = ∅
     · exact Or.inr (Or.inl hm')
-    · exact Or.inr (Or.inr (h (Set.nonempty_iff_ne_empty.mpr hm)
-        (Set.nonempty_iff_ne_empty.mpr hm')))
+    · exact Or.inr (Or.inr (h (Set.ne_empty_iff_nonempty.mp hm)
+        (Set.ne_empty_iff_nonempty.mp hm')))
   · rintro (rfl | rfl | ⟨x, hx, y, hy, hr⟩) hne hne'
     · exact absurd hne (by simp)
     · exact absurd hne' (by simp)

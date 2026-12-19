@@ -107,7 +107,7 @@ theorem lower_couple (c : CmdS) (hwf : Wf c) (s : State) (hs : s "err" = 0) :
   | skip | throw => exact couple_singleton_iff.mpr ⟨rfl, hs⟩
   | assign x e =>
     refine couple_singleton_iff.mpr ⟨rfl, ?_⟩
-    rwa [Function.update_apply, if_neg (Ne.symm hwf)]
+    rwa [Function.update_apply, ite_eq_right (Ne.symm hwf)]
   | seq c₁ c₂ ih₁ ih₂ =>
     rw [semS_seq, lower, sem_seq]
     apply couple_bind (ih₁ hwf.1 s hs)

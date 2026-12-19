@@ -31,17 +31,17 @@ theorem uniform_event (s : Finset α) (A : α → Prop) [DecidablePred A] :
   · rw [Finset.sum_eq_card_nsmul (b := (s.card : ℝ≥0∞)⁻¹), nsmul_eq_mul, div_eq_mul_inv]
     intro x hx
     obtain ⟨mem, ok⟩ := Finset.mem_filter.mp hx
-    rw [Weight.restrict_apply_pos ok, uniform, if_pos mem]
+    rw [Weight.restrict_apply_pos ok, uniform, ite_eq_left mem]
   · intro x hx
     by_cases h : A x
     · have out : x ∉ s := fun mem => hx (Finset.mem_filter.mpr ⟨mem, h⟩)
-      rw [Weight.restrict_apply_pos h, uniform, if_neg out]
+      rw [Weight.restrict_apply_pos h, uniform, ite_eq_right out]
     · exact Weight.restrict_apply_neg h
 
 theorem uniform_probability {s : Finset α} (hs : s.Nonempty) :
     Weight.IsProbability (uniform s) := by
   rw [Weight.IsProbability]
-  simpa only [Weight.eventProb, if_true, Weight.expectation_const, mul_one,
+  simpa only [Weight.eventProb, ite_true, Weight.expectation_const, mul_one,
     Finset.filter_true, ENNReal.div_self (card_ne_zero hs) (ENNReal.natCast_ne_top _)]
     using uniform_event s (fun _ => True)
 
@@ -55,14 +55,14 @@ theorem uniform_filter {s : Finset α} (hs : s.Nonempty) (A : α → Prop) [Deci
   rw [normalize, Pi.smul_apply, smul_eq_mul, mass]
   by_cases hx : x ∈ s.filter A
   · obtain ⟨mem, ok⟩ := Finset.mem_filter.mp hx
-    rw [Weight.restrict_apply_pos ok, uniform, if_pos mem, uniform, if_pos hx,
+    rw [Weight.restrict_apply_pos ok, uniform, ite_eq_left mem, uniform, ite_eq_left hx,
       ENNReal.inv_div (.inl (ENNReal.natCast_ne_top _)) (.inl (card_ne_zero hs)),
       ENNReal.div_eq_inv_mul, ENNReal.mul_inv_cancel_right (card_ne_zero hs)
         (ENNReal.natCast_ne_top _)]
   · by_cases h : A x
     · have out : x ∉ s := fun mem => hx (Finset.mem_filter.mpr ⟨mem, h⟩)
-      simp only [Weight.restrict_apply_pos h, uniform, if_neg out, if_neg hx, mul_zero]
-    · simp only [Weight.restrict_apply_neg h, uniform, if_neg hx, mul_zero]
+      simp only [Weight.restrict_apply_pos h, uniform, ite_eq_right out, ite_eq_right hx, mul_zero]
+    · simp only [Weight.restrict_apply_neg h, uniform, ite_eq_right hx, mul_zero]
 
 /-- Given any quota statistic, sample each quota with probability proportional
 to the number of globally feasible selections realizing it. -/
@@ -139,14 +139,14 @@ theorem independent_local :
   funext s
   rw [pushforward_apply, ← Weight.eventProb_eq_mass_restrict, uniform_event, fixedPick, uniform]
   by_cases h : s ∈ pool.filter balanced
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     rw [← cross] at h
     obtain ⟨x,hx,rfl⟩ := Finset.mem_image.mp h
     have one : (tokens.filter fun a => localPair a = localPair x) = {x} := by
       ext a
       simp [inj.eq_iff, tokens]
     rw [one, Finset.card_singleton, Nat.cast_one, one_div, size]
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     have none : (tokens.filter fun a => localPair a = s) = ∅ := by
       apply Finset.eq_empty_iff_forall_notMem.mpr
       intro a ha

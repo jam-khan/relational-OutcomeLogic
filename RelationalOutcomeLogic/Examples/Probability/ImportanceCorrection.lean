@@ -27,11 +27,11 @@ theorem covered (hq : Weight.IsProbability q) (x : α) :
     corrected p q c x = min (p x) (q x * c) := by
   classical
   rw [corrected, Weight.bind_apply, tsum_eq_single x]
-  · simp only [score, Pi.smul_apply, smul_eq_mul, Weight.pure_apply, if_true, mul_one]
+  · simp only [score, Pi.smul_apply, smul_eq_mul, Weight.pure_apply, ite_true, mul_one]
     by_cases z : q x = 0
     · simp [z]
     have fin : q x ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top
-      ((ENNReal.le_tsum (f := q) x).trans_eq hq)
+      ((le_tsum (f := q) x).trans_eq hq)
     have mono : Monotone (fun a : ℝ≥0∞ => q x * a) :=
       fun _ _ h => mul_le_mul_right h _
     exact (mono.map_min (a := p x / q x) (b := c)).trans
@@ -108,11 +108,11 @@ theorem rollout_repair (cap : ℝ≥0∞) :
   constructor
   · intro h
     have e := h (true, true)
-    simp only [trained_apply, Bool.false_eq_true, if_false, if_true, ratio] at e
+    simp only [trained_apply, Bool.false_eq_true, ite_false, ite_true, ratio] at e
     exact (ENNReal.mul_le_mul_iff_right (by norm_num) (by norm_num)).mp e
   · rintro h ⟨b,o⟩
     rw [trained_apply, trained_apply]
-    simp only [Bool.false_eq_true, if_false, if_true, ratio]
+    simp only [Bool.false_eq_true, ite_false, ite_true, ratio]
     have lo : (1/6 : ℝ≥0∞) ≤ 1/3 := by rol_num
     apply mul_le_mul' _ h
     cases b
@@ -126,9 +126,9 @@ theorem lost_sixth :
   have low : (1/6 : ℝ≥0∞) ≤ 1/4 := by rol_num
   have high : (1/4 : ℝ≥0∞) ≤ 1/3 := by rol_num
   have kept : Weight.mass (corrected (trained false) (trained true) 1) = 5/6 := by
-    simp only [Weight.mass_eq_tsum, ENNReal.tsum_prod', tsum_bool,
-      covered _ _ _ (trained_law true).2.1, trained_apply, Bool.false_eq_true, if_false,
-      if_true, mul_one, min_eq_left high, min_eq_right low]
+    simp only [Weight.mass_eq_tsum, tsum_prod', tsum_bool,
+      covered _ _ _ (trained_law true).2.1, trained_apply, Bool.false_eq_true, ite_false,
+      ite_true, mul_one, min_eq_left high, min_eq_right low]
     rol_num
   refine ⟨?_, kept⟩
   have total := congrArg Weight.mass (split (trained false) _ 1 (trained_law true).2.1)

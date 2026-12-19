@@ -1,7 +1,8 @@
 import RelationalOutcomeLogic.Algebra.Instances
 import RelationalOutcomeLogic.Generic.Loops
 import Mathlib.Data.Int.Basic
-import Mathlib.Data.Set.Lattice
+import Mathlib.Data.Set.Lattice.Indexed
+import Mathlib.Data.Set.Lattice.Image
 
 /-!
 # Sets as outcomes
@@ -144,7 +145,7 @@ theorem set_supportedIn_iff {g : α → Prop} {x : Set α} :
   classical
   have hf : filter g x = {s | s ∈ x ∧ g s} := by
     ext s
-    simp only [filter, set_bind_eq, mem_kleisli, Set.mem_setOf_eq]
+    simp only [filter, set_bind_eq, mem_kleisli, Set.mem_ofPred_eq]
     constructor
     · rintro ⟨a, ha, hs⟩
       by_cases hg : g a <;> simp_all
@@ -221,13 +222,13 @@ theorem loopSem_subsingleton {b : α → Prop} {step : α → Set α}
     rw [loopSem_unfold] at hu
     by_cases h : b s
     · rw [loopIter_succ_pos h] at ht
-      rw [if_pos h] at hu
+      rw [ite_eq_left h] at hu
       obtain ⟨x, hx, ht⟩ := mem_kleisli.mp ht
       obtain ⟨y, hy, hu⟩ := mem_kleisli.mp hu
       obtain rfl := det s hx hy
       exact ih x hu ht
     · rw [loopIter_succ_neg h] at ht
-      rw [if_neg h] at hu
+      rw [ite_eq_right h] at hu
       exact Set.subsingleton_singleton ht hu
 
 end Loops
@@ -243,7 +244,7 @@ union, sequencing and full loops.
 
 namespace RelOL.SetEncoding
 
-open Algebra
+open RelOL.Algebra
 
 variable {α β : Type u}
 
@@ -252,7 +253,7 @@ def encode (m : Set α) : Weighted.Weight Reachability α := fun a => a ∈ m
 
 /-- A Boolean weight as a set. -/
 def decode (μ : Weighted.Weight Reachability α) : Set α :=
-  fun a => Reachability.holds (μ a)
+  {a | Reachability.holds (μ a)}
 
 @[simp] theorem decode_encode (m : Set α) : decode (encode m) = m := rfl
 @[simp] theorem encode_decode (μ : Weighted.Weight Reachability α) : encode (decode μ) = μ := rfl
@@ -378,12 +379,12 @@ theorem errLoopIter_succ_pos {ε σ : Type*} {b : σ → Prop} {s : σ} (h : b s
     (step : σ → Set (Except ε σ)) (n : ℕ) :
     errLoopIter b step (n + 1) s
       = kleisli (errK (errLoopIter b step n)) (step s) := by
-  simp only [errLoopIter, if_pos h]
+  simp only [errLoopIter, ite_eq_left h]
 
 theorem errLoopIter_succ_neg {ε σ : Type*} {b : σ → Prop} {s : σ} (h : ¬ b s)
     (step : σ → Set (Except ε σ)) (n : ℕ) :
     errLoopIter b step (n + 1) s = {.ok s} := by
-  simp only [errLoopIter, if_neg h]
+  simp only [errLoopIter, ite_eq_right h]
 
 /-- Semantics of an error-propagating `while`. -/
 noncomputable def errLoopSem {ε σ : Type*} (b : σ → Prop)
@@ -401,7 +402,7 @@ theorem errLoopSem_unfold {ε σ : Type*} (b : σ → Prop)
     errLoopSem b step s
       = if b s then kleisli (errK (errLoopSem b step)) (step s) else {.ok s} := by
   by_cases h : b s
-  · rw [if_pos h]
+  · rw [ite_eq_left h]
     unfold errLoopSem
     have : (errK fun t => ⋃ n, errLoopIter b step n t)
         = fun a => ⋃ n, errK (errLoopIter b step n) a := by
@@ -416,7 +417,7 @@ theorem errLoopSem_unfold {ε σ : Type*} (b : σ → Prop)
       | succ n => rw [errLoopIter_succ_pos h] at ht; exact ⟨n, ht⟩
     · rintro ⟨n, ht⟩
       exact ⟨n + 1, by rw [errLoopIter_succ_pos h]; exact ht⟩
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     unfold errLoopSem
     ext t
     simp only [Set.mem_iUnion]
@@ -430,12 +431,12 @@ theorem errLoopSem_unfold {ε σ : Type*} (b : σ → Prop)
 theorem errLoopSem_pos {ε σ : Type*} {b : σ → Prop} {s : σ} (h : b s)
     (step : σ → Set (Except ε σ)) :
     errLoopSem b step s = kleisli (errK (errLoopSem b step)) (step s) := by
-  rw [errLoopSem_unfold, if_pos h]
+  rw [errLoopSem_unfold, ite_eq_left h]
 
 theorem errLoopSem_neg {ε σ : Type*} {b : σ → Prop} {s : σ} (h : ¬ b s)
     (step : σ → Set (Except ε σ)) :
     errLoopSem b step s = {.ok s} := by
-  rw [errLoopSem_unfold, if_neg h]
+  rw [errLoopSem_unfold, ite_eq_right h]
 
 /-- An exception exits a loop immediately. Ordinary states test the original guard. -/
 def errGuard {ε σ : Type*} (b : σ → Prop) : Except ε σ → Prop
@@ -454,12 +455,12 @@ theorem errLoopSem_eq_loopSem {ε σ : Type*} (b : σ → Prop)
     | succ n ih =>
       rw [loopSem_unfold]
       by_cases h : b s
-      · rw [errLoopIter_succ_pos h, if_pos (show errGuard b (.ok s : Except ε σ) from h)]
+      · rw [errLoopIter_succ_pos h, ite_eq_left (show errGuard b (.ok s : Except ε σ) from h)]
         apply kleisli_mono_fun
         intro a
         cases a with
         | ok t => exact ih t
-        | error e => simp [errGuard]
+        | error e => rw [loopSem_unfold]; simp [errGuard]
       · simp [errLoopIter_succ_neg h, errGuard, h]
   · suffices loopSem (errGuard b) (errK step) ≤ errK (errLoopSem b step) from this (.ok s)
     apply loopSem_le

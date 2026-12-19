@@ -138,7 +138,7 @@ def gradient (ab : Pair) : ℝ≥0∞ := if ab.1 && ab.2 then 4 else 0
 
 theorem law_probability (fault : Bool) : Weight.IsProbability (law fault) := by
   rw [Weight.IsProbability, law, mass_pushforward]
-  simp only [Weight.mass_eq_tsum, ENNReal.tsum_prod', tsum_bool, bits]
+  simp only [Weight.mass_eq_tsum, tsum_prod', tsum_bool, bits]
   rol_num
 
 theorem observation (fault a b : Bool) :
@@ -148,7 +148,7 @@ theorem observation (fault a b : Bool) :
 private theorem row (fault a b : Bool) :
     law fault (a,b) = if fault then 1/4 else if a = b then 1/2 else 0 := by
   cases fault <;> cases a <;> cases b <;>
-    simp only [law, pushforward, Weight.bind_apply, ENNReal.tsum_prod', tsum_bool,
+    simp only [law, pushforward, Weight.bind_apply, tsum_prod', tsum_bool,
       observation, bits] <;> norm_num [Weight.pure] <;> rol_num
 
 /-- Neither marginal can detect this fault. -/
@@ -158,18 +158,18 @@ theorem marginals :
   · funext a
     change (∑' b, law false (a,b)) = ∑' b, law true (a,b)
     cases a <;> simp only [tsum_bool, row, Bool.false_eq_true, Bool.true_eq_false,
-      if_false, if_true, zero_add, add_zero] <;> rol_num
+      ite_false, ite_true, zero_add, add_zero] <;> rol_num
   · funext b
     change (∑' a, law false (a,b)) = ∑' a, law true (a,b)
     cases b <;> simp only [tsum_bool, row, Bool.false_eq_true, Bool.true_eq_false,
-      if_false, if_true, zero_add, add_zero] <;> rol_num
+      ite_false, ite_true, zero_add, add_zero] <;> rol_num
 
 def mismatch (ab : Pair) := ab.1 ≠ ab.2
 
 theorem mismatch_prob :
     Weight.eventProb (law false) mismatch = 0 ∧ Weight.eventProb (law true) mismatch = 1/2 := by
   constructor <;> simp only [Weight.eventProb, Weight.expectation,
-    ENNReal.tsum_prod', tsum_bool, row] <;> norm_num [mismatch]
+    tsum_prod', tsum_bool, row] <;> norm_num [mismatch]
   rol_num
 
 /-- The common input tape gives the upper bound. The observed mismatch
@@ -195,7 +195,7 @@ theorem optimal_error (δ : ℝ≥0∞) :
 theorem gradient_bias :
     Weight.expectation (law false) gradient = 2 ∧ Weight.expectation (law true) gradient = 1 := by
   constructor <;>
-    simp only [Weight.expectation, ENNReal.tsum_prod', tsum_bool, row] <;>
+    simp only [Weight.expectation, tsum_prod', tsum_bool, row] <;>
     norm_num [gradient] <;> rol_num
 
 end

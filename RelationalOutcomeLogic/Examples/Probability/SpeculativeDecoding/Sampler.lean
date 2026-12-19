@@ -29,7 +29,7 @@ structure Distribution (α : Type) where
 namespace Distribution
 
 theorem weight_le_one (p : Distribution α) (x : α) : p.weight x ≤ 1 :=
-  (ENNReal.le_tsum x).trans_eq p.normalized
+  (le_tsum p.weight x).trans_eq p.normalized
 
 theorem weight_ne_top (p : Distribution α) (x : α) : p.weight x ≠ ∞ :=
   ne_top_of_le_ne_top ENNReal.one_ne_top (p.weight_le_one x)
@@ -106,19 +106,19 @@ theorem accept_eq_min_ratio (p q : Distribution α) (x : α) (hq : q.weight x �
   · have hd : p.weight x / q.weight x ≤ 1 := by
       simpa only [ENNReal.div_self hq (q.weight_ne_top x)] using
         ENNReal.div_le_div_right h (q.weight x)
-    simp only [accept, if_neg hq, overlap, min_eq_left h, min_eq_left hd]
+    simp only [accept, ite_eq_right hq, overlap, min_eq_left h, min_eq_left hd]
   · have h' : q.weight x ≤ p.weight x := le_of_not_ge h
     have hd : 1 ≤ p.weight x / q.weight x := by
       simpa only [ENNReal.div_self hq (q.weight_ne_top x)] using
         ENNReal.div_le_div_right h' (q.weight x)
-    simp only [accept, if_neg hq, overlap, min_eq_right h',
+    simp only [accept, ite_eq_right hq, overlap, min_eq_right h',
       ENNReal.div_self hq (q.weight_ne_top x), min_eq_right hd]
 
 theorem proposal_mul_accept (p q : Distribution α) (x : α) :
     q.weight x * accept p q x = overlap p q x := by
   by_cases h : q.weight x = 0
   · simp [accept, h, overlap]
-  · simp only [accept, if_neg h]
+  · simp only [accept, ite_eq_right h]
     exact ENNReal.mul_div_cancel h (q.weight_ne_top x)
 
 theorem proposal_mul_reject (p q : Distribution α) (x : α) :
@@ -145,7 +145,7 @@ theorem rejection_smul_correction (p q : Distribution α) :
   by_cases h : rejectionMass p q = 0
   · have hz : residual p q = 0 := (Weight.mass_eq_zero_iff _).mp h
     simp [h, hz]
-  · rw [correction, if_neg h]
+  · rw [correction, ite_eq_right h]
     exact mass_smul_normalize
       (ne_top_of_le_ne_top ENNReal.one_ne_top (rejectionMass_le_one p q))
 
@@ -278,6 +278,7 @@ private theorem tagged_sampler_quad {σ : Type} (w : Weight α) (b : Bool)
     Generic.quad (Generic.both (couple (Eq : σ → σ → Prop)) (massEq r r))
       (fun _ => w) (fun _ => pushforward (fun x => (b, x)) w)
       (branchSpec b (r * Weight.mass w)) := by
+  unfold branchSpec
   rol_vcg
 
 /-- The choice rule joins the accepted and corrected branches, for any coupled

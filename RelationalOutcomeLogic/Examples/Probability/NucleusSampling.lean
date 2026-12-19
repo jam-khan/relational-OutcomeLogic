@@ -42,7 +42,7 @@ whose mass is at least p. This works even if an entire tie group is kept. -/
 theorem nucleus_mass [Finite α] (prob : Weight.IsProbability q) (hp : p ≤ 1) :
     p ≤ Weight.mass (nucleus q p) := by
   classical
-  letI := Fintype.ofFinite α
+  let := Fintype.ofFinite α
   let tail := Finset.univ.filter fun x => ¬ valid q p (q x)
   by_cases ht : tail.Nonempty
   · obtain ⟨x, hx, max⟩ := tail.exists_max_image q ht
@@ -175,7 +175,7 @@ theorem exclude (s : Bracket q p) (x : α) (miss : ¬ valid q p (q x)) :
       _ ≤ q x / 2 + s.high / 2 := add_le_add le_rfl (ENNReal.div_le_div_right hi _)
       _ = _ := by simp only [div_eq_mul_inv, add_mul]
   unfold advance
-  rw [dif_neg miss]
+  rw [dite_eq_right miss]
   dsimp only
   split
   · exact le_rfl
@@ -196,10 +196,10 @@ theorem progress [Fintype α] (s : Bracket q p ⊕ α) (h : Retry.pending s)
     have aboveLow : s.low < q x := (Weight.mem_support_restrict_iff _ _ _ |>.mp member.2).2
     have liveX : x ∈ live s := Finset.mem_filter.mpr ⟨Finset.mem_univ _, aboveLow⟩
     by_cases hit : valid q p (q x)
-    · rw [if_pos hit, Weight.support_pure, Set.mem_singleton_iff] at out
+    · rw [ite_eq_left hit, Weight.support_pure, Set.mem_singleton_iff] at out
       rw [out]
       exact Finset.card_pos.mpr ⟨x, liveX⟩
-    · rw [if_neg hit, Weight.support_pure, Set.mem_singleton_iff] at out
+    · rw [ite_eq_right hit, Weight.support_pure, Set.mem_singleton_iff] at out
       rw [out]
       have removed := exclude s x hit
       have sub : live (advance s x) ⊆ live s := by
@@ -235,7 +235,7 @@ theorem first_pass [Fintype α] (prob : Weight.IsProbability q) (pos : 0 < p)
   rw [pool, onePass]
   apply Weight.bind_congr_on_support
   intro x _
-  by_cases h : valid q p (q x) <;> simp only [h, if_true, if_false, Weight.pure_bind,
+  by_cases h : valid q p (q x) <;> simp only [h, ite_true, ite_false, Weight.pure_bind,
     Sum.elim_inl, Sum.elim_inr]
 
 /-- Falling back to a fresh reference sample preserves the exact distribution. -/
@@ -271,7 +271,7 @@ private theorem demo_test :
   have ac := ab.trans bc
   simp only [valid, above, Weight.mass_eq_tsum, tsum_fintype, Fintype.sum_option,
     Fintype.sum_bool, Weight.restrict, demo, ab, bc, ac, ab.not_gt, bc.not_gt, ac.not_gt,
-    lt_self_iff_false, if_false, if_true, zero_add, add_zero, not_lt]
+    lt_self_iff_false, ite_false, ite_true, zero_add, add_zero, not_lt]
   exact ⟨by rol_num, by rol_num, by rol_num⟩
 
 /-- Replacing a second pass by the modal token changes its probability
@@ -285,11 +285,11 @@ theorem premature_cap :
   constructor
   · simp only [normalize, Pi.smul_apply, smul_eq_mul, nucleus, Weight.mass_eq_tsum,
       tsum_fintype, Fintype.sum_option, Fintype.sum_bool, Weight.restrict, a,b,c,
-      if_true, if_false, zero_add]
+      ite_true, ite_false, zero_add]
     simp only [demo]
     rol_num
   · simp only [onePass, Weight.bind_apply, tsum_fintype, Fintype.sum_option, Fintype.sum_bool,
-      a,b,c, if_true, if_false, Weight.pure_apply, reduceCtorEq, mul_one, mul_zero, add_zero]
+      a,b,c, ite_true, ite_false, Weight.pure_apply, reduceCtorEq, mul_one, mul_zero, add_zero]
     simp only [demo]
     rol_num
 

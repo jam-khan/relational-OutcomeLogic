@@ -1,7 +1,9 @@
 name = "RelationalOutcomeLogic"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["RelationalOutcomeLogic"]
+defaultTargets = ["RelationalOutcomeLogic", "Kuno"]
+# Preserve pRelOL’s existing transitive imports for downstream proofs.
+allowNonModules = true
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -18,7 +20,15 @@ maxSynthPendingDepth = 3
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.32.1"
+rev = "v4.37.0"
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/AeneasVerif/kraken.git"
+rev = "afdb3e72e82fbf1dc66fe94c8f14125519a0d5ef"
 
 [[lean_lib]]
 name = "RelationalOutcomeLogic"
+
+[[lean_lib]]
+name = "Kuno"

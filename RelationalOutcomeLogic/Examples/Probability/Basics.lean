@@ -317,7 +317,7 @@ theorem geometricLoop_isProbability : Weight.IsProbability (geometricLoop true) 
     (fun b => if b then 2 else 0)
   · rintro _ rfl
     simp only [geometricStep, fair, half, Weight.expectation_add, Weight.expectation_smul,
-      Weight.expectation_pure, Bool.false_eq_true, if_false, if_true]
+      Weight.expectation_pure, Bool.false_eq_true, ite_false, ite_true]
     rol_num
   · norm_num
 

@@ -110,8 +110,8 @@ theorem overlapping_exits :
 
 theorem sum_exits : (fun a => ∑' n, exits n a) = Weight.pure 0 := by
   funext a
-  rw [tsum_eq_zero_add' ENNReal.summable, tsum_eq_zero_add' ENNReal.summable,
-    tsum_eq_zero_add' ENNReal.summable]
+  rw [tsum_eq_zero_add' CompleteLattice.summable, tsum_eq_zero_add' CompleteLattice.summable,
+    tsum_eq_zero_add' CompleteLattice.summable]
   simp only [exits, Pi.zero_apply, tsum_zero, zero_add, add_zero, Pi.smul_apply,
     smul_eq_mul, ← add_mul]
   norm_num [ENNReal.inv_two_add_inv_two]

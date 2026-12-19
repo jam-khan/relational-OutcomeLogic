@@ -75,7 +75,7 @@ behavior as well as scheduling, rather than only instantiating pure computations
 
 namespace RelOL.Generic.AsyncExamples
 
-open Algebra Algebra.Weighted WeightedPrograms
+open RelOL.Algebra Algebra.Weighted WeightedPrograms
 
 noncomputable section
 
@@ -109,11 +109,11 @@ def schedule (r : K) :
     intro s n hrel
     simp only [mode]
     split_ifs with hp hn
-    · simp only [Related, if_pos hp] at hrel
+    · simp only [Related, ite_eq_left hp] at hrel
       omega
-    · simp only [Related, if_neg hp] at hrel
+    · simp only [Related, ite_eq_right hp] at hrel
       exact ⟨hn, by omega⟩
-    · simp only [Related, if_neg hp] at hrel
+    · simp only [Related, ite_eq_right hp] at hrel
       exact ⟨hn, by omega⟩
   left := by
     intro s n hrel hm
@@ -121,11 +121,11 @@ def schedule (r : K) :
       by_cases hp : s.2 = true
       · exact hp
       · by_cases hn : 0 < s.1 <;> simp [mode, hp, hn] at hm
-    rw [slowStep, if_pos hp]
+    rw [slowStep, ite_eq_left hp]
     apply Coupled.pure
-    simp only [Related, if_pos hp] at hrel
+    simp only [Related, ite_eq_left hp] at hrel
     constructor
-    · simp only [Related, catchUp, Bool.false_eq_true, if_false]
+    · simp only [Related, catchUp, Bool.false_eq_true, ite_false]
       omega
     · simp [phaseRank, catchUp, hp]
   right := by
@@ -140,13 +140,13 @@ def schedule (r : K) :
       · by_cases hn : 0 < s.1
         · exact ⟨hp, hn⟩
         · simp [mode, hp, hn] at hm
-    rw [slowStep, if_neg hphase.1]
+    rw [slowStep, ite_eq_right hphase.1]
     change Coupled Related (scale r (Weighted.pure (draw s)))
       (scale r (Weighted.pure (n - 1)))
     apply Coupled.scale
     apply Coupled.pure
-    simp only [Related, if_neg hphase.1] at hrel
-    simp only [Related, draw, if_true]
+    simp only [Related, ite_eq_right hphase.1] at hrel
+    simp only [Related, draw, ite_true]
     omega
 
 theorem schedule_joint_phase (r : K) (n : ℕ) :
@@ -208,7 +208,7 @@ theorem counting_joint_choices (n : ℕ) :
       (Weighted.pure (n, true) : Weighted.Weight ℕ∞ SlowState) +
         Weighted.pure (n, true) := by
   funext s
-  simp only [slowStep, Bool.false_eq_true, if_false, draw, scale_apply,
+  simp only [slowStep, Bool.false_eq_true, ite_false, draw, scale_apply,
     Pi.add_apply, two_mul]
 
 /-- A probabilistic test of weight `q` is multiplied once per joint round. -/
@@ -224,7 +224,7 @@ theorem probability_slow_subprob (q : ℝ≥0∞) (hq : q ≤ 1) (n : ℕ) :
 theorem tropical_slow_mass (d : ℝ≥0∞) (n : ℕ) :
     Cost.value (mass (slowLoop (Cost.ofValue d) (n, false))) = n • d := by
   rw [slow_mass]
-  exact Tropical.untrop_pow (Tropical.trop d) n
+  exact MinTropical.untrop_pow (MinTropical.trop d) n
 
 end
 end RelOL.Generic.AsyncExamples
@@ -239,7 +239,7 @@ probability-weight, and minimum-cost results.
 
 namespace RelOL.Generic.InstanceExamples
 
-open Algebra Algebra.Weighted WeightedPrograms
+open RelOL.Algebra Algebra.Weighted WeightedPrograms
 
 noncomputable section
 
@@ -348,7 +348,7 @@ theorem probability_countdown_subprob (q : ℝ≥0∞) (hq : q ≤ 1) (n : ℕ) 
 theorem tropical_countdown (d : ℝ≥0∞) (n : ℕ) :
     Cost.value (mass (countdown (Cost.ofValue d) n)) = n • d := by
   rw [countdown_mass]
-  exact Tropical.untrop_pow (Tropical.trop d) n
+  exact MinTropical.untrop_pow (MinTropical.trop d) n
 
 /-- Dropping an alternative preserves reachable answers in the Boolean model. -/
 theorem boolean_drop_route : routes (1 : Reachability) 1 1 = Weighted.pure 2 := by
@@ -407,7 +407,7 @@ trace languages. No infinite traces are represented by this instance.
 
 namespace RelOL.Generic.TraceExamples
 
-open Algebra Algebra.Weighted WeightedPrograms
+open RelOL.Algebra Algebra.Weighted WeightedPrograms
 
 noncomputable section
 

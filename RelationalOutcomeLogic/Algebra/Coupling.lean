@@ -306,7 +306,7 @@ theorem Coupled.bind {R : α → β → Prop} {S : γ → δ → Prop}
   intro p hp
   have hR : R p.1 p.2 := hJ.supported p.1 p.2 hp
   dsimp only [H]
-  rw [dif_pos hR]
+  rw [dite_eq_left hR]
   exact (hkl p.1 p.2 hR).choose_spec
 
 section Symmetry

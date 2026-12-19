@@ -181,7 +181,7 @@ private theorem unit_budget (S : γ → η → Prop) {x : Weight γ} {y : Weight
   have h := approxCouple_of_bad (S := S) paired (fun _ => True)
     (fun _ _ _ n => (n trivial).elim)
   change Weight.mass x = 1 at hx
-  simpa only [Weight.eventProb, if_true, Weight.expectation_const, hx, mul_one] using h
+  simpa only [Weight.eventProb, ite_true, Weight.expectation_const, hx, mul_one] using h
 
 /-- Compose with lossless kernels. A fresh per-draw error ε costs
 `mass μ * ε` in total, even if the input is unnormalized. -/
@@ -224,7 +224,7 @@ theorem SumConverges.approxCouple {α β : Type u} (R : α → β → Prop) (δ 
   choose J joint budget using h
   refine ⟨OutcomeModel.osum J, Prob.isCoupling_osum joint, ?_⟩
   rw [Weight.eventProb, Weight.expectation_osum]
-  exact ENNReal.tsum_le_tsum budget
+  exact tsum_le_tsum budget
 
 instance SumClosed.approxCoupleZero {α β : Type u} (R : α → β → Prop) :
     SumClosed (Prob.approxCouple 0 R) := by

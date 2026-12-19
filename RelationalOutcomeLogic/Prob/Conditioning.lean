@@ -93,7 +93,7 @@ private theorem pair_residuals {ν : Weight α} (same : Weight.mass μ = Weight.
     rwa [Weight.bind_pure, Weight.bind_const, same, mass_smul_normalize fin] at h
   have h := approxCouple_of_bad (S := Eq) paired (fun _ => True)
     (fun _ _ _ no => (no trivial).elim)
-  simpa only [Weight.eventProb, if_true, Weight.expectation_const, mul_one] using h
+  simpa only [Weight.eventProb, ite_true, Weight.expectation_const, mul_one] using h
 
 /-- The minimum mismatch probability of an equality coupling is the mass
 of the pointwise positive difference. The event where the first law is

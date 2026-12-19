@@ -136,7 +136,7 @@ lemma sum_exitLeft (q : ℝ≥0∞) (accepted : Weight α) :
     (fun s => ∑' n, exitLeft q accepted n s) = jointLeft q accepted := by
   classical
   funext s
-  rw [tsum_eq_zero_add' ENNReal.summable]
+  rw [tsum_eq_zero_add' CompleteLattice.summable]
   simp only [exitLeft, Pi.zero_apply, zero_add, Pi.smul_apply, smul_eq_mul]
   rcases s with ⟨n, _ | a⟩
   · simp [pushforward, Weight.bind, Weight.pure, jointLeft]
@@ -149,7 +149,7 @@ lemma sum_exitRight (q : ℝ≥0∞) (accepted : Weight α) :
     (fun s => ∑' n, exitRight q accepted n s) = jointRight q accepted := by
   classical
   funext s
-  rw [tsum_eq_zero_add' ENNReal.summable]
+  rw [tsum_eq_zero_add' CompleteLattice.summable]
   simp only [exitRight, Pi.zero_apply, zero_add, Pi.smul_apply, smul_eq_mul]
   rcases s with n | ⟨n, a⟩
   · simp [pushforward, Weight.bind, Weight.pure, jointRight]
@@ -210,7 +210,7 @@ lemma jointLeft_mass (q : ℝ≥0∞) (accepted : Weight α) :
     Weight.mass (jointLeft q accepted) = (1 - q)⁻¹ * Weight.mass accepted := by
   rw [← sum_exitLeft]
   change (∑' s, ∑' n, exitLeft q accepted n s) = _
-  rw [ENNReal.tsum_comm, tsum_eq_zero_add' ENNReal.summable]
+  rw [tsum_comm, tsum_eq_zero_add' CompleteLattice.summable]
   simp only [exitLeft, Pi.zero_apply, tsum_zero, zero_add]
   change (∑' n, Weight.mass (q ^ n • pushforward (fun a => (n, some a)) accepted)) = _
   simp only [Weight.mass_smul, mass_pushforward]
@@ -220,7 +220,7 @@ lemma jointRight_mass (q : ℝ≥0∞) (accepted : Weight α) :
     Weight.mass (jointRight q accepted) = (1 - q)⁻¹ * Weight.mass accepted := by
   rw [← sum_exitRight]
   change (∑' s, ∑' n, exitRight q accepted n s) = _
-  rw [ENNReal.tsum_comm, tsum_eq_zero_add' ENNReal.summable]
+  rw [tsum_comm, tsum_eq_zero_add' CompleteLattice.summable]
   simp only [exitRight, Pi.zero_apply, tsum_zero, zero_add]
   change (∑' n, Weight.mass (q ^ n •
     pushforward (fun a => Sum.inr (n, a) : α → RightState α) accepted)) = _

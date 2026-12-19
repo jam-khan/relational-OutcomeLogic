@@ -78,7 +78,7 @@ theorem prompt_preserved_iff (prior : Weight P) (keep : P → Weight G)
   constructor
   · intro h p hp
     have pf : prior p ≠ ∞ :=
-      ne_top_of_le_ne_top ENNReal.one_ne_top ((ENNReal.le_tsum (f := prior) p).trans_eq prob)
+      ne_top_of_le_ne_top ENNReal.one_ne_top ((le_tsum (f := prior) p).trans_eq prob)
     apply (ENNReal.mul_right_inj ((Weight.mem_support_iff prior p).mp hp) pf).mp
     have e := congrArg (fun x => m * x) (h p)
     rw [prompt_law _ _ pos sub] at e
@@ -103,7 +103,7 @@ theorem independent_choice (π : Weight Bool) (μ : Weight G)
   intro _ _ _
   have pick (first : Bool) :
       (Weight.bind μ fun a => pushforward (fun b => if first then a else b) μ) = μ := by
-    cases first <;> simp only [pushforward, if_true, Bool.false_eq_true, if_false,
+    cases first <;> simp only [pushforward, ite_true, Bool.false_eq_true, ite_false,
       Weight.bind_const_of_isProbability μ hm, Weight.bind_pure]
   simp_rw [pick]
   exact (Weight.bind_const_of_isProbability π hp μ).symm
@@ -158,14 +158,14 @@ theorem kept_mass (race : Bool) :
     Weight.mass (kept race) = if race then 3/8 else 1/2 := by
   obtain ⟨ft, tt, ff, tf⟩ := rates
   cases race <;>
-    simp only [Weight.mass_eq_tsum, ENNReal.tsum_prod', tsum_bool, kept, accepted, fair,
-      Pi.smul_apply, smul_eq_mul, ft, tt, ff, tf, Bool.false_eq_true, if_false, if_true] <;>
+    simp only [Weight.mass_eq_tsum, tsum_prod', tsum_bool, kept, accepted, fair,
+      Pi.smul_apply, smul_eq_mul, ft, tt, ff, tf, Bool.false_eq_true, ite_false, ite_true] <;>
     rol_num
 
 theorem kept_valid (race : Bool) :
     0 < Weight.mass (kept race) ∧ Weight.IsSubprob (kept race) := by
   rw [Weight.IsSubprob, kept_mass]
-  cases race <;> constructor <;> simp only [Bool.false_eq_true, if_false, if_true] <;> rol_num
+  cases race <;> constructor <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> rol_num
 
 theorem trained_law (race : Bool) :
     trained race = normalize (kept race) ∧ Weight.IsProbability (trained race) ∧
@@ -179,7 +179,7 @@ theorem trained_apply (race p o : Bool) :
   rw [(trained_law race).1, normalize, kept_mass]
   cases race <;> cases p <;>
     simp only [kept, accepted, fair, Pi.smul_apply, smul_eq_mul, ft, tt, ff, tf,
-      Bool.false_eq_true, if_false, if_true] <;> rol_num
+      Bool.false_eq_true, ite_false, ite_true] <;> rol_num
 
 /-- The reward-order test passes, while the joint law fails equality coupling.
 The inequalities come from the unbounded loops, before imposing a retry cap. -/
@@ -189,12 +189,12 @@ theorem scheduling_bias :
     ¬ Coupled Eq (trained false) (trained true) := by
   have prompt : margL (trained false) true = 1/2 ∧ margL (trained true) true = 1/3 := by
     change (∑' o, trained false (true,o)) = _ ∧ (∑' o, trained true (true,o)) = _
-    simp only [tsum_bool, trained_apply, Bool.false_eq_true, if_false, if_true]
+    simp only [tsum_bool, trained_apply, Bool.false_eq_true, ite_false, ite_true]
     constructor <;> rol_num
   refine ⟨coupled_eq_iff.mpr ?_, prompt.1, prompt.2, ?_⟩
   · funext o
     change (∑' p, trained false (p,o)) = ∑' p, trained true (p,o)
-    simp only [tsum_bool, trained_apply, Bool.false_eq_true, if_false, if_true]
+    simp only [tsum_bool, trained_apply, Bool.false_eq_true, ite_false, ite_true]
     rol_num
   · intro h
     have e := congrArg (fun w : Weight (Bool × Bool) => margL w true) (coupled_eq_iff.mp h)
@@ -207,7 +207,7 @@ theorem work_and_cap :
     exhausted (kept false) 3 = 1/8 ∧ exhausted (kept true) 3 = 125/512 := by
   rw [(trained_law false).2.2, (trained_law true).2.2, exhaustion (kept_valid false).2,
     exhaustion (kept_valid true).2, kept_mass, kept_mass]
-  simp only [Bool.false_eq_true, if_false, if_true]
+  simp only [Bool.false_eq_true, ite_false, ite_true]
   exact ⟨by rol_num, by rol_num, by rol_num, by rol_num⟩
 
 end

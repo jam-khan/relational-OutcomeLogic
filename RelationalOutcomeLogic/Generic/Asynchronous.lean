@@ -89,7 +89,7 @@ theorem kernel_left (S : AsyncSchedule R g h k l) {a : α} {b : β}
       (k a) (Weighted.pure b) (S.kernel (a, b)) := by
   classical
   dsimp only [kernel]
-  rw [dif_pos hab, dif_pos hm]
+  rw [dite_eq_left hab, dite_eq_left hm]
   exact (S.left a b hab hm).choose_spec
 
 omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
@@ -99,7 +99,7 @@ theorem kernel_right (S : AsyncSchedule R g h k l) {a : α} {b : β}
       (Weighted.pure a) (l b) (S.kernel (a, b)) := by
   classical
   dsimp only [kernel]
-  rw [dif_pos hab, dif_neg (by simp [hm]), dif_pos hm]
+  rw [dite_eq_left hab, dite_eq_right (by simp [hm]), dite_eq_left hm]
   exact (S.right a b hab hm).choose_spec
 
 omit [CompleteLattice κ] [OmegaSummationSemiring κ] in
@@ -108,7 +108,7 @@ theorem kernel_both (S : AsyncSchedule R g h k l) {a : α} {b : β}
     IsCoupling R (k a) (l b) (S.kernel (a, b)) := by
   classical
   dsimp only [kernel]
-  rw [dif_pos hab, dif_neg (by simp [hm]), dif_neg (by simp [hm]), dif_pos hm]
+  rw [dite_eq_left hab, dite_eq_right (by simp [hm]), dite_eq_right (by simp [hm]), dite_eq_left hm]
   exact (S.both a b hab hm).choose_spec
 
 omit [CompleteLattice κ] [OmegaSummationSemiring κ] in

@@ -69,7 +69,7 @@ theorem tsum_iSup_of_monotone (f : ℕ → Weight α) (hf : Monotone f) :
 @[simp] theorem support_add (μ ν : Weight α) :
     support (μ + ν) = support μ ∪ support ν := by
   ext a
-  simp only [support, Set.mem_setOf_eq, Pi.add_apply, ne_eq, add_eq_zero,
+  simp only [support, Set.mem_ofPred_eq, Pi.add_apply, ne_eq, add_eq_zero,
     not_and_or, Set.mem_union]
 
 theorem support_bind (μ : Weight α) (k : α → Weight β) :
@@ -126,7 +126,7 @@ theorem bind_comm (μ : Weight α) (ν : Weight β) (f : α → β → Weight γ
     bind μ (fun a => bind ν (f a)) = bind ν (fun b => bind μ (fun a => f a b)) := by
   funext c
   simp only [bind_apply, ← ENNReal.tsum_mul_left, ← mul_assoc]
-  rw [ENNReal.tsum_comm]
+  rw [tsum_comm]
   refine tsum_congr fun b => tsum_congr fun a => ?_
   rw [mul_comm (μ a) (ν b)]
 
@@ -145,7 +145,7 @@ theorem IsProbability.isSubprob {μ : Weight α} (h : IsProbability μ) : IsSubp
 theorem mass_bind_le_mass (μ : Weight α) (k : α → Weight β)
     (hk : ∀ a ∈ support μ, IsSubprob (k a)) : mass (bind μ k) ≤ mass μ := by
   rw [mass_bind, mass_eq_tsum, Algebra.ennreal_sum_eq_tsum]
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro a
   by_cases ha : μ a = 0
   · simp [ha]
@@ -245,7 +245,7 @@ theorem expectation_const (μ : Weight α) (c : ℝ≥0∞) :
 
 theorem expectation_add (μ ν : Weight α) (f : α → ℝ≥0∞) :
     expectation (μ + ν) f = expectation μ f + expectation ν f := by
-  simp only [expectation, Pi.add_apply, add_mul, ENNReal.tsum_add]
+  simp only [expectation, Pi.add_apply, add_mul, tsum_add]
 
 theorem expectation_smul (r : ℝ≥0∞) (μ : Weight α) (f : α → ℝ≥0∞) :
     expectation (r • μ) f = r * expectation μ f := by
@@ -253,7 +253,7 @@ theorem expectation_smul (r : ℝ≥0∞) (μ : Weight α) (f : α → ℝ≥0�
 
 theorem expectation_add_cost (μ : Weight α) (f g : α → ℝ≥0∞) :
     expectation μ (fun a => f a + g a) = expectation μ f + expectation μ g := by
-  simp only [expectation, mul_add, ENNReal.tsum_add]
+  simp only [expectation, mul_add, tsum_add]
 
 theorem expectation_finset_sum_cost {ι : Type*} (s : Finset ι)
     (μ : Weight α) (f : ι → α → ℝ≥0∞) :
@@ -267,7 +267,7 @@ theorem expectation_bind (μ : Weight α) (k : α → Weight β) (f : β → ℝ
     expectation (bind μ k) f = expectation μ (fun a => expectation (k a) f) := by
   simp only [expectation, bind_apply, ← ENNReal.tsum_mul_left, ← ENNReal.tsum_mul_right,
     mul_assoc]
-  exact ENNReal.tsum_comm
+  exact tsum_comm
 
 theorem expectation_pushforward (π : α → β) (μ : Weight α) (f : β → ℝ≥0∞) :
     expectation (Algebra.Weighted.pushforward π μ) f = expectation μ (fun a => f (π a)) := by
@@ -275,7 +275,7 @@ theorem expectation_pushforward (π : α → β) (μ : Weight α) (f : β → �
 
 theorem expectation_mono_on_support (μ : Weight α) {f g : α → ℝ≥0∞}
     (h : ∀ a ∈ support μ, f a ≤ g a) : expectation μ f ≤ expectation μ g := by
-  apply ENNReal.tsum_le_tsum
+  apply tsum_le_tsum
   intro a
   by_cases ha : μ a = 0
   · simp [ha]
@@ -284,7 +284,7 @@ theorem expectation_mono_on_support (μ : Weight α) {f g : α → ℝ≥0∞}
 /-- Enlarging an outcome weight can only increase a nonnegative expectation. -/
 theorem expectation_mono_weight {μ ν : Weight α} (h : μ ≤ ν) (f : α → ℝ≥0∞) :
     expectation μ f ≤ expectation ν f :=
-  ENNReal.tsum_le_tsum (fun a => mul_le_mul_left (h a) _)
+  tsum_le_tsum (fun a => mul_le_mul_left (h a) _)
 
 /-- Nonnegative costs pass to the increasing limit of terminating executions. -/
 theorem expectation_iSup (μ : Nat → Weight α) (hμ : Monotone μ) (f : α → ℝ≥0∞) :
@@ -326,12 +326,12 @@ noncomputable def restrict (μ : Weight α) (P : α → Prop) : Weight α := by
 @[simp] theorem restrict_apply_pos {μ : Weight α} {P : α → Prop} {a : α}
     (ha : P a) : restrict μ P a = μ a := by
   classical
-  simp only [restrict, if_pos ha]
+  simp only [restrict, ite_eq_left ha]
 
 @[simp] theorem restrict_apply_neg {μ : Weight α} {P : α → Prop} {a : α}
     (ha : ¬ P a) : restrict μ P a = 0 := by
   classical
-  simp only [restrict, if_neg ha]
+  simp only [restrict, ite_eq_right ha]
 
 /-- Restriction keeps exactly the supported states that satisfy the guard. -/
 theorem mem_support_restrict_iff (μ : Weight α) (P : α → Prop) (a : α) :
@@ -353,9 +353,9 @@ theorem bind_ite {β : Type u} (μ : Weight α) (g : α → Prop) [DecidablePred
   conv_lhs => rw [← restrict_add_compl μ g, add_bind]
   refine congrArg₂ (· + ·) (bind_congr_on_support _ ?_) (bind_congr_on_support _ ?_)
   · intro a ha
-    exact if_pos ((mem_support_restrict_iff _ _ _).mp ha).2
+    exact ite_eq_left ((mem_support_restrict_iff _ _ _).mp ha).2
   · intro a ha
-    exact if_neg ((mem_support_restrict_iff _ _ _).mp ha).2
+    exact ite_eq_right ((mem_support_restrict_iff _ _ _).mp ha).2
 
 theorem restrict_add (μ ν : Weight α) (P : α → Prop) :
     restrict (μ + ν) P = restrict μ P + restrict ν P := by

@@ -167,18 +167,19 @@ private theorem residual (f : Hall R μ ν) (r : Hall (flip R) ν μ)
   · apply (ENNReal.add_le_add_iff_right fin).mp
     by_cases ib : b ∈ B
     · have h := f A B (del.restore c (fun _ => ib))
-      rw [split_mass ha A, split_mass hb B, if_pos ia, if_pos ib] at h
+      rw [split_mass ha A, split_mass hb B, ite_eq_left ia, ite_eq_left ib] at h
       exact h
     · have h := (le_gap (μ := μ) (ν := ν) c).trans
         (add_le_add le_rfl (le_max_left _ (gap (flip S) ν μ)))
-      rw [split_mass ha A, split_mass hb B, if_pos ia, if_neg ib, add_zero] at h
+      rw [split_mass ha A, split_mass hb B, ite_eq_left ia, ite_eq_right ib, add_zero] at h
       exact h
   · by_cases ib : b ∈ B
     · have h := budget f r del c ia ib
-      rw [split_mass ha A, split_mass hb B, if_neg ia, if_pos ib, add_zero] at h
+      rw [split_mass ha A, split_mass hb B, ite_eq_right ia, ite_eq_left ib, add_zero] at h
       exact (ENNReal.add_le_add_iff_right fin).mp h
     · have h := f A B (del.restore c (fun i => (ia i).elim))
-      rw [split_mass ha A, split_mass hb B, if_neg ia, if_neg ib, add_zero, add_zero] at h
+      rw [split_mass ha A, split_mass hb B, ite_eq_right ia, ite_eq_right ib,
+        add_zero, add_zero] at h
       exact h
 
 open Classical in
@@ -187,7 +188,7 @@ private theorem incident (f : Hall R μ ν) (inf : ∀ i j, R i j → μ i = ⊤
   by_cases h : ∃ j, R i j
   · obtain ⟨j, ij⟩ := h
     rw [inf i j ij]
-    exact ENNReal.tsum_eq_top_of_eq_top ⟨j, if_pos ij⟩
+    exact tsum_eq_top_of_eq_top ⟨j, ite_eq_left ij⟩
   · have zero := f {i} ∅ (by simpa using h)
     simp [eventMass] at zero
     simp [zero, show ∀ j, ¬ R i j from not_exists.mp h]
@@ -203,7 +204,7 @@ private theorem of_infinite (f : Hall R μ ν) (r : Hall (flip R) ν μ)
     rw [margR, Algebra.ennreal_sum_eq_tsum]
     exact incident r (fun b a h => (inf a b h).2) j
   · intro i j h
-    exact of_not_not fun n => h (if_neg n)
+    exact of_not_not fun n => h (ite_eq_right n)
 
 private theorem of_edges (E : Finset (α × β))
     (f : Hall (fun i j => (i, j) ∈ E) μ ν)

@@ -43,11 +43,11 @@ theorem loopIter_zero_fun (g : α → Prop) (k : α → M α) :
 @[simp] theorem loopIter_succ_pos {g : α → Prop} {s : α} (hg : g s)
     (k : α → M α) (n : ℕ) :
     loopIter g k (n + 1) s = OutcomeModel.bind (k s) (loopIter g k n) := by
-  simp only [loopIter, if_pos hg]
+  simp only [loopIter, ite_eq_left hg]
 
 @[simp] theorem loopIter_succ_neg {g : α → Prop} {s : α} (hg : ¬ g s)
     (k : α → M α) (n : ℕ) : loopIter g k (n + 1) s = OutcomeModel.pure s := by
-  simp only [loopIter, if_neg hg]
+  simp only [loopIter, ite_eq_right hg]
 
 variable [∀ α, CompleteLattice (M α)] [IterationModel M]
 
@@ -93,17 +93,17 @@ theorem loopSem_unfold (g : α → Prop) (k : α → M α) (s : α) :
       else OutcomeModel.pure s := by
   rw [loopSem_eq_iSup_succ]
   by_cases hg : g s
-  · simp only [loopIter_succ_pos hg, if_pos hg]
+  · simp only [loopIter_succ_pos hg, ite_eq_left hg]
     rw [loopSem_eq_iSup, IterationModel.bind_iSup_right _ _ (loopIter_monotone g k)]
-  · simp only [loopIter_succ_neg hg, if_neg hg, iSup_const]
+  · simp only [loopIter_succ_neg hg, ite_eq_right hg, iSup_const]
 
 @[simp] theorem loopSem_pos {g : α → Prop} {s : α} (hg : g s) (k : α → M α) :
     loopSem g k s = OutcomeModel.bind (k s) (loopSem g k) := by
-  rw [loopSem_unfold, if_pos hg]
+  rw [loopSem_unfold, ite_eq_left hg]
 
 @[simp] theorem loopSem_neg {g : α → Prop} {s : α} (hg : ¬ g s) (k : α → M α) :
     loopSem g k s = OutcomeModel.pure s := by
-  rw [loopSem_unfold, if_neg hg]
+  rw [loopSem_unfold, ite_eq_right hg]
 
 /-- A finite unfolding contributes an additive piece of the whole loop.
 The remainder comes from runs still active when fuel runs out. -/
@@ -123,8 +123,8 @@ def loopHom (g : α → Prop) (k : α → M α) : (α → M α) →o (α → M �
   toFun f s := if g s then OutcomeModel.bind (k s) f else OutcomeModel.pure s
   monotone' f f' h s := by
     by_cases hg : g s
-    · simpa only [if_pos hg] using IterationModel.bind_mono (x := k s) le_rfl h
-    · simp only [if_neg hg, le_refl]
+    · simpa only [ite_eq_left hg] using IterationModel.bind_mono (x := k s) le_rfl h
+    · simp only [ite_eq_right hg, le_refl]
 
 theorem loopHom_apply (g : α → Prop) (k : α → M α) (f : α → M α) (s : α) :
     loopHom g k f s = if g s then OutcomeModel.bind (k s) f else OutcomeModel.pure s := rfl
@@ -183,8 +183,8 @@ theorem guardedDouble_bind_loopIter_succ (g : α → Prop) (k : α → M α) (n 
   congr 1
   funext t
   by_cases ht : g t
-  · rw [if_pos ht, loopIter_succ_pos ht]
-  · rw [if_neg ht, OutcomeModel.pure_bind, loopIter_succ_neg ht, loopIter_succ_neg ht]
+  · rw [ite_eq_left ht, loopIter_succ_pos ht]
+  · rw [ite_eq_right ht, OutcomeModel.pure_bind, loopIter_succ_neg ht, loopIter_succ_neg ht]
 
 omit [∀ α, CompleteLattice (M α)] [IterationModel M] in
 /-- Each unrolled approximant is an odd-indexed original approximant. -/
@@ -433,8 +433,8 @@ theorem quad_while_fam (g : α → Prop) (h : β → Prop) (k : α → M α) (l 
   rintro _ _ ⟨x₀, e₀, y₀, e₀', rfl, rfl, h0, he0⟩
   have hstep : ∀ n (p : {p : M α × M β // φ n p.1 p.2}),
       ∃ q : {q : M α × M β // φ (n + 1) q.1 q.2} × (M α × M β),
-        ψ (n + 1) q.2.1 q.2.2 ∧ bind p.1.1 k = add q.1.1.1 q.2.1 ∧
-          bind p.1.2 l = add q.1.1.2 q.2.2 := by
+        ψ (n + 1) q.2.1 q.2.2 ∧ bind p.val.1 k = add q.1.val.1 q.2.1 ∧
+          bind p.val.2 l = add q.1.val.2 q.2.2 := by
     intro n ⟨⟨xn, yn⟩, hp⟩
     obtain ⟨x₁, e, y₁, e', hx, hy, hφ', hψ'⟩ := hbody n xn yn hp
     exact ⟨(⟨(x₁, y₁), hφ'⟩, (e, e')), hψ', hx, hy⟩
@@ -448,12 +448,12 @@ theorem quad_while_fam (g : α → Prop) (h : β → Prop) (k : α → M α) (l 
     | zero => exact he0
     | succ j => exact (hnxt j (chain j)).1
   have hL : bind (add x₀ e₀) (loopSem g k) = osum e :=
-    bind_loopSem_eq_osum g k (fun n => (chain n).1.1) e
-      (fun n => (hφ n _ _ (chain n).2).1) (fun n => (hψ n _ _ (hψe n)).1)
+    bind_loopSem_eq_osum g k (fun n => (chain n).val.1) e
+      (fun n => (hφ n _ _ (chain n).property).1) (fun n => (hψ n _ _ (hψe n)).1)
       (fun n => (hnxt n (chain n)).2.1)
   have hR : bind (add y₀ e₀') (loopSem h l) = osum e' :=
-    bind_loopSem_eq_osum h l (fun n => (chain n).1.2) e'
-      (fun n => (hφ n _ _ (chain n).2).2) (fun n => (hψ n _ _ (hψe n)).2)
+    bind_loopSem_eq_osum h l (fun n => (chain n).val.2) e'
+      (fun n => (hφ n _ _ (chain n).property).2) (fun n => (hψ n _ _ (hψe n)).2)
       (fun n => (hnxt n (chain n)).2.2)
   change Q (bind (add x₀ e₀) (loopSem g k)) (bind (add y₀ e₀') (loopSem h l))
   rw [hL, hR]

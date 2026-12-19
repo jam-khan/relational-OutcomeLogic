@@ -222,7 +222,7 @@ private theorem from_empty {p : Model α} {runImpl : State α → Weight (State 
       (loopSem refGuard (refStep p)) runImpl (Generic.lifted emptyView)) (n : Nat) (h : List α) :
     runImpl ⟨n, h, none⟩ = Weight.bind (referenceRun p n h) emptyView := by
   have start := Generic.quad_reconstruction_at proof ⟨n, h, false⟩ (fun _ => rfl)
-  simpa only [referenceView, concreteView, Bool.false_eq_true, if_false,
+  simpa only [referenceView, concreteView, Bool.false_eq_true, ite_false,
     Weight.pure_bind, referenceRun] using start
 
 /-- The entire flat implementation has the exact reference distribution and
@@ -368,7 +368,7 @@ theorem phase_potential (p : Model α) (θ : List α → ℝ≥0∞)
     simp [silent]
   simp only [retryLatentStep, hs.2, Bool.false_eq_true, ↓reduceIte,
     Weight.expectation_add, Weight.expectation_smul, Weight.expectation_pure,
-    potential, if_pos hs, if_neg hready, mul_zero, add_zero]
+    potential, ite_eq_left hs, ite_eq_right hready, mul_zero, add_zero]
   have hfinite : θ s.history ≠ ∞ := ne_of_lt ((hθ s.history).trans_lt ENNReal.one_lt_top)
   calc
     1 + (1 - θ s.history) * (θ s.history)⁻¹ =
@@ -386,7 +386,7 @@ theorem phase_expected_steps_le (p : Model α) (θ : List α → ℝ≥0∞)
   have h := costSem_le_of_potential silent (retryLatentStep p θ)
     (fun _ => 1) (fun _ => 0) (potential θ)
     (fun t ht => (phase_potential p θ hpos hθ t ht).le) (fun _ _ => zero_le) s
-  simpa only [potential, if_pos hs] using h
+  simpa only [potential, ite_eq_left hs] using h
 
 /-- The generic finite-potential theorem proves every silent retry phase exits
 almost surely, even when its duration has unbounded support. -/
@@ -398,8 +398,8 @@ theorem phase_probability (p : Model α) (θ : List α → ℝ≥0∞)
     (retryLatentStep_probability p θ hp hθ) (potential θ)
     (fun t ht => (phase_potential p θ hpos hθ t ht).le) s
   by_cases hs : silent s
-  · simpa only [potential, if_pos hs] using ENNReal.inv_ne_top.mpr (hpos s.history).ne'
-  · simp only [potential, if_neg hs, ne_eq, ENNReal.zero_ne_top, not_false_eq_true]
+  · simpa only [potential, ite_eq_left hs] using ENNReal.inv_ne_top.mpr (hpos s.history).ne'
+  · simp only [potential, ite_eq_right hs, ne_eq, ENNReal.zero_ne_top, not_false_eq_true]
 
 def referenceObservation (p : Model α) (θ : List α → ℝ≥0∞)
     (hp : ∀ h, Weight.IsProbability (p h))

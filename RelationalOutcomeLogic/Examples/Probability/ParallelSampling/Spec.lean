@@ -49,7 +49,7 @@ theorem acceptance_eq (law : Weight (Job α)) :
 
 theorem acceptance_add_rejection (law : Weight (Job α)) :
     acceptance law + rejection law = Weight.mass law := by
-  rw [acceptance_eq, rejection, ← ENNReal.tsum_add]
+  rw [acceptance_eq, rejection, ← tsum_add]
   exact tsum_congr fun j => by cases j.accepted <;> simp
 
 theorem acceptance_le_one {law : Weight (Job α)} (hlaw : Weight.IsProbability law) :
@@ -74,7 +74,7 @@ theorem bind_accept_split {β : Type} (law : Weight (Job α)) (g : α → Weight
   rw [hg]
   funext b
   simp only [Weight.bind_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul, rejection,
-    ← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
+    ← ENNReal.tsum_mul_right, ← tsum_add]
   exact tsum_congr fun j => by cases j.accepted <;> simp
 
 /-- A rejected proposal costs `c` in expectation with weight `rejection law`. -/

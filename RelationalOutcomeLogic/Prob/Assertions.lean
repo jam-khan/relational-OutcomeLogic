@@ -223,7 +223,7 @@ transport.
 namespace RelOL.Prob
 
 open scoped ENNReal
-open Algebra Algebra.Weighted
+open RelOL.Algebra Algebra.Weighted
 
 export Algebra.Weighted (margL margR IsCoupling Coupled margL_zero margR_zero margL_add
   margR_add margL_pure margR_pure mass_margL mass_margR IsCoupling.mass_eq Coupled.mass_eq
@@ -258,13 +258,13 @@ theorem smul_eq_scale (r : ℝ≥0∞) (μ : RelOL.Weight α) : r • μ = scale
 theorem mem_support_margL_iff (J : RelOL.Weight (α × β)) (a : α) :
     a ∈ support (margL J) ↔ ∃ b, (a, b) ∈ support J := by
   classical
-  simp [support, margL, ENNReal.tsum_eq_zero]
+  simp [support, margL, tsum_eq_zero_iff]
 
 /-- The support of the right marginal. -/
 theorem mem_support_margR_iff (J : RelOL.Weight (α × β)) (b : β) :
     b ∈ support (margR J) ↔ ∃ a, (a, b) ∈ support J := by
   classical
-  simp [support, margR, ENNReal.tsum_eq_zero]
+  simp [support, margR, tsum_eq_zero_iff]
 
 theorem IsCoupling.smul {R : α → β → Prop} {μ : RelOL.Weight α} {ν : RelOL.Weight β}
     {J : RelOL.Weight (α × β)} (h : IsCoupling R μ ν J) (r : ℝ≥0∞) :
@@ -292,10 +292,10 @@ theorem Coupled.pure_right_iff {R : α → β → Prop} {μ : RelOL.Weight α} {
         simpa only [← hJ.margL_eq, margL, Weight.mem_support_iff,
           Algebra.ennreal_sum_eq_tsum] using ha
       obtain ⟨b', hab'⟩ : ∃ b', J (a, b') ≠ 0 :=
-        not_forall.mp fun hall => hrow (ENNReal.tsum_eq_zero.mpr hall)
+        not_forall.mp fun hall => hrow (tsum_eq_zero_iff.mpr hall)
       have hcol : margR J b' ≠ 0 := by
         intro hzero
-        exact hab' ((ENNReal.tsum_eq_zero.mp hzero) a)
+        exact hab' ((tsum_eq_zero_iff.mp hzero) a)
       have hb' : b' = b := by
         simpa only [hJ.margR_eq, ← Weight.mem_support_iff, Weight.support_pure,
           Set.mem_singleton_iff] using hcol
@@ -308,13 +308,13 @@ theorem Coupled.pure_right_iff {R : α → β → Prop} {μ : RelOL.Weight α} {
     · funext b'
       by_cases hb : b' = b
       · subst b'
-        simpa only [Weight.IsProbability, Weight.mass_eq_tsum, margR, J, if_true,
+        simpa only [Weight.IsProbability, Weight.mass_eq_tsum, margR, J, ite_true,
           Weight.pure_apply, Algebra.ennreal_sum_eq_tsum] using hprob
       · simp [margR, J, Weight.pure, hb, Algebra.ennreal_sum_eq_tsum]
     · intro a b' hab
       by_cases hb : b' = b
       · subst b'
-        exact hrel a (by simpa only [Weight.mem_support_iff, J, if_true] using hab)
+        exact hrel a (by simpa only [Weight.mem_support_iff, J, ite_true] using hab)
       · exact (hab (by simp [J, hb])).elim
 
 /-- A point mass couples with `ν` iff `ν` is a probability distribution supported on `R a`. -/
@@ -340,19 +340,19 @@ theorem IsCoupling.restrict {R : α → β → Prop} {μ : RelOL.Weight α} {ν 
   refine ⟨?_, ?_, ?_⟩
   · funext a
     by_cases ha : P a
-    · simpa only [margL, Weight.restrict, if_pos ha] using congrFun hJ.margL_eq a
+    · simpa only [margL, Weight.restrict, ite_eq_left ha] using congrFun hJ.margL_eq a
     · simp [margL, Weight.restrict, ha]
   · funext b
     change (∑' a, if P a then J (a, b) else 0) = if Q b then ν b else 0
     simp_rw [hshift]
     by_cases hb : Q b
-    · simpa only [if_pos hb, margR, Algebra.ennreal_sum_eq_tsum] using congrFun hJ.margR_eq b
+    · simpa only [ite_eq_left hb, margR, Algebra.ennreal_sum_eq_tsum] using congrFun hJ.margR_eq b
     · simp [hb]
   · intro a b hab
     have hp : P a := by
       by_contra hn
-      simp only [Weight.restrict, if_neg hn, ne_eq, not_true_eq_false] at hab
-    have hj : J (a, b) ≠ 0 := by simpa only [Weight.restrict, if_pos hp] using hab
+      simp only [Weight.restrict, ite_eq_right hn, ne_eq, not_true_eq_false] at hab
+    have hj : J (a, b) ≠ 0 := by simpa only [Weight.restrict, ite_eq_left hp] using hab
     exact ⟨hJ.supported a b hj, hp, (hsync a b (hJ.supported a b hj)).mp hp⟩
 
 theorem Coupled.restrict {R : α → β → Prop} {μ : RelOL.Weight α} {ν : RelOL.Weight β}
@@ -390,13 +390,13 @@ theorem Coupled.split_mass {R : α → β → Prop} {μ : RelOL.Weight α} {ν :
 theorem expectation_margL (J : RelOL.Weight (α × β)) (f : α → ℝ≥0∞) :
     Weight.expectation (margL J) f = Weight.expectation J (fun p => f p.1) := by
   simp only [Weight.expectation, margL, Algebra.ennreal_sum_eq_tsum, ENNReal.tsum_mul_right,
-    ENNReal.tsum_prod']
+    tsum_prod']
 
 theorem expectation_margR (J : RelOL.Weight (α × β)) (f : β → ℝ≥0∞) :
     Weight.expectation (margR J) f = Weight.expectation J (fun p => f p.2) := by
-  simp only [Weight.expectation, margR, Algebra.ennreal_sum_eq_tsum, ENNReal.tsum_prod']
+  simp only [Weight.expectation, margR, Algebra.ennreal_sum_eq_tsum, tsum_prod']
   simp_rw [← ENNReal.tsum_mul_right]
-  exact ENNReal.tsum_comm
+  exact tsum_comm
 
 theorem Coupled.expectation_le {R : α → β → Prop} {μ : RelOL.Weight α} {ν : RelOL.Weight β}
     (H : Coupled R μ ν) (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (h : ∀ a b, R a b → f a ≤ g b) :
@@ -482,7 +482,7 @@ overlapping pieces. -/
 theorem Weight.expectation_osum (e : ℕ → Weight α) (f : α → ℝ≥0∞) :
     Weight.expectation (OutcomeModel.osum e) f = ∑' n, Weight.expectation (e n) f := by
   simp only [Weight.osum_eq_tsum, Weight.expectation, ← ENNReal.tsum_mul_right]
-  exact ENNReal.tsum_comm
+  exact tsum_comm
 
 /-- Sum joints layer by layer, preserving both of the summed marginals. -/
 theorem Prob.isCoupling_osum {R : α → β → Prop} {e : ℕ → Weight α} {e' : ℕ → Weight β}
@@ -493,15 +493,15 @@ theorem Prob.isCoupling_osum {R : α → β → Prop} {e : ℕ → Weight α} {e
   constructor
   · funext a
     change (∑' b, ∑' n, J n (a, b)) = ∑' n, e n a
-    rw [ENNReal.tsum_comm]
+    rw [tsum_comm]
     exact tsum_congr fun n => congrFun (hJ n).margL_eq a
   · funext b
     change (∑' a, ∑' n, J n (a, b)) = ∑' n, e' n b
-    rw [ENNReal.tsum_comm]
+    rw [tsum_comm]
     exact tsum_congr fun n => congrFun (hJ n).margR_eq b
   · intro a b hab
     by_contra hR
-    exact hab (ENNReal.tsum_eq_zero.mpr fun n => (hJ n).apply_eq_zero_of_not_rel hR)
+    exact hab (tsum_eq_zero_iff.mpr fun n => (hJ n).apply_eq_zero_of_not_rel hR)
 
 end RelOL
 
@@ -519,11 +519,11 @@ theorem massEq (p q : ℕ → ℝ≥0∞) :
   constructor
   · change (∑' a, OutcomeModel.osum e a) = ∑' n, p n
     simp only [Weight.osum_eq_tsum]
-    rw [ENNReal.tsum_comm]
+    rw [tsum_comm]
     exact tsum_congr fun n => (he n).1
   · change (∑' b, OutcomeModel.osum e' b) = ∑' n, q n
     simp only [Weight.osum_eq_tsum]
-    rw [ENNReal.tsum_comm]
+    rw [tsum_comm]
     exact tsum_congr fun n => (he n).2
 
 /-- Expectation budgets add. This counts terminating outcomes only. -/
@@ -532,7 +532,7 @@ theorem expectation_le (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : �
       (Prob.expectationLe f g (∑' n, p n) (∑' n, q n)) := by
   intro e e' he
   simp only [Prob.expectationLe, Weight.expectation_osum]
-  exact ⟨ENNReal.tsum_le_tsum fun n => (he n).1, ENNReal.tsum_le_tsum fun n => (he n).2⟩
+  exact ⟨tsum_le_tsum fun n => (he n).1, tsum_le_tsum fun n => (he n).2⟩
 
 theorem expectation_eq (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) (p q : ℕ → ℝ≥0∞) :
     SumConverges
@@ -552,7 +552,7 @@ theorem lifted (B : α → RelOL.Weight β) :
   simp only [Weight.osum_eq_tsum]
   funext b
   simp only [Weight.bind_apply, ← ENNReal.tsum_mul_right]
-  rw [ENNReal.tsum_comm]
+  rw [tsum_comm]
   exact tsum_congr fun n => congrFun (he n) b
 
 /-- Joints chosen piece by piece sum to an exact coupling. -/

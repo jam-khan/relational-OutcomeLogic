@@ -342,7 +342,7 @@ private theorem cover_of_coupleL {r₁ r₂ : α → β → Prop} {m : Set α} {
     (h : coupleL (fun x y => r₁ x y ∨ r₂ x y) m m') :
     m = {x ∈ m | ∃ y ∈ m', r₁ x y} ∪ {x ∈ m | ∃ y ∈ m', r₂ x y} := by
   ext x
-  simp only [Set.mem_union, Set.mem_setOf_eq]
+  simp only [Set.mem_union, Set.mem_ofPred_eq]
   constructor
   · intro hx
     obtain ⟨y, hy, h | h⟩ := h x hx
@@ -398,12 +398,12 @@ theorem coupling_dissolves_incompleteness :
 theorem couple_iff_oplusFam {r : α → β → Prop} {m : Set α} {m' : Set β} :
     couple r m m' ↔
       ∃ W : Set (α × β), (∀ p ∈ W, r p.1 p.2) ∧
-        oplusFam (fun p : W => exactly {p.1.1} {p.1.2}) m m' := by
+        oplusFam (fun p : W => exactly {p.val.1} {p.val.2}) m m' := by
   rw [couple_iff_witness]
   refine exists_congr fun W => and_congr_right fun _ => ?_
   constructor
   · rintro ⟨rfl, rfl⟩
-    refine ⟨fun p => {p.1.1}, fun p => {p.1.2}, ?_, ?_, fun p => ⟨rfl, rfl⟩⟩ <;>
+    refine ⟨fun p => {p.val.1}, fun p => {p.val.2}, ?_, ?_, fun p => ⟨rfl, rfl⟩⟩ <;>
     · ext z
       simp [eq_comm]
   · rintro ⟨f, g, rfl, rfl, hfg⟩
@@ -459,13 +459,13 @@ theorem loopSem_coupleL {r : α → β → Prop} {b : α → Prop} {b' : β → 
         obtain ⟨v, hv, hruv⟩ := hbody x y hr hb hb' u hu
         obtain ⟨t', ht', hprop⟩ := ih u v hruv t ht
         refine ⟨t', ?_, hprop⟩
-        rw [loopSem_unfold, if_pos hb']
+        rw [loopSem_unfold, ite_eq_left hb']
         exact mem_kleisli.mpr ⟨v, hv, ht'⟩
       · have hb' : ¬ b' y := fun h => hb ((hguard x y hr).mpr h)
         rw [loopIter_succ_neg hb, Set.mem_singleton_iff] at ht
         subst ht
         refine ⟨y, ?_, hr, hb, hb'⟩
-        rw [loopSem_unfold, if_neg hb']
+        rw [loopSem_unfold, ite_eq_right hb']
         rfl
   intro x y hr t ht
   obtain ⟨n, ht⟩ := Set.mem_iUnion.mp ht
@@ -495,7 +495,7 @@ rules apply to Set loops.
 
 namespace RelOL.SetEncoding
 
-open Algebra
+open RelOL.Algebra
 
 variable {α β : Type u}
 

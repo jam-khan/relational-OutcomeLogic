@@ -68,11 +68,11 @@ theorem semC_choice (c₁ c₂ : CmdC) (s : StC) :
 
 theorem semC_ite_pos {b : StC → Prop} {s : StC} (h : b s) (c₁ c₂ : CmdC) :
     semC (.ite b c₁ c₂) s = semC c₁ s := by
-  simp only [semC, if_pos h]
+  simp only [semC, ite_eq_left h]
 
 theorem semC_ite_neg {b : StC → Prop} {s : StC} (h : ¬ b s) (c₁ c₂ : CmdC) :
     semC (.ite b c₁ c₂) s = semC c₂ s := by
-  simp only [semC, if_neg h]
+  simp only [semC, ite_eq_right h]
 
 theorem semC_while (b : StC → Prop) (c : CmdC) (s : StC) :
     semC (.while b c) s = loopSem b (semC c) s := rfl
@@ -85,11 +85,11 @@ theorem semC_while_unfold (b : StC → Prop) (c : CmdC) (s : StC) :
 
 theorem semC_while_pos {b : StC → Prop} {s : StC} (h : b s) (c : CmdC) :
     semC (.while b c) s = semLiftC (.while b c) (semC c s) := by
-  rw [semC_while_unfold, if_pos h]
+  rw [semC_while_unfold, ite_eq_left h]
 
 theorem semC_while_neg {b : StC → Prop} {s : StC} (h : ¬ b s) (c : CmdC) :
     semC (.while b c) s = {s} := by
-  rw [semC_while_unfold, if_neg h]
+  rw [semC_while_unfold, ite_eq_right h]
 
 theorem loopIter_subset_semC (b : StC → Prop) (c : CmdC) (n : ℕ) (s : StC) :
     loopIter b (semC c) n s ⊆ semC (.while b c) s :=
@@ -154,22 +154,22 @@ noncomputable def semLiftR (c : CmdR) : Set (Except Unit StR) → Set (Except Un
 
 theorem semR_addAssign_ok {x y : String} {s : StR} (h : s x + s y < WORD) :
     semR (.addAssign x y) s = {.ok (Function.update s x (s x + s y))} := by
-  simp only [semR, if_pos h]
+  simp only [semR, ite_eq_left h]
 
 theorem semR_addAssign_err {x y : String} {s : StR} (h : ¬ s x + s y < WORD) :
     semR (.addAssign x y) s = {.error ()} := by
-  simp only [semR, if_neg h]
+  simp only [semR, ite_eq_right h]
 
 theorem semR_seq (c₁ c₂ : CmdR) (s : StR) :
     semR (.seq c₁ c₂) s = kleisli (errK (semR c₂)) (semR c₁ s) := rfl
 
 theorem semR_ite_pos {b : StR → Prop} {s : StR} (h : b s) (c₁ c₂ : CmdR) :
     semR (.ite b c₁ c₂) s = semR c₁ s := by
-  simp only [semR, if_pos h]
+  simp only [semR, ite_eq_left h]
 
 theorem semR_ite_neg {b : StR → Prop} {s : StR} (h : ¬ b s) (c₁ c₂ : CmdR) :
     semR (.ite b c₁ c₂) s = semR c₂ s := by
-  simp only [semR, if_neg h]
+  simp only [semR, ite_eq_right h]
 
 theorem semR_while (b : StR → Prop) (c : CmdR) (s : StR) :
     semR (.while b c) s = errLoopSem b (semR c) s := rfl
@@ -182,11 +182,11 @@ theorem semR_while_unfold (b : StR → Prop) (c : CmdR) (s : StR) :
 
 theorem semR_while_pos {b : StR → Prop} {s : StR} (h : b s) (c : CmdR) :
     semR (.while b c) s = semLiftR (.while b c) (semR c s) := by
-  rw [semR_while_unfold, if_pos h]
+  rw [semR_while_unfold, ite_eq_left h]
 
 theorem semR_while_neg {b : StR → Prop} {s : StR} (h : ¬ b s) (c : CmdR) :
     semR (.while b c) s = {.ok s} := by
-  rw [semR_while_unfold, if_neg h]
+  rw [semR_while_unfold, ite_eq_right h]
 
 theorem errLoopIter_subset_semR (b : StR → Prop) (c : CmdR) (n : ℕ) (s : StR) :
     errLoopIter b (semR c) n s ⊆ semR (.while b c) s :=

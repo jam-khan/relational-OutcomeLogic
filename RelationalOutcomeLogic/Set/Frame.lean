@@ -79,7 +79,7 @@ private def part (g : State → Prop) (X : Set State) := {s ∈ X | g s}
 private theorem partition (g : State → Prop) (X : Set State) :
     part g X ∪ part (fun s => ¬ g s) X = X := by
   ext s
-  simp only [part, Set.mem_union, Set.mem_setOf_eq]
+  simp only [part, Set.mem_union, Set.mem_ofPred_eq]
   tauto
 
 private theorem guarded (g : State → Prop) (X : Set State) : SupportedIn g (part g X) :=

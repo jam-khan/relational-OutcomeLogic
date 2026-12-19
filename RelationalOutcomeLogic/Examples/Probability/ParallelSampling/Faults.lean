@@ -218,12 +218,12 @@ theorem duplicate_approx {θ δ : ℝ≥0∞} (hθ : θ ≤ 1) (hδ : δ ≤ 1) 
     cases reuse with
     | false => rfl
     | true =>
-      simp only [if_true, pushforward, Weight.bind_const_of_isProbability _ (coin_probability hθ)]
+      simp only [ite_true, pushforward, Weight.bind_const_of_isProbability _ (coin_probability hθ)]
   rw [← ref, ← out, ← changed_prob]
   apply approxCouple_same_draw
   rintro ⟨a, reuse, b⟩ _ good
   cases reuse <;> simp_all only [changed, fresh, delivered, Bool.false_eq_true,
-    true_and, not_not, if_true, if_false]
+    true_and, not_not, ite_true, ite_false]
 
 /-- Any predicate on the two delivered values has probability error at most
 the reuse probability times the chance of drawing different values. -/
@@ -244,10 +244,10 @@ theorem duplicate_gap_tight {θ δ : ℝ≥0∞} (hθ : θ ≤ 1) (hδ : δ ≤ 
   have δfin := ne_top_of_le_ne_top ENNReal.one_ne_top hδ
   apply le_of_eq
   symm
-  simp only [Weight.eventProb, Weight.expectation, ENNReal.tsum_prod', tsum_bool, mixed,
+  simp only [Weight.eventProb, Weight.expectation, tsum_prod', tsum_bool, mixed,
     independentPair_apply, duplicatePair_apply, coin_true, coin_false,
     Bool.false_eq_true, Bool.true_eq_false, ne_eq, not_true_eq_false, not_false_eq_true,
-    if_true, if_false, mul_one, mul_zero, zero_add, add_zero]
+    ite_true, ite_false, mul_one, mul_zero, zero_add, add_zero]
   apply ENNReal.sub_eq_of_eq_add_rev (by finiteness)
   rw [duplicateRisk, mul_left_comm (1 - θ) (1 - δ), mul_left_comm θ (1 - δ),
     ← mul_add, ← add_mul, tsub_add_cancel_of_le hδ, one_mul]

@@ -147,7 +147,7 @@ theorem program_isProbability (bonusFromDraft : Bool) (p q : Distribution α)
 /-- With the target bonus, the two-token law is exact. -/
 theorem correct (p q : Distribution α) (targetNext draftNext : α → Distribution α) :
     program false p q targetNext draftNext = reference p targetNext := by
-  simp only [program, Bool.false_and, Bool.false_eq_true, if_false]
+  simp only [program, Bool.false_and, Bool.false_eq_true, ite_false]
   rw [← bind_pushforward Prod.snd (step p q)
     (fun x => pushforward (fun y => (x, y)) (targetNext x).weight), step_output]
   rfl
@@ -224,7 +224,7 @@ theorem two_token_packets_mass (p q : Model α) (h : List α) :
   classical
   rw [two_token_packets, Weight.eventMass_singleton]
   simp only [pushforward, Weight.bind_apply, Weight.pure]
-  rw [ENNReal.tsum_prod']
+  rw [tsum_prod']
   simp [step_apply_true, acceptanceMass, Weight.mass]
 
 /-- Unequal acceptance masses give a deficit on the packets. -/
@@ -264,7 +264,7 @@ def secretDraft (secret : Bool) : Distribution Bool :=
 theorem secretDraft_acceptance_gap :
     acceptanceMass fairTarget (secretDraft true) <
       acceptanceMass fairTarget (secretDraft false) := by
-  simp only [secretDraft, Bool.false_eq_true, if_false, if_true, acceptanceMass_self]
+  simp only [secretDraft, Bool.false_eq_true, ite_false, ite_true, acceptanceMass_self]
   norm_num [acceptanceMass, Weight.mass, tsum_bool, overlap, alwaysTrueDraft,
     Weight.pure]
 
