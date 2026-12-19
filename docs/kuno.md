@@ -2,6 +2,8 @@
 
 Kuno uses pRelOL to describe random inputs and output laws. Kraken describes the effects of individual x86-64 instructions. [Three theorems](../Kuno.lean) connect them through the values returned in RAX and RDX. The code is [hand-written System V assembly](../Kuno/X64/Program.lean). This study precedes the design of a source language and compiler.
 
+The [Phase 4.1 language proposal](kuno-language.md) uses these results to design the source syntax, input policies and contracts for resumable samplers.
+
 **The client’s buffer policy changes the answer.** Fusing two bounded draws preserves their joint law under unlimited independent refill and strictly reduces the expected number of words. A caller that can observe exhaustion can distinguish them. For two draws from three choices with four-bit words, fusion increases exhaustion for **every** capacity of at least two words.
 
 ## Reproduce the checks
