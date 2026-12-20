@@ -6,6 +6,8 @@ The [ten-entry transfer study](kuno-transfer.md) measures these passes on new al
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
+[The weighted selector](kuno-rewrites.md#weighted-sampling-with-a-common-factor) checks a proposed range reduction and table size, then applies the supplied schedule to the inverse lookup.
+
 ## Try a schedule
 
 Build with `./scripts/check.sh`. Inspect the weighted sampler with `python3 bench/schedules.py --inspect weighted`. Each row gives the subtree path, pattern occurrence numbers, scalar reads and writes, live inputs and outputs, suggested registers, buffer accesses, tape use and possible exits. The binary search also exposes the roles `lo`, `hi`, `mid` and `pivot`.

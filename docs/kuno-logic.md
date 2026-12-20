@@ -86,6 +86,8 @@ Two [kernel rules](../Kuno/Logic/Kernels.lean) cover situations where the source
 
 The kernel rules leave the concrete refill provider and machine implementation to a separate proof. The two checked entry rewrites above use the [finite-buffer compiler interface](kuno-schedules.md#changing-the-randomness-contract).
 
+[Phase 12](kuno-rewrites.md) derives a finite ticket compression rule and applies it to ranked speculative recovery and weighted inverse tables.
+
 ## Checks
 
 Run `./scripts/check.sh`. The [derivation audit](../scripts/DerivationGate.lean) checks that the packing, bounded-integer and recycling derivations use the advertised rules and avoid semantic completeness. It also checks that a one-word buffer invalidates packing and that a public copy of a fair bit invalidates recycling. The [source checks](../scripts/LanguageGate.lean) compare full exit counts for all 15 positive four-bit bounds at capacities zero through two. They include a deliberately invalid threshold and a replay counterexample.

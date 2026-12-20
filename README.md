@@ -39,7 +39,7 @@ example (k : ℕ → Weight ℕ) :
 | [Dropout replay](RelationalOutcomeLogic/Examples/Probability/DropoutReplay.lean) | Replaying saved random tape intervals preserves the mask trace and stream position. |
 | [Importance correction](RelationalOutcomeLogic/Examples/Probability/ImportanceCorrection.lean) | In the rollout example, a clipping cap of at least 3/2 exactly repairs the bias. |
 
-[Kuno](docs/kuno-language.md) [proves sampler optimizations](docs/kuno-logic.md) in pRelOL under explicit [observation contracts](docs/kuno-observations.md). Its [x86-64 compiler](docs/kuno-compiler.md) preserves results, checkpoints, cursors and buffer writes on each tape under Kraken’s semantics. An [offline tuner](docs/kuno-plans.md) selects [verified schedules](docs/kuno-schedules.md) per entry. [Five library samplers](docs/kuno-ports.md) include a proved integer speculative decoding step.
+[Kuno](docs/kuno-language.md) [proves sampler optimizations](docs/kuno-rewrites.md) with [derived pRelOL rules](docs/kuno-logic.md) under explicit [observation contracts](docs/kuno-observations.md). Its [x86-64 compiler](docs/kuno-compiler.md) preserves results, checkpoints, cursors and buffer writes on each tape under Kraken’s semantics. An [offline tuner](docs/kuno-plans.md) selects [verified schedules](docs/kuno-schedules.md) per entry. [Five library samplers](docs/kuno-ports.md) include a proved integer speculative decoding step.
 
 Run `lake exe cache get` on a fresh checkout, then `./scripts/check.sh`.
 See the [proof walkthrough](docs/walkthrough.md), [case studies](docs/case-studies.md) and [theorem index](docs/theorem-index.md).

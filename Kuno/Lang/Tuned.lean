@@ -80,4 +80,24 @@ def prepared (reuse : Bool) : Entry 64 (preparedSig reuse) where
         (done "Invalid" [])]
   checked := by cases reuse <;> rfl
 
+/-- Two count arrays, inclusive recovery CDF and exclusive rejection prefixes.
+The proposal and decision are the only scalar inputs. -/
+def rankedSig : Shape :=
+  { preparedSig true with buffers := [.ro, .ro, .ro, .ro] }
+
+def rankedRecovery : Stmt 64 rankedSig :=
+  block [.op (.load i%2 i%3 v%0),
+    .op (.set i%2 (.add v%2 (.sub v%1 v%5))),
+    upperBound i%2 v%2 i%3 i%4 i%5 i%6,
+    .branch (.lt v%3 (.len i%2)) (done "Recovered" [v%3]) (done "Invalid" [])]
+
+/-- Rank across all rejected decisions before searching the surplus CDF.
+This entry requires a private proposal and correctly prepared prefixes. -/
+def rankedSpec : Entry 64 rankedSig where
+  body := block [.op (.load i%4 i%0 v%0), .op (.load i%5 i%1 v%0),
+    .branch (.lt v%1 v%4)
+      (.branch (.lt v%1 v%5) (done "Accepted" [v%0]) rankedRecovery)
+      (done "Invalid" [])]
+  checked := by rfl
+
 end Kuno.Lang.Programs.Tuned

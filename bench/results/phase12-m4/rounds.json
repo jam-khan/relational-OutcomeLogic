@@ -1,0 +1,165 @@
+{
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "target": "experimental ARM64 translation",
+  "plan": "fast",
+  "rounds": 60,
+  "assembly_sha256": "c9923728625765c7341cccc7cc97931c74af9642ba84277164b8cfc4e60f3647",
+  "cases": {
+    "spec_small": {
+      "build_cdf": {
+        "ns": 73.242188,
+        "words": 0.0
+      },
+      "build_rank": {
+        "ns": 72.265625,
+        "words": 0.0
+      },
+      "linear": {
+        "ns": 144.95086700000002,
+        "words": 2.0,
+        "speedup_to_ranked": 4.878562993710332,
+        "paired_95": [
+          4.797546092229993,
+          4.957520174566543
+        ]
+      },
+      "cdf_eager": {
+        "ns": 28.411865499999998,
+        "words": 2.0,
+        "speedup_to_ranked": 0.9568392143953514,
+        "paired_95": [
+          0.9503042704879427,
+          0.9771113608600784
+        ]
+      },
+      "ranked": {
+        "ns": 29.846191,
+        "words": 1.0
+      },
+      "cdf_delayed": {
+        "ns": 27.7786255,
+        "words": 1.49939,
+        "speedup_to_ranked": 0.9330731922080819,
+        "paired_95": [
+          0.9209209113334997,
+          0.9397590609614573
+        ]
+      },
+      "cdf_packed": {
+        "ns": 28.3737185,
+        "words": 1.0,
+        "speedup_to_ranked": 0.9444110059452628,
+        "paired_95": [
+          0.9352588787040991,
+          0.9599716369745022
+        ]
+      }
+    },
+    "spec_wide": {
+      "build_cdf": {
+        "ns": 72.753906,
+        "words": 0.0
+      },
+      "build_rank": {
+        "ns": 73.9746095,
+        "words": 0.0
+      },
+      "linear": {
+        "ns": 146.324158,
+        "words": 2.0,
+        "speedup_to_ranked": 5.1569899953055085,
+        "paired_95": [
+          5.110042751387537,
+          5.195887495397763
+        ]
+      },
+      "cdf_eager": {
+        "ns": 26.931763,
+        "words": 2.0,
+        "speedup_to_ranked": 0.9490631485214269,
+        "paired_95": [
+          0.9369857832897326,
+          0.9555671736645448
+        ]
+      },
+      "ranked": {
+        "ns": 28.404235999999997,
+        "words": 1.0
+      },
+      "cdf_delayed": {
+        "ns": 25.588988999999998,
+        "words": 1.4998245,
+        "speedup_to_ranked": 0.9061552275863046,
+        "paired_95": [
+          0.8872418964945458,
+          0.9150789022031655
+        ]
+      }
+    },
+    "weighted_exact": {
+      "build_scaled": {
+        "ns": 127.441406,
+        "words": 0.0
+      },
+      "build_inverse": {
+        "ns": 211.914062,
+        "words": 0.0
+      },
+      "reference": {
+        "ns": 40.397644,
+        "words": 1.0,
+        "speedup_to_inverse": 27.134819383223476,
+        "paired_95": [
+          26.846944650823445,
+          27.477792108210533
+        ]
+      },
+      "scaled_cdf": {
+        "ns": 40.420532,
+        "words": 1.0,
+        "speedup_to_inverse": 26.913053661261984,
+        "paired_95": [
+          26.66327127696924,
+          27.29896027506194
+        ]
+      },
+      "inverse": {
+        "ns": 1.495361,
+        "words": 1.0
+      }
+    },
+    "weighted_retry": {
+      "build_scaled": {
+        "ns": 127.441406,
+        "words": 0.0
+      },
+      "build_inverse": {
+        "ns": 211.914062,
+        "words": 0.0
+      },
+      "reference": {
+        "ns": 46.859741,
+        "words": 1.9999465,
+        "speedup_to_inverse": 31.32143542596069,
+        "paired_95": [
+          30.949055095347042,
+          31.67225806067468
+        ]
+      },
+      "scaled_cdf": {
+        "ns": 39.7109985,
+        "words": 1.0,
+        "speedup_to_inverse": 26.37686896777491,
+        "paired_95": [
+          26.23333364887704,
+          26.49495174166898
+        ]
+      },
+      "inverse": {
+        "ns": 1.495361,
+        "words": 1.0
+      }
+    }
+  }
+}

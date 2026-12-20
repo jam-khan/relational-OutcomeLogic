@@ -25,6 +25,8 @@ Accept `x` when `u < p[x]`. Otherwise select the interval containing `v` in the 
 - [`Kuno.Speculative.compiled_law`](../Kuno/Compiler/Speculative.lean) proves that the generated Kraken call returns that token for each triple. It preserves both tables and returns cursor zero. The token law is `p[y] / T` after hiding the acceptance tag. It assumes aligned 64-bit count tables, length below 2⁶⁴, `W ≤ 2⁶⁴` and the [machine preconditions](kuno-compiler.md).
 - [vLLM 0.10.2](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/v1/sample/rejection_sampler.py#L516-L536) uses a floating-point ratio test and [exponential sampling for recovery](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/v1/sample/rejection_sampler.py#L600-L622). Kuno models a single token using integer intervals. Floating-point endpoints, the GPU implementation, random number generation and the full decoder are outside this theorem. The [pRelOL decoder case study](../RelationalOutcomeLogic/Examples/Probability/SpeculativeDecoding/Case.lean) treats multiple rounds separately.
 
+[Phase 12](kuno-rewrites.md) proves a compiled alternative with no independent recovery ticket, including cases with several rejecting proposals. Its contract hides the proposal on rejection.
+
 ## Frozen inputs and observations
 
 The C names start with `kuno_gen_`. The [build script](../scripts/ports/build.py) pins the archives by SHA-256. The [C++ runner](../scripts/ports/gcc.cpp) instantiates Debian libstdc++ 14.2.0-19 with Clang and an unsigned generator spanning the full 64-bit range. The [Rust runner](../scripts/ports/weighted.rs) uses `rand` 0.9.2 with `rand_core` 0.9.3. Both stop at the first missing word. Kuno adds explicit checkpoints for this finite input interface.

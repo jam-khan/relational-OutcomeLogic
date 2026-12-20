@@ -1,18 +1,24 @@
 import Kuno.Batch
 import Kuno.Compiler.Law
-import Kuno.Compiler.Speculative
+import Kuno.Compiler.Ranked
+import Kuno.Compiler.Weighted
 import Kuno.Lang.Tuned
 import Kuno.Lang.Transfer
 import Kuno.Logic
 import Kuno.Recycle
 import Kuno.Schedule.Pack
 import Kuno.Schedule.Recipe
+import Kuno.Schedule.Weighted
 import Kuno.X64.Batch
 import Kuno.X64.Recycle
 import Kuno.X64.Vector
 
 /-!
 # Kuno samplers from source to Kraken x86-64
+
+`Kuno.Speculative.ranked_compiled` removes the independent recovery ticket.
+`Kuno.Lang.Programs.Weighted.Blocks.compiled` certifies compressed inverse
+tables for finite buffers, while `Blocks.fresh` also handles changed thresholds.
 
 `Kuno.Logic.proves_iff_transcript` connects pRelOL proofs to bounded adaptive
 clients. `Kuno.Schedule.modMultiply_compiled` transfers the rejection-loop

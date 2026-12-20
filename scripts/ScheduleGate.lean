@@ -1,4 +1,5 @@
 import Kuno.Schedule.Pack
+import Kuno.Schedule.Weighted
 import Kuno.Schedule.Recipe
 import Kuno.Lang.Tuned
 
@@ -303,6 +304,26 @@ private def checkLaw : IO Unit := do
       unless old.control == new.control && old.cursor == 2 && new.cursor == 1 do
         throw (IO.userError "packing coupling failed")
 
+private def checkWeighted : IO Unit := do
+  let a := (#[2,2,8] : Array (Word 64))
+  let factor := Schedule.Weighted.common a 12
+  let ok ← IO.ofExcept (Schedule.Weighted.select a 12 factor 6 .buffered [.pin 0])
+  unless ok.count == 6 && ok.store.mem[0] == #[0,2,2,2,3,3] do
+    throw (IO.userError "wrong compressed inverse")
+  let args := [ok.store.slot[0], ok.store.slot[1]]
+  let some r := ok.artifact.entry.run 32 args [0,1] ok.store.mem.toArray
+    | throw (IO.userError "compressed draw timeout")
+  unless r.control == .done "Index" [0] && r.cursor == 2 do
+    throw (IO.userError "scheduled inverse lost a retry")
+  bad (Schedule.Weighted.select a 12 0 6 .buffered []) "factor"
+  bad (Schedule.Weighted.select a 12 factor 5 .buffered []) "limit"
+  bad (Schedule.Weighted.select #[6,3] 12 3 4 .freshIndex []) "decreasing"
+  bad (Schedule.Weighted.select #[3,13] 12 3 4 .freshIndex []) "prefix"
+  bad (Schedule.Weighted.select #[2,6] 12 3 4 .freshIndex []) "factor"
+  bad (Schedule.Weighted.select #[3,6] 12 3 4 .buffered []) "threshold"
+  let fresh ← IO.ofExcept (Schedule.Weighted.select #[3,6] 12 3 4 .freshIndex [])
+  unless fresh.store.mem[0] == #[0,1,2,2] do throw (IO.userError "lost fresh optimization")
+
 def main : IO Unit := do
   checkCursors
   checkLegality
@@ -313,4 +334,5 @@ def main : IO Unit := do
   checkColor
   checkSamplerRecipe
   checkLaw
-  IO.println "Schedules checked: cursors, data flow, allocation, lifetime splitting, dead writes, motion, faults and packing"
+  checkWeighted
+  IO.println "Schedules checked: cursors, data flow, allocation, lifetime splitting, dead writes, motion, faults, packing and table compression"

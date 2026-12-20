@@ -12,9 +12,9 @@ RADIX = 1 << 64
 
 
 class Native:
-    def __init__(self):
-        self.lib = ct.CDLL(str(OUT / "check.so"))
-        header = (BUILD / "kuno-ports.h").read_text()
+    def __init__(self, library=OUT / "check.so", declarations=BUILD / "kuno-ports.h"):
+        self.lib = ct.CDLL(str(library))
+        header = declarations.read_text()
         self.layout = {k: int(n) for k, n in re.findall(r"#define KUNO_GEN_(\w+) (\d+)", header)}
         self.calls = 0
 

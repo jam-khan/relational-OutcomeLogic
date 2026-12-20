@@ -1,6 +1,8 @@
 import RelationalOutcomeLogic
 import Kuno.Schedule.Pack
 import Kuno.Logic.Kernels
+import Kuno.Compiler.Ranked
+import Kuno.Compiler.Weighted
 
 /-!
 Check both model instances, exercise the public tactics, and inspect proof
@@ -356,6 +358,47 @@ example : Weight.bind copiedBit (Kuno.redraw (fun _ => 2)) ≠ copiedBit := by
   have contradiction := zero.trans one.symm
   norm_num at contradiction
 
+open Kuno.Lang.Programs.Weighted
+
+#guard compact #[2,2,8] 6 2 == #[0,2,2,2,3,3]
+
+-- Dividing these weights by two preserves observable exhaustion at every capacity.
+example : Blocks #[2,2,8] 6 2 := by
+  constructor <;> try decide
+  intro i j hi hj
+  have check : ∀ a b : Fin 3, a.val ≤ b.val →
+      BitVec.toNat (#[2,2,8] : Table)[a.val] ≤ BitVec.toNat (#[2,2,8] : Table)[b.val] := by decide
+  exact check ⟨i,hi⟩ ⟨j,hj⟩
+
+-- Shrinking the threshold from four to zero invalidates that same finite promise.
+#guard (12 : ℕ) / 3 == 4 && 2^64 % 12 != 2^64 % 4
+
+-- When the proposal is public, x = 0 and output = 3 is a distinguishing event.
+open Kuno.Speculative RelOL.Prob
+private def draft4 (x : ℕ) := if x < 2 then 1 else 0
+private def target4 (x : ℕ) := if x < 2 then 0 else 1
+private theorem balanced4 :
+    ∑ i ∈ Finset.range 4, draft4 i = ∑ i ∈ Finset.range 4, target4 i := by decide
+
+example : ¬ Draws
+    (fun t : Ticket draft4 target4 4 => (t.1, report balanced4 t))
+    (fun d : Decision draft4 4 => (d.1, rankedReport balanced4 d)) := by
+  intro proof
+  let t : Ticket draft4 target4 4 := ⟨0, ⟨0, by decide⟩, ⟨1, by decide⟩⟩
+  have reached : (0, 3) ∈ Weight.support
+      (pushforward (fun x : Ticket draft4 target4 4 => (x.1, report balanced4 x))
+        (flat (Ticket draft4 target4 4))) := by
+    rw [pushforward, Weight.mem_support_bind_iff]
+    refine ⟨t, ?_, ?_⟩
+    · exact ENNReal.inv_ne_zero.mpr (ENNReal.natCast_ne_top _)
+    · have h : (t.1, report balanced4 t) = (0, 3) := by decide +revert
+      simp [h]
+  rw [proof.sound, pushforward, Weight.mem_support_bind_iff] at reached
+  obtain ⟨d, _, out⟩ := reached
+  have impossible : ∀ d : Decision draft4 4,
+      (d.1, rankedReport balanced4 d) ≠ (0, 3) := by decide
+  simp [Ne.symm (impossible d)] at out
+
 end SamplerChecks
 
 open Lean
@@ -426,10 +469,16 @@ run_cmd Elab.Command.liftCoreM do
   let samplers := [
     (``Kuno.Schedule.Pack.proof, [``Kuno.Logic.inputs_pair, ``Kuno.Logic.Align.fuse]),
     (``Kuno.Logic.ModMul.proof, [``Kuno.Logic.Align.retry, ``Prob.coupled_observe_iff]),
+    (``Kuno.Speculative.rankedProof, [``Kuno.Logic.fuseTickets, ``Kuno.Speculative.trade]),
+    (``Kuno.Lang.Programs.Weighted.Blocks.tickets, [``Kuno.Logic.Draws.divide, ``Kuno.Logic.compress]),
     (``Kuno.Logic.reuse_after_split, [``Kuno.redraw_eq_iff, ``Kuno.UniformState.step])]
   for (proof, required) in samplers do
     let used ← dependencies env proof true
     for rule in required do
       unless used.contains rule do throwError "{proof} no longer uses {rule}"
+  for proof in [``Kuno.Speculative.ranked_compiled, ``Kuno.Lang.Programs.Weighted.Blocks.compiled,
+      ``Kuno.Lang.Programs.Weighted.Blocks.fresh] do
+    unless (← dependencies env proof false).contains ``Kuno.Logic.fuseTickets do
+      throwError "{proof} lost its probabilistic derivation"
   logInfo m!"derivation gate: {primitives.length} primitives, {rules} library proofs, \
     {examples} example proofs, {studies.length} case studies and {samplers.length} Kuno rewrites checked"

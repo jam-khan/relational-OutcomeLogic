@@ -41,7 +41,7 @@ An independent decision and recovery each cost a full word in this caller. The K
 | Hand C drawing only after rejection | ≈1.5 | 7.06 | 7.68 | 13.13 |
 | Hand C with offset reuse | 1 | 7.04 | 7.44 | 10.92 |
 
-At the highest modeled word cost, hand C reuse was 1.41× faster than eager recovery and 1.20× faster than delayed recovery. At 256 tokens with prefilled words, delayed recovery beat reuse. [`reuse_count`](../Kuno/Speculative.lean) proves the target multiplicities for the offset transformation on mathematical tickets. The [compiled law](../Kuno/Compiler/Speculative.lean) covers the original independent version. Connecting the prepared inverse tables to those laws still requires a proof.
+At the highest modeled word cost, hand C reuse was 1.41× faster than eager recovery and 1.20× faster than delayed recovery. At 256 tokens with prefilled words, delayed recovery beat reuse. [`reuse_count`](../Kuno/Speculative.lean) proves the target multiplicities for the offset transformation on mathematical tickets. The [compiled law](../Kuno/Compiler/Speculative.lean) covers the original independent version. [Phase 12](kuno-rewrites.md) proves a different recovery algorithm for multiple rejecting rows and the weighted inverse replacement.
 
 Batching two independent draws is a distinct change from replacing the division in an existing batch. With prefilled input, hand C batching at `(1000,999)` used one word instead of two and gave a paired ratio of 1.72 [1.68, 1.81] against separate C draws. At the near-limit product, retries raised the average to about two words and the ratio fell to 0.29 [0.28, 0.29]. Even eight mixes gave 0.64. [The finite-buffer counterexample](kuno.md) explains why this change needs an explicit observation contract.
 

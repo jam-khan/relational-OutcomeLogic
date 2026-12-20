@@ -225,6 +225,27 @@ private def firstOne : Nat := (2^64 + 4 + 5) / 6
 #guard ((Tuned.prepared true).run 32 [0, 0] [] #[#[1,1,0,0], #[0,0,1,1], #[0,0,1,2]]).map
   Result.control == some (.done "Invalid" [])
 
+-- Multiple rejecting proposals. A local offset would always recover token 2.
+#guard (Tuned.rankedSpec.run 64 [1,0] []
+  #[#[1,1,0,0], #[0,0,1,1], #[0,0,1,2], #[0,1,2,2]]).map Result.control ==
+    some (.done "Recovered" [3])
+
+-- Matching thresholds preserve the cursor distribution, but not replay.
+#guard (weighted.run 64 [12,4] [3074457345618258603] #[#[2,2,8]]).map Result.control ==
+  some (.done "Index" [2])
+#guard (Tuned.inverse.run 64 [6,4] [3074457345618258603] #[#[0,2,2,2,3,3]]).map Result.control ==
+  some (.need "Restart" [])
+
+private def rankedKernel : Kernel :=
+  let tables : List (List UInt64 × List UInt64) :=
+    [([4,0,0], [2,1,1]), ([1,1,0,0], [0,0,1,1]), ([3,1,4,0,0], [0,2,1,2,3]),
+     ([0,2,2], [0,2,2])]
+  let ts := tables.flatMap fun (q,p) => (List.range q.length).flatMap fun x =>
+    (List.range ((q.getD x 0).toNat + 1)).map fun u =>
+      {args := [x.toUInt64,u.toUInt64], buffers := [q,p,cdf q p,0 :: (cdf p q).dropLast] : Trial}
+  kernel "ranked" Tuned.rankedSpec (ts ++
+    [{args := [0,top-1], buffers := [[top,0],[0,top],[0,top],[0,top]]}])
+
 private def symbol (k : Kernel) := "kuno_gen_" ++ k.name
 private def kernelCode (k : Kernel) := compile (symbol k) k.entry
 
@@ -770,7 +791,7 @@ private def faults := [
 
 open Lean Meta Kraken.Parser in
 run_meta do
-  for k in suite ++ production ++ tuned ++ probes ++ transfer do
+  for k in suite ++ production ++ tuned ++ probes ++ transfer ++ [rankedKernel] do
     let prog := kernelCode k
     let parsed ← Meta.parse (toATT prog)
     unless parsed == prog do
@@ -947,6 +968,22 @@ private def checkVector : IO Unit := do
 
 private def cHeader := "#pragma once\n#include <stdint.h>\ntypedef struct { uint64_t status, cursor; } KunoResult;\n"
 
+/-- Isolate the probabilistic comparison from the fixed compiler benchmark pools. -/
+private def rewriteCatalog : IO Unit := do
+  let ks := (production ++ tuned).filter (fun k =>
+    ["weighted", "inverse", "speculative", "spec_cdf"].contains k.name) ++ [rankedKernel]
+  let prog := ks.flatMap kernelCode
+  let _ ← IO.ofExcept (checkedLayout prog)
+  let mut lines := #[]
+  for k in ks do
+    for c in k.trials do
+      let r ← IO.ofExcept (checkCompiled k c)
+      lines := lines.push (vector k c r)
+  IO.FS.writeFile ".lake/build/kuno-rewrites.h" (cHeader ++ String.join (ks.map declarations))
+  IO.FS.writeFile ".lake/build/kuno-rewrites.S" (toATT prog ++ "\n")
+  IO.FS.writeFile ".lake/build/kuno-rewrites.jsonl" ("\n".intercalate lines.toList ++ "\n")
+  IO.println s!"Checked {lines.size} Kraken calls across {ks.length} sampler implementations"
+
 private def transferCatalog : IO Unit := do
   let mut lines := #[]
   let mut paths := #[]
@@ -965,6 +1002,7 @@ private def transferCatalog : IO Unit := do
   IO.println s!"Checked {lines.size} new sampler vectors and {paths.size} assembly probes"
 
 def main (args : List String) : IO Unit := do
+  if args == ["--rewrites"] then return ← rewriteCatalog
   if args == ["--transfer"] then return ← transferCatalog
   if let ["--inspect", name] := args then
     if name == "all" || name == "transfer" then
@@ -976,7 +1014,7 @@ def main (args : List String) : IO Unit := do
   if let ["--schedules", file] := args then
     return ← schedules file
   unless args == [] || args == ["--all-plans"] do
-    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer or no arguments")
+    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --rewrites or no arguments")
   checkPack
   checkOptimizations
   checkVector
