@@ -50,7 +50,7 @@ def prepare(fetch):
             run(tar, "-xf", name)
 
 
-def build(epochs):
+def build(epochs, subsets):
     # Build exactly the two crates needed for the alloc-only sampler.
     rust = ["rustc", "--edition=2021", "-O"]
     run(*rust, "--crate-name", "rand_core", "--crate-type=rlib",
@@ -83,14 +83,21 @@ def build(epochs):
             ROOT / "clients/epoch.c", "-o", "comparison.o")
         run(*ld, "-static", "--image-base=0x200000", "-e", "epoch_init", "comparison.o",
             obj, "-o", "epochs.elf")
+    if subsets:
+        obj = BUILD / "subsets/selected.o"
+        if not obj.exists():
+            raise SystemExit("Run python3 bench/subsets.py --check before --subsets.")
+        run(*ld, "-static", "--image-base=0x200000", "-e", "kuno_gen_floyd",
+            obj, "-o", "subsets.elf")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="download missing pinned archives")
     parser.add_argument("--epochs", action="store_true", help="link the scheduled epoch benchmark")
+    parser.add_argument("--subsets", action="store_true", help="link the scheduled subset benchmark")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     prepare(args.fetch)
-    build(args.epochs)
+    build(args.epochs, args.subsets)
     print(f"Built libstdc++, rand, and Kuno client checks in {OUT}")

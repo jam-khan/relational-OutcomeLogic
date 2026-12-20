@@ -108,5 +108,53 @@ theorem bounded_limit (hn : 0 < n) (le : n ≤ M) (f : ℕ → X) (i : ℕ) :
   intro k
   rw [prefix_law hn le, Finset.sum_mul]
 
+private theorem cancel_retry {p x y : ℝ≥0∞} (pos : 0 < p) (le : p ≤ 1) (fin : x ≠ ∞)
+    (eq : x = (1 - p) * x + p * y) : x = y := by
+  have fp := ne_top_of_le_ne_top ENNReal.one_ne_top le
+  apply (ENNReal.mul_right_inj pos.ne' fp).mp
+  apply (ENNReal.add_right_inj (ENNReal.mul_ne_top
+    (ne_top_of_le_ne_top ENNReal.one_ne_top (tsub_le_self : 1 - p ≤ 1)) fin)).mp
+  rw [← add_mul, tsub_add_cancel_of_le le, one_mul]
+  exact eq
+
+/-- Unfolding one word with a self-loop on rejection suffices for an
+exact bounded draw through any continuation. -/
+theorem retry_bind {b : ℕ} (pos : 0 < b) (le : b ≤ M) (k : Option ℕ → Weight X)
+    (finite : ∀ a, k none a ≠ ∞)
+    (eq : k none = Weight.bind (first M b) k) :
+    k none = Weight.bind (flat (Fin b)) (fun j => k (some j)) := by
+  have factor := hit_factor (M := M) pos le
+  rw [first_split (pos.trans_le le) pos, Weight.add_bind, Weight.smul_bind, Weight.pure_bind,
+    bind_pushforward] at eq
+  conv at eq => rhs; arg 2; arg 1; rw [factor]
+  rw [Weight.smul_bind] at eq
+  funext a
+  exact cancel_retry (hitBounds pos le).1 (hitBounds pos le).2 (finite a) (congrFun eq a)
+
+/-- Eliminate a retrying draw inside a sampler. Each extra tape word
+unfolds a step. Rejection restarts at the same state and acceptance
+passes a uniform bounded ticket to the rest of the computation. -/
+theorem retry_limit {S : Type} {b : ℕ} (pos : 0 < b) (le : b ≤ M)
+    (seg : S → ℕ → Weight X) (mono : ∀ s, Monotone (seg s))
+    (go : Option ℕ → S) (sub : ∀ k, Weight.IsSubprob (seg (go none) k))
+    (unroll : ∀ k, seg (go none) (k + 1) =
+      Weight.bind (first M b) (fun x => seg (go x) k)) :
+    (⨆ k, seg (go none) k) =
+      Weight.bind (flat (Fin b)) (fun j => ⨆ k, seg (go (some j)) k) := by
+  let limit := fun x => ⨆ k, seg (go x) k
+  apply retry_bind pos le limit
+  · intro a
+    have mass : Weight.IsSubprob (limit none) := Weight.IsSubprob.iSup (mono _) sub
+    apply ne_top_of_le_ne_top ENNReal.one_ne_top
+    apply le_trans _ (show Weight.mass (limit none) ≤ 1 from mass)
+    rw [Weight.mass_eq_tsum]
+    exact le_tsum (limit none) a
+  · let f := fun k x => seg (go x) k
+    have eq : limit = ⨆ k, f k := by funext x; rw [iSup_apply]
+    conv => rhs; rw [eq, Weight.bind_iSup_right _ f (fun _ _ h x => mono _ h)]
+    simp only [f, ← unroll]
+    exact le_antisymm (iSup_le fun k =>
+      le_iSup_of_le k (mono _ (Nat.le_succ k))) (iSup_le fun k => le_iSup _ (k+1))
+
 end
 end Kuno.Logic

@@ -20,6 +20,15 @@ def flat (A : Type) [Fintype A] : Weight A := fun _ => (Fintype.card A : ℝ≥0
 
 variable {A B C X Y : Type} [Fintype A] [Fintype B]
 
+/-- Expose independent uniform coordinates under a continuation. -/
+theorem flat_product (f : A × B → Weight X) :
+    Weight.bind (flat (A × B)) f =
+    Weight.bind (flat A) (fun a => Weight.bind (flat B) (fun b => f (a,b))) := by
+  funext x
+  simp only [Weight.bind_apply, tsum_fintype, Fintype.sum_prod_type, flat, Fintype.card_prod,
+    Nat.cast_mul, ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _))
+      (Or.inl (ENNReal.natCast_ne_top _)), Finset.mul_sum, mul_assoc]
+
 theorem flat_prob [Nonempty A] : Weight.IsProbability (flat A) := by
   simp only [Weight.IsProbability, Weight.mass_eq_tsum, tsum_fintype, flat,
     Finset.sum_const, Finset.card_univ, nsmul_eq_mul]

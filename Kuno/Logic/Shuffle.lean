@@ -26,20 +26,12 @@ private theorem relabel {A B X : Type} [Fintype A] [Fintype B] {e : A → B} (la
   have eq := congrArg (fun μ => Weight.bind μ f) law.sound
   simpa only [bind_pushforward, id_eq] using eq
 
-private theorem product {A B X : Type} [Fintype A] [Fintype B] (f : A × B → Weight X) :
-    Weight.bind (flat (A × B)) f =
-    Weight.bind (flat A) (fun a => Weight.bind (flat B) (fun b => f (a,b))) := by
-  funext x
-  simp only [Weight.bind_apply, tsum_fintype, Fintype.sum_prod_type, flat, Fintype.card_prod,
-    Nat.cast_mul, ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _))
-      (Or.inl (ENNReal.natCast_ne_top _)), Finset.mul_sum, mul_assoc]
-
 /-- Joint law, valid through any continuation, including overlapping swaps. -/
 theorem splitRank {a b : ℕ} {X : Type} (f : ℕ → ℕ → Weight X) :
     Weight.bind (flat (Fin (a*b))) (fun r => f (r.val / b) (r.val % b)) =
     Weight.bind (flat (Fin a)) (fun j => Weight.bind (flat (Fin b)) (fun k => f j k)) := by
   let g : Fin a × Fin b → Weight X := fun z => f z.1 z.2
-  exact (relabel (tickets a b) g).trans (product g)
+  exact (relabel (tickets a b) g).trans (flat_product g)
 
 variable {n : ℕ}
 
@@ -161,42 +153,6 @@ theorem segment_mono (d : Bool) (s : Stage) : Monotone (segment d s) := by
       exact Weight.bind_mono le_rfl (fun x => ih _)
     · rw [closed (not_lt.mp h), closed (not_lt.mp h)]
 
-private theorem finite (d : Bool) (s : Stage) (a : Rows) : finish d s a ≠ ∞ := by
-  have sub : Weight.IsSubprob (finish d s) := by
-    refine Weight.IsSubprob.iSup (segment_mono d s) fun k => ?_
-    apply (iid_probability (uniform_prob (by decide : 0 < M)) k).isSubprob.bind
-    intro xs
-    unfold completed
-    split
-    · exact Weight.isSubprob_zero
-    · exact (Weight.isProbability_pure _).isSubprob
-  apply ne_top_of_le_ne_top ENNReal.one_ne_top
-  apply le_trans _ (show Weight.mass (finish d s) ≤ 1 from sub)
-  rw [Weight.mass_eq_tsum]
-  exact le_tsum (finish d s) a
-
-private theorem unfold_finish (d : Bool) (lt : s.i < s.a.size) :
-    finish d s = Weight.bind (uniform M) (fun x => finish d (s.step d x)) := by
-  let f := fun k x => segment d (s.step d x) k
-  have mono : Monotone f := fun _ _ h x => segment_mono _ _ h
-  have eq : (fun x => finish d (s.step d x)) = ⨆ k, f k := by
-    funext x
-    rw [iSup_apply]
-    rfl
-  rw [eq, Weight.bind_iSup_right _ _ mono]
-  simp only [f, ← next lt]
-  exact le_antisymm (iSup_le fun k =>
-    le_iSup_of_le k (segment_mono d s (Nat.le_succ k))) (iSup_le fun k => le_iSup _ (k+1))
-
-private theorem cancel_retry {p x y : ℝ≥0∞} (pos : 0 < p) (le : p ≤ 1) (fin : x ≠ ∞)
-    (eq : x = (1 - p) * x + p * y) : x = y := by
-  have fp := ne_top_of_le_ne_top ENNReal.one_ne_top le
-  apply (ENNReal.mul_right_inj pos.ne' fp).mp
-  apply (ENNReal.add_right_inj (ENNReal.mul_ne_top
-    (ne_top_of_le_ne_top ENNReal.one_ne_top (tsub_le_self : 1 - p ≤ 1)) fin)).mp
-  rw [← add_mul, tsub_add_cancel_of_le le, one_mul]
-  exact eq
-
 /-- Retries do not bias the ticket, even with a state-dependent continuation. -/
 theorem finish_draw (d : Bool) (lt : s.i < s.a.size) (fit : s.a.size < M) :
     let p := d && paired s.i s.a.size
@@ -205,26 +161,22 @@ theorem finish_draw (d : Bool) (lt : s.i < s.a.size) (fit : s.a.size < M) :
   let b := bound p s.i
   have pos : 0 < b := bound_pos p s.i
   have le : b ≤ M := (fits lt fit (p := p) (fun h => (Bool.and_eq_true _ _ |>.mp h).2)).le
-  let k : Option ℕ → Weight Rows
-    | none => finish d s
-    | some r => finish d (s.draw p r)
-  have eq : finish d s = Weight.bind (first M b) k := by
-    rw [unfold_finish d lt, first, bind_pushforward]
+  let go := fun x : Option ℕ => x.elim s (s.draw p)
+  apply retry_limit pos le (segment d) (segment_mono d) go
+  · intro k
+    apply (iid_probability (uniform_prob (by decide : 0 < M)) k).isSubprob.bind
+    intro xs
+    unfold completed
+    split
+    · exact Weight.isSubprob_zero
+    · exact (Weight.isProbability_pure _).isSubprob
+  · intro k
+    change segment d s (k+1) = _
+    rw [next (s := s) lt, first, bind_pushforward]
     congr 1
     funext x
-    simp only [Stage.step, k, b, p]
-    split <;> rename_i h <;> rw [h]
-  have factor : hits M b = Weight.mass (hits M b) • flat (Fin b) := by
-    have norm : normalize (hits M b) = flat (Fin b) := by
-      funext j
-      rw [normalized pos le, flat, Fintype.card_fin]
-    rw [← norm, mass_smul_normalize (ne_top_of_le_ne_top ENNReal.one_ne_top (hitBounds pos le).2)]
-  rw [first_split (by decide) pos, Weight.add_bind, Weight.smul_bind, Weight.pure_bind,
-    bind_pushforward] at eq
-  conv at eq => rhs; arg 2; arg 1; rw [factor]
-  rw [Weight.smul_bind] at eq
-  funext a
-  exact cancel_retry (hitBounds pos le).1 (hitBounds pos le).2 (finite d s a) (congrFun eq a)
+    simp only [Stage.step, go, b, p]
+    split <;> rename_i h <;> rw [h] <;> rfl
 
 private theorem single (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : a.size < M)
     (no : (d && paired i a.size) = false) :
@@ -269,7 +221,7 @@ private theorem grow (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : a.
   unfold average
   have law : Draws (insert (n := i)) id :=
     Draws.of_equiv (insert.trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
-  rw [← relabel law (fun p => finish d ⟨i+1,arrange a p⟩), product]
+  rw [← relabel law (fun p => finish d ⟨i+1,arrange a p⟩), flat_product]
   apply congrArg (Weight.bind _)
   funext p
   rw [one_swap _ _ _ (by simpa) (by simpa)]

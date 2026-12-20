@@ -212,10 +212,26 @@ def scheduled_epochs():
     print(f"Scheduled x86-64 replay passed {sum(counts.values())} calls, {shards} epoch worker checks")
 
 
+def scheduled_subsets():
+    lib = Linked("subsets.elf")
+    counts = Counter()
+    for line in (BUILD / "kuno-subsets.jsonl").read_text().splitlines():
+        c = json.loads(line)
+        for suffix in ("", "_alt"):
+            name = c["name"] + suffix
+            lib.generated(dict(c, name=name))
+            counts[name] += 1
+    check(len(counts), 6)
+    print(f"Scheduled x86-64 subset replay passed {sum(counts.values())} calls")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", action="store_true", help="also check the scheduled epoch image")
+    parser.add_argument("--subsets", action="store_true", help="also check the scheduled subset image")
     args = parser.parse_args()
     main()
     if args.epochs:
         scheduled_epochs()
+    if args.subsets:
+        scheduled_subsets()

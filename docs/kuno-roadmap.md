@@ -1,4 +1,4 @@
-# Kuno research roadmap after Phase 13
+# Kuno research roadmap after Phase 14
 
 The central question is whether a verified change in how a sampler uses randomness makes a real caller faster. For each case, specify what the caller observes, derive the optimization with pRelOL, connect the result to scheduled Kraken code and compare it with a released implementation.
 
@@ -14,11 +14,16 @@ The [upstream pilot](kuno-upstream.md) is the baseline for the next phases. Kuno
 
 The [measurements](kuno-shuffle.md#measurements) include a fixed-schedule comparison of all three shuffles and complete epochs against GSL and Rust. They use the experimental ARM64 translation. Keep these workloads in the development set.
 
+## Phase 14 — Sampling without replacement
+
+[Phase 14 is complete](kuno-subsets.md). When the population size is known, reservoir sampling and Floyd’s algorithm give the same uniform subset of positions. The proof covers collisions, empty and full samples, and the stronger per-tape equivalence between scanning and bitmap membership. Counterexamples show why order and cursor visibility matter.
+
+The [M4 study](kuno-subsets.md#measurements) compares both Rust APIs over 11 development inputs. For 32 of 4,096 positions the rewrite cuts the number of accepted draws from 4,064 to 32. The sparse cases benefit from reusable workspace. Rust leads on the middle and dense cases.
+
 ## Subsequent phases
 
 | Phase | Research question | Deliverable |
 |---|---|---|
-| **14. Sampling without replacement** | When can a client replace a streaming reservoir with Floyd’s algorithm? | Prove equality of the unordered subset law for known population size. Cover collisions, empty and full samples, and show why order can distinguish implementations. Compare with Rust's streaming and indexed APIs across sampling densities. The pilot used 4,064 versus 32 words for 32 of 4,096. |
 | **15. Weighted choice** | Which representation pays for itself at a given table size and reuse count? | Verify integer alias construction and sampling alongside the existing CDF and compact inverse. Account for overflow, zero weights, preprocessing, memory and table updates. Map the crossover points against GSL, `WeightedIndex` and `WeightedAliasIndex`. |
 | **16. Speculative recovery** | When can a decoder safely reuse a rejection ticket? | Exercise [ranked recovery](kuno-rewrites.md) with multiple rejecting rows. Compare delayed, packed and ranked recovery including table rebuilds and caller randomness. Use recorded proposal and target distributions with explicit quantization. Preserve the counterexample for exposed proposals. Separate integer-kernel results from any decoder throughput claim. |
 | **17. Reusable optimization rules and schedules** | Which transformations transfer across samplers? | Extract common derived rules from 13–16, audit their dependencies, and expose checked recipes with explicit side conditions. Measure the effect of the probabilistic rewrite alone, scheduling alone and both together. Target measured compiler costs such as call overhead and buffer traffic. |

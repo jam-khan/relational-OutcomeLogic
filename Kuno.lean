@@ -2,6 +2,7 @@ import Kuno.Batch
 import Kuno.Compiler.Law
 import Kuno.Compiler.Ranked
 import Kuno.Compiler.Shuffle
+import Kuno.Compiler.Subset
 import Kuno.Compiler.Weighted
 import Kuno.Lang.Tuned
 import Kuno.Lang.Transfer
@@ -17,6 +18,7 @@ import Kuno.X64.Vector
 /-!
 # Kuno samplers from source to Kraken x86-64
 
+`Kuno.Subset.compiled` certifies the uniform subset laws of Algorithm R and Floyd.
 `Kuno.Shuffle.compiled` connects three resumable shuffles to uniform permutations.
 `Kuno.Speculative.ranked_compiled` removes the independent recovery ticket.
 `Kuno.Lang.Programs.Weighted.Blocks.compiled` certifies compressed inverse

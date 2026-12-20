@@ -1,0 +1,220 @@
+{
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "clang": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "rustc": "rustc 1.94.0 (4a4ef493e 2026-03-02)",
+  "schedules": [
+    {
+      "entry": "reservoir",
+      "name": "p913_r4_plain_scratch",
+      "steps": [
+        [
+          "registers",
+          "4"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd",
+      "name": "p913_r4_plain_scratch",
+      "steps": [
+        [
+          "registers",
+          "4"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd_bits",
+      "name": "p913_r4_plain_scratch",
+      "steps": [
+        [
+          "registers",
+          "4"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "reservoir",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd_bits",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    }
+  ],
+  "rng": "rand 0.9.2 SmallRng",
+  "seed": 1414,
+  "rows_seed": 2026,
+  "rand_unbiased": false,
+  "hashes": {
+    "selected.S": "6dfc5adbcfd8493103af131d0f155eb9c5f54da20d26b71a804ddc57ca32ce74",
+    "selected.o": "dffc96ae1cdacbaf380a8963b9673f6bbc20269786de275ccfb288b29344bd7c",
+    "arm64.o": "9b6f2df40e382e8a6d1e81894c0062117e0ec836b51901f7f892028e2a97e7cd",
+    "kuno-subsets": "f2cf319b2ffee9d0aa6f5105d0827f78112d54f34955c44dd15af502404a3caa",
+    "kuno-subsets.h": "e5c007a448463602f4a8a2af1a913b3dfb18fca2dfd57ac40e437a2d48219e1b",
+    "kuno-subsets.jsonl": "7ade018278887b72cf7efbebe6cb4369d162efae518c74c459509a226d39bda6",
+    "Cargo.lock": "88bee418b3423a449522f970580200024384cd000c22b7bacc8a5cf2c2d3c573",
+    "Cargo.toml": "b79790bed88a192bf5d1d1dd70d4e277ca272fe60ba02be7f4261944f63d0b42",
+    "subsets.rs": "753ce7a1967bdea4ffc8ecc5bcdccb791610c0bfce02bc2cd0091045f25ba445",
+    "ffi.rs": "1b0aa5c71293dcb3ac3cd9b6e9192ed883925eb09bdfa09e16901a4af015ff44",
+    "subsets.py": "30a6778d60374a325b5fb3abd87efc5c374b4c2283275f84d45c52d26d8e66f7",
+    "arm64.py": "c39f34e38e1e10ab2988826c988b9e576d5a49b08eeae6bff39efa20f3b04ca8",
+    "schedules.py": "e02dff056c0045b94d85ee08785786a9863b7d64cc2f941783ea2776dc7a70b1",
+    "run.py": "272de3f0ef25b9a02182ec80842f1280d1781ca044c64b89629c7afbfcfefd5e"
+  },
+  "rounds": 80,
+  "warmup": 4,
+  "cpu": "Apple M4"
+}

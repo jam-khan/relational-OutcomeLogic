@@ -3,6 +3,7 @@ import Kuno.Schedule.Pack
 import Kuno.Logic.Kernels
 import Kuno.Compiler.Ranked
 import Kuno.Compiler.Shuffle
+import Kuno.Compiler.Subset
 import Kuno.Compiler.Weighted
 
 /-!
@@ -470,6 +471,8 @@ run_cmd Elab.Command.liftCoreM do
   let samplers := [
     (``Kuno.Schedule.Pack.proof, [``Kuno.Logic.inputs_pair, ``Kuno.Logic.Align.fuse]),
     (``Kuno.Logic.ModMul.proof, [``Kuno.Logic.Align.retry, ``Prob.coupled_observe_iff]),
+    (``Kuno.Subset.floydTickets, [``Kuno.Logic.fuseTickets]),
+    (``Kuno.Subset.slotTickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Shuffle.tickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Speculative.rankedProof, [``Kuno.Logic.fuseTickets, ``Kuno.Speculative.trade]),
     (``Kuno.Lang.Programs.Weighted.Blocks.tickets, [``Kuno.Logic.Draws.divide, ``Kuno.Logic.compress]),
@@ -478,6 +481,12 @@ run_cmd Elab.Command.liftCoreM do
     let used ← dependencies env proof true
     for rule in required do
       unless used.contains rule do throwError "{proof} no longer uses {rule}"
+  for proof in [``Kuno.Subset.compiled, ``Kuno.Subset.Bits.compiled,
+      ``Kuno.Subset.replacement, ``Kuno.Subset.Bits.client] do
+    let used ← dependencies env proof false
+    for rule in [``Kuno.Subset.floydTickets, ``Kuno.Subset.slotTickets,
+        ``Kuno.Subset.complementTickets] do
+      unless used.contains rule do throwError "{proof} lost {rule}"
   for proof in [``Kuno.Shuffle.compiled, ``Kuno.Shuffle.fresh] do
     unless (← dependencies env proof false).contains ``Kuno.Shuffle.tickets do
       throwError "{proof} lost its paired index derivation"

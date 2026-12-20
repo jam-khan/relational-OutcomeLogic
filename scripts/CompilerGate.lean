@@ -2,6 +2,7 @@ import Kuno.Schedule.Recipe
 import Kuno.Schedule.Pack
 import Kuno.Lang.Tuned
 import Kuno.Lang.ShuffleLoop
+import Kuno.Lang.Subset.Bitmap
 import Kuno.Lang.Transfer
 import Kuno.X64.Program
 import Kuno.X64.Vector
@@ -790,9 +791,22 @@ private def faults := [
   kernel "shuffle" (shuffle 64) [{args := [2], tape := [1], buffers := [[0]]}],
   kernel "alias" aliasTable [{args := [3, 3], buffers := [[1, 2]]}]]
 
+private def subsets : List Kernel :=
+  let mix := (List.range 20).map fun i => (i.toUInt64+1) * 11400714819323198485
+  let cases := [(0,0), (1,0), (1,1), (2,3), (3,2), (4,4), (7,3), (9,8),
+    (16,4), (63,4), (64,4), (65,6), (130,9)]
+  let ts := cases.flatMap fun (n,k) =>
+    [[], [0], [1], [top,top,top], mix.take 3, mix, [0,0] ++ mix, List.replicate 12 1].map
+      fun tape => {args := [n], buffers := [List.replicate k top], tape : Trial}
+  let aux := ts.map fun c =>
+    let b := Kuno.Subset.Bits.buffer (c.args.headD 0).toNat ((c.buffers.headD []).map UInt64.toBitVec)
+    {c with buffers := [b.map UInt64.ofBitVec]}
+  [kernel "reservoir" Transfer.reservoir ts, kernel "floyd" Kuno.Subset.floyd ts,
+    kernel "floyd_bits" Kuno.Subset.Bits.floydBits aux]
+
 open Lean Meta Kraken.Parser in
 run_meta do
-  for k in suite ++ production ++ tuned ++ probes ++ transfer ++ [rankedKernel] do
+  for k in suite ++ production ++ tuned ++ probes ++ transfer ++ subsets.drop 1 ++ [rankedKernel] do
     let prog := kernelCode k
     let parsed ← Meta.parse (toATT prog)
     unless parsed == prog do
@@ -881,7 +895,7 @@ private def singleKernel : Kernel :=
     ((production.filter (·.name == "gcc_shuffle")).flatMap (·.trials))
 
 private def findKernel (name : String) : IO Kernel := do
-  let some k := (production ++ tuned ++ transfer ++ [singleKernel]).find? fun k => k.name == name |
+  let some k := (production ++ tuned ++ transfer ++ [singleKernel] ++ subsets).find? fun k => k.name == name |
     throw (IO.userError s!"unknown scheduled entry '{name}'")
   return k
 
@@ -1008,6 +1022,7 @@ def main (args : List String) : IO Unit := do
   if args == ["--rewrites"] then
     return ← samplerCatalog "rewrites" ((production ++ tuned).filter (fun k =>
       ["weighted", "inverse", "speculative", "spec_cdf"].contains k.name) ++ [rankedKernel])
+  if args == ["--subsets"] then return ← samplerCatalog "subsets" subsets
   if args == ["--epochs"] then
     return ← samplerCatalog "epochs" ((production ++ tuned).filter (fun k =>
       ["gcc_shuffle", "mul_shuffle"].contains k.name) ++ [singleKernel])
@@ -1022,7 +1037,7 @@ def main (args : List String) : IO Unit := do
   if let ["--schedules", file] := args then
     return ← schedules file
   unless args == [] || args == ["--all-plans"] do
-    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --rewrites, --epochs or no arguments")
+    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --rewrites, --epochs, --subsets or no arguments")
   checkPack
   checkOptimizations
   checkVector

@@ -2,7 +2,7 @@
 
 Kuno was fastest on four of eleven inputs on an Apple M4. The wins were both shuffles and both compact weighted tables. A large subset and a large hypergeometric draw exposed much cheaper algorithms in Rust and NumPy.
 
-The [research roadmap](kuno-roadmap.md) uses these results to prioritize the next proofs and application measurements.
+The [research roadmap](kuno-roadmap.md) follows this pilot with a [data-loader shuffle](kuno-shuffle.md) and a [verified replacement for the streaming reservoir](kuno-subsets.md).
 
 ## With random generation included
 
