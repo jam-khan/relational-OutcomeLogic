@@ -1,5 +1,7 @@
 # Kuno Phase 9.75 — x86-64 assembly comparison
 
+For the latest samplers, see the [Phase 9.14 results](kuno-schedules.md#phase-914f-results) and [assembly comparison](../bench/results/phase914-x64/comparison.html). This page records the original experiment.
+
 [Open the offline report](../bench/results/phase975-x64/comparison.html) to select a sampler and input. Each listing shows how many times the emulator executed an instruction and which memory it accessed. Choose **Stores overwritten before read** to inspect the writes a later iteration replaces.
 
 The [Phase 9.7 selection](../bench/results/phase97-m4/selection.json) came from the M4 timing experiment. Here we reassembled those schedules for x86-64 Linux, then compared them with the [independent C implementations](../bench/kernels.c) built by Apple Clang 17 at `-O3 -march=x86-64 -ffreestanding -fPIC`. The 11 Kuno functions occupy **4,488 bytes** and contain **1,240 instructions**. Clang totals **3,041 bytes** and **929 instructions**. [Static counts](../bench/results/phase975-x64/static.csv) use ELF symbol sizes, excluding padding between functions.

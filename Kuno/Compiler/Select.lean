@@ -11,7 +11,7 @@ set_option maxRecDepth 1000
 variable {g : Shape} {pin : Pins g} {e : Env g} {st last : State 64 g} {i j : Nat}
   {p : Program} [WellFormedLayout p] {P : MachineState → Prop}
 
-private theorem Span.multiplier {s : MachineData} {opt : Passes} {c : Expr 64 g} {code : Program}
+theorem Span.multiplier {s : MachineData} {opt : Passes} {c : Expr 64 g} {code : Program}
     (h : Span p i j code) (hc : Compiler.multiplier pin opt c = some code)
     (iv : Inv pin e st s) (free : pin.bound = none)
     (next : ∀ t, Inv pin e st t → let z := (val s .rax).toNat * (c.eval st.store).toNat
@@ -140,13 +140,13 @@ theorem Span.common {opt : Passes} {a b : Stmt 64 g} {normal : Program}
       apply second.assign hu (same.1.trans ax)
       exact fun _ hv _ => next.resume hs _ hv
 
-theorem Span.indexedLoad {fact : Guard g} {ranges enabled propagate : Bool} {a b : Stmt 64 g} {opt : Passes} {l : String} {normal : Program}
-    (h : Span p i j ((Compiler.indexedLoad pin opt (nextFacts ranges enabled propagate fact a) l a b).getD normal))
+theorem Span.indexedLoad {mode : Analysis} {fact : Guard g} {ranges enabled propagate : Bool} {a b : Stmt 64 g} {opt : Passes} {l : String} {normal : Program}
+    (h : Span p i j ((Compiler.indexedLoad pin opt (nextFacts mode ranges enabled propagate fact a) l a b).getD normal))
     (safe : st.active = true → ValidGuard fact st)
     (run : Exec (.seq a b) st last) (hd : budget (.seq a b) ≤ e.cap)
     (next : Boundary pin e last p j P)
     (fallback : Span p i j normal → Boundary pin e st p i P) : Boundary pin e st p i P := by
-  cases eq : Compiler.indexedLoad pin opt (nextFacts ranges enabled propagate fact a) l a b with
+  cases eq : Compiler.indexedLoad pin opt (nextFacts mode ranges enabled propagate fact a) l a b with
   | none => rw [eq] at h; exact fallback h
   | some code =>
     rw [eq] at h
@@ -162,7 +162,7 @@ theorem Span.indexedLoad {fact : Guard g} {ranges enabled propagate : Bool} {a b
     cases eq
     cases run with
     | seq r q =>
-      have bound := guardAfter (ranges := ranges) (enabled := enabled) (propagate := propagate) safe r
+      have bound := guardAfter (mode := mode) (ranges := ranges) (enabled := enabled) (propagate := propagate) safe r
       cases r
       cases q
       cases hs : st.active with

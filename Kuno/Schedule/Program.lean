@@ -84,6 +84,7 @@ structure Session (f : Entry 64 g) where
   peer : Option Nat := none
   limit : Option Nat := none
   ranges : Bool := false
+  analysis : Analysis := .plain
   delayed : Option String := none
   propagate : Bool := false
   regions : List (String × Passes) := []
@@ -184,6 +185,7 @@ def finish (s : Session f) : Except String (Artifact f) := do
     second := registers[1]?, extra := registers.drop 2, regions, allocations
     guarded := s.guarded || s.propagate || s.ranges, select := s.select
     peer := s.peer, limit := s.limit, delayed := delayPath.map pathString, ranges := s.ranges
+    analysis := s.analysis
     writeBack := s.writeBack, buffer := s.buffer, propagate := s.propagate }
   if ok : s.tree.out.valid = true then
     if small : budget s.tree.out ≤ budget f.body then
@@ -211,6 +213,7 @@ inductive Command where
   | limit (index : Nat)
   | buffers (first second : Nat)
   | ranges
+  | analyze (mode : Analysis)
   | delay (name : String)
   | select
   | pin (slot : Nat)
@@ -247,6 +250,7 @@ def Command.apply (s : Session f) : Command → Except String (Session f)
     unless ["loop", "seq", "branch"].contains (kind c) do
       throw "delay targets a loop, sequence or branch"
     return { s with delayed := some key }
+  | .analyze mode => pure { s with analysis := mode, ranges := true, propagate := true }
   | .ranges => pure { s with ranges := true, propagate := true }
   | .buffers a b => do
     if s.buffer.isSome then throw "a buffer is already cached"

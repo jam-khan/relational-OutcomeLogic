@@ -36,21 +36,27 @@ def groups(path):
     return results
 
 
-def allocation_ablation(run, scores, choices, elapsed):
+def schedule_ablation(run, scores, choices, elapsed):
     """Hold the starting schedule and scratch contract fixed on every entry.
     Code-equivalent proposals reuse the measurements of their representative."""
     from optimize import names
 
+    phase = "p914" if run["control"] == "phase913" else "p913"
+
     def resolve(entry, step):
-        name = f"sched_p913_{step}_scratch"
+        name = f"sched_{phase}_{step}_scratch"
         return run["duplicates"].get(names(entry, name), name)
 
     if any(resolve(e, "base") not in rows for e, rows in scores.items()):
         return  # Custom subsets need not contain the ablation suite.
     n = run["rounds_per_split"]
-    pairs = [("base", "coalesce"), ("coalesce", "split"), ("split", "trim"),
-             ("base", "pressure"), ("base", "pipeline"), ("base", "both"),
-             ("global", "all"), ("base", "all")]
+    if phase == "p914":
+        pairs = [("base", "ranges"), ("ranges", "samples"), ("samples", "paired"),
+                 ("paired", "safe"), ("base", "draw"), ("safe", "all"), ("base", "all")]
+    else:
+        pairs = [("base", "coalesce"), ("coalesce", "split"), ("split", "trim"),
+                 ("base", "pressure"), ("base", "pipeline"), ("base", "both"),
+                 ("global", "all"), ("base", "all")]
     print("\nfixed scratch schedules       changed    speedup     bytes delta")
     for before, after in pairs:
         changed = delta = 0
@@ -69,7 +75,7 @@ def allocation_ablation(run, scores, choices, elapsed):
             print(f"{label:27} {changed:5}/{len(scores):<3} {geometric_mean(ratios):9.4f} {delta:+15}")
 
 
-def schedule_report(path):
+def schedule_report(path, ablation_entry=None):
     """Report only hold-out pairs from a saved comparison. Keep entry weights equal."""
     def read(name):
         return json.loads((path / (name + ".json")).read_text())
@@ -87,20 +93,30 @@ def schedule_report(path):
             full[entry] = choose(public)
             # Phase 9.10bc is the first control pool that also allows scratch.
             # Refit both sides of the comparison under the full-frame contract.
-            if run.get("control") in ("phase910bc", "phase911", "phase912"):
+            if run.get("control") in ("phase910bc", "phase911", "phase912", "phase913"):
                 previous = {p: v for p, v in rows.items() if not p.startswith(excluded(run["control"]))}
                 if choose(previous) != choices[entry]["control"]:
                     raise ValueError(f"control selection disagrees for {entry}")
                 full_control[entry] = choose({p: v for p, v in previous.items() if p in public})
     n = run["rounds_per_split"]
-    elapsed = {}
+    elapsed, observations = {}, {}
     with gzip.open(path / "rounds.csv.gz", "rt") as file:
         for r in csv.DictReader(file):
             key = r["entry"], r["workload"], r["plan"], int(r["round"])
             if key in elapsed:
                 raise ValueError(f"duplicate result {key}")
+            group = r["entry"], r["workload"], int(r["round"])
+            result = r["calls"], r["words"], r["checksum"]
+            if observations.setdefault(group, result) != result:
+                raise ValueError(f"unmatched calls, tape consumption or output for {key}")
             elapsed[key] = int(r["elapsed_ns"])
+    ablations = run.get("control") in ("phase912", "phase913") and run.get("scratch")
     print(f'{run["timing"]}, {n} held-out rounds, control {run.get("control", "fixed")}')
+    if ablation_entry is not None:
+        if not ablations or ablation_entry not in scores:
+            raise SystemExit(f"No schedule ablation for {ablation_entry}")
+        print(ablation_entry)
+        return schedule_ablation(run, {ablation_entry: scores[ablation_entry]}, choices, elapsed)
     print("entry           control/pick  baseline/pick  pick/clang  selected bytes")
     totals, size, stages = [], 0, []
     for entry, result in choices.items():
@@ -132,14 +148,15 @@ def schedule_report(path):
         x, y, z, sizes = zip(*stages)
         a, b, c = map(geometric_mean, (x, y, z))
         print(f"{'geomean':15} {a:12.3f} {b:14.3f} {c:11.3f} {sum(sizes):15} total")
-    if run.get("control") == "phase912" and run.get("scratch"):
-        allocation_ablation(run, scores, choices, elapsed)
+    if ablations:
+        schedule_ablation(run, scores, choices, elapsed)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", nargs="?", type=Path,
                         default=Path(__file__).resolve().parents[1] / ".lake/build/bench")
+    parser.add_argument("--ablation-entry", help="show fixed-schedule comparisons for one entry")
     parser.add_argument("--base", default="kuno")
     parser.add_argument("--other", default="tuned")
     parser.add_argument("--cost", type=int, choices=[0, 1, 8])
@@ -147,7 +164,9 @@ def main():
     if (args.directory / "comparison.json").is_file():
         if args.base != "kuno" or args.other != "tuned" or args.cost is not None:
             parser.error("schedule comparisons take their choices from comparison.json")
-        return schedule_report(args.directory)
+        return schedule_report(args.directory, args.ablation_entry)
+    if args.ablation_entry is not None:
+        parser.error("--ablation-entry requires a saved schedule comparison")
     print(f"{args.base} / {args.other}  (nanoseconds and 64-bit words per complete call)")
     print("workload          cost    base     other   ratio   95% interval     words    setup ns  payback")
     found = False

@@ -120,6 +120,8 @@ structure Passes where
   reuse : Bool := false
   pressure : Bool := false
   pipeline : Bool := false
+  safe : Bool := false
+  draw : Bool := false
   deriving Repr, DecidableEq
 
 /-- An offline choice of lowering strategy. A slot hint outside the shape
@@ -139,6 +141,7 @@ structure Plan where
   peer : Option Nat := none
   limit : Option Nat := none
   delayed : Option String := none
+  analysis : Analysis := .plain
   ranges : Bool := false
   propagate : Bool := false
   deriving Repr, DecidableEq
@@ -582,13 +585,18 @@ def productChain (pin : Pins g) (opt : Passes) : Stmt 64 g → Stmt 64 g → Opt
     else none
   | _, _ => none
 
+def divisionCheck (pin : Pins g) (opt : Passes) (fact : Guard g) (l : String)
+    (b : Expr 64 g) :=
+  if opt.safe && positive fact b then []
+  else check l .rcx (lit 0) .nz (leave pin (faultId .divideZero))
+
 def coreOp (pin : Pins g) (opt : Passes) (fact : Guard g) (l : String) : Op 64 g → Program
   | .skip => []
   | .set x e => setCode pin opt x e
   | .mulWide hi lo a b =>
     product pin opt a b ++ assign pin hi .rdx ++ assign pin lo .rax
   | .divRem q r a b =>
-    pair pin opt a b ++ check l .rcx (lit 0) .nz (leave pin (faultId .divideZero)) ++
+    pair pin opt a b ++ divisionCheck pin opt fact l b ++
       one (.mov (reg .rdx) (lit 0)) ++ one (.div (reg .rcx)) ++ assign pin q .rax ++ assign pin r .rdx
   | .ctz x a =>
     expr pin opt 0 a ++ check l .rax (lit 0) .nz (leave pin (faultId .zeroCtz)) ++
@@ -627,6 +635,46 @@ def read (pin : Pins g) (opt : Passes) (l : String) (x : Slot g) (k : String)
      else one (.mov (reg .rax) (.regOrMem (indexed .rsi .r9))) ++
        one (.inc (reg .r9)) ++ assign pin x .rax)
 
+/-- A tape word whose only use before being overwritten is the wide product. -/
+structure Attempt (g : Shape) where
+  x : Slot g
+  lo : Slot g
+  tag : String
+  payloads : List (Expr 64 g)
+  factor : Expr 64 g
+  deriving DecidableEq
+
+def Attempt.body (d : Attempt g) : Stmt 64 g :=
+  .seq (.read d.x d.tag d.payloads) (.op (.mulWide d.x d.lo (.slot d.x) d.factor))
+
+def attempt? : Stmt 64 g → Option (Attempt g)
+  | .seq (.read x tag es) (.op (.mulWide hi lo (.slot y) b)) =>
+    if hi = x ∧ y = x then some ⟨x, lo, tag, es, b⟩ else none
+  | _ => none
+
+def Attempt.emit (d : Attempt g) (pin : Pins g) (opt : Passes) (l : String) : Option Program :=
+  if opt.draw = true ∧ pin.bound = none ∧ d.x ∉ inputs d.factor then
+    (multiplier pin opt d.factor).map fun mul =>
+      check (l ++ "ok") .r9 (arg .r8) .c (fields pin opt 0 d.payloads ++ leave pin (needId g d.tag)) ++
+        (one (.mov (reg .rax) (.regOrMem (indexed .rsi .r9))) ++ one (.inc (reg .r9)) ++
+          mul ++ assign pin d.x .rdx ++ assign pin d.lo .rax)
+  else none
+
+def drawCode (pin : Pins g) (opt : Passes) (l : String) (a b : Stmt 64 g) : Option Program :=
+  (attempt? (.seq a b)).bind fun d => d.emit pin opt l
+
+/-- Share the first and subsequent draws, keeping the low product in RAX
+for the rejection test. The checkpoint and both operands must match. -/
+def retryCode (pin : Pins g) (opt : Passes) (l : String) : Stmt 64 g → Stmt 64 g → Option Program
+  | a, .loop (.lt (.slot low) t) b => do
+    let d ← attempt? a
+    if attempt? b = some d ∧ low = d.lo then
+      let src ← directSource pin {opt with direct := true, foldInputs := true} t
+      let pull ← d.emit pin opt l
+      some (mark (l ++ "retry") ++ pull ++ one (.cmp (reg .rax) src) ++ one (.jcc .c (l ++ "retry")))
+    else none
+  | _, _ => none
+
 /-- An arm ending in a return cannot reach its join. -/
 def terminal : Stmt 64 g → Bool
   | .op (.ret ..) => true
@@ -659,6 +707,7 @@ def region (outer inner : Pins g) (code : Program) :=
 structure Policy (g : Shape) where
   loops : String → Passes
   alloc : String → Pins g → Pins g
+  analysis : Analysis
   ranges : Bool
   guarded : Bool
   propagate : Bool
@@ -676,9 +725,10 @@ def Plan.policy (plan : Plan) (g : Shape) (root : String) : Policy g where
     match plan.allocations.lookup path with
     | none => pin
     | some xs => { pin with first := slotHint g xs[0]?, second := slotHint g xs[1]?, extra := xs.drop 2 }
-  ranges := plan.ranges
-  guarded := plan.guarded || plan.propagate || plan.ranges
-  propagate := plan.propagate || plan.ranges
+  analysis := plan.analysis
+  ranges := plan.ranges || plan.analysis != .plain
+  guarded := plan.guarded || plan.propagate || plan.ranges || plan.analysis != .plain
+  propagate := plan.propagate || plan.ranges || plan.analysis != .plain
   select := plan.select
 
 /-- Convert two scalar updates to conditional moves. Compute the addition
@@ -748,8 +798,13 @@ def fallTest (pin : Pins g) (opt : Passes) (n : String) : Test 64 g → Option P
   | .neg (.eq a b) => some (comparison pin opt a b ++ one (.jcc .z n))
   | _ => none
 
+def noOverflow (fact : Guard g) : Test 64 g → Bool
+  | .eq (.slot hi) (.lit k) => k == 0 && fact.contains (.zero hi)
+  | _ => false
+
 def decision (pin : Pins g) (opt : Passes) (fact : Guard g) (l n : String) (q : Test 64 g) :=
   let normal := test pin opt opt.fallthrough (l ++ "t") (l ++ "yes") n q ++ mark (l ++ "yes")
+  if opt.safe && noOverflow fact q then [] else
   if opt.flow then
     if known fact q then [] else (fallTest pin opt n q).getD normal
   else normal
@@ -767,17 +822,18 @@ def stmt (pin : Pins g) (opt : Passes) (policy : Policy g) (fact : Guard g) (l :
   | .seq a b =>
     let pa := policy.place (l ++ "a") pin
     let pb := policy.place (l ++ "b") pin
-    let afterA := nextFacts policy.ranges policy.guarded policy.propagate fact a
+    let afterA := nextFacts policy.analysis policy.ranges policy.guarded policy.propagate fact a
+    (retryCode pin opt l a b).getD ((drawCode pin opt l a b).getD (
     (productChain pin opt a b).getD ((commonCode pin opt a b).getD ((indexedLoad pin opt afterA (l ++ "ok") a b).getD (
       region pin pa (stmt pa opt policy fact (l ++ "a") a) ++
-        region pin pb (stmt pb opt policy afterA (l ++ "b") b))))
+        region pin pb (stmt pb opt policy afterA (l ++ "b") b))))))
   | .branch p a b =>
     let pa := policy.place (l ++ "a") pin
     let pb := policy.place (l ++ "b") pin
     (reuseCode pin opt l p a b).getD ((selectCode opt policy.select pin p a b).getD (
       decision pin opt fact l (l ++ "no") p ++
       region pin pa (stmt pa opt policy
-        (testFacts policy.guarded policy.propagate p ++ inherited policy.propagate fact) (l ++ "a") a) ++
+        (branchFacts policy.analysis policy.guarded policy.propagate p ++ inherited policy.propagate fact) (l ++ "a") a) ++
       branchTail opt a l (region pin pb
         (stmt pb opt policy (inherited policy.propagate fact) (l ++ "b") b))))
   | .loop p a =>
@@ -785,7 +841,7 @@ def stmt (pin : Pins g) (opt : Passes) (policy : Policy g) (fact : Guard g) (l :
     let pa := policy.place (l ++ "a") pin
     mark (l ++ "head") ++
       decision pin localOpt [] l (l ++ "end") p ++
-      region pin pa (stmt pa localOpt policy (bodyFacts policy.ranges policy.guarded policy.propagate p a fact) (l ++ "a") a) ++
+      region pin pa (stmt pa localOpt policy (bodyFacts policy.analysis policy.ranges policy.guarded policy.propagate p a fact) (l ++ "a") a) ++
       jump (l ++ "head") ++ mark (l ++ "end")
 
 def enter (pin : Pins g) :=

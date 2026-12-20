@@ -42,6 +42,8 @@ private def passes (s : String) : Except String Passes := do
     | "flow" => opt := { opt with flow := true }
     | "reuse" => opt := { opt with reuse := true }
     | "pressure" => opt := { opt with pressure := true }
+    | "safe" => opt := { opt with safe := true }
+    | "draw" => opt := { opt with draw := true }
     | "pipeline" => opt := { opt with pipeline := true }
     | "fold" => opt := { opt with foldInputs := true }
     | _ => throw s!"unknown lowering modifier '{mod}'"
@@ -55,6 +57,8 @@ def parseCommand : List String → Except String Command
   | ["version", key, i] => do return .edit key (.version (← number i))
   | ["unswitch", key] => pure (.edit key .unswitch)
   | ["delay", key] => pure (.delay key)
+  | ["samples"] => pure (.analyze .sample)
+  | ["paired"] => pure (.analyze .paired)
   | ["ranges"] => pure .ranges
   | ["limit", i] => do return .limit (← number i)
   | ["buffers", a, b] => do return .buffers (← number a) (← number b)

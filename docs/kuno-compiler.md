@@ -27,6 +27,8 @@ For every [lowering plan](kuno-plans.md) and every finite derivation `Exec f.bod
 | [Expressions](../Kuno/Compiler/Expr.lean) | Prove when a right operand can stay in RCX, when an instruction can read a frame cell directly and when a spill is needed. Preserve earlier spills and output fields. |
 | [Destinations](../Kuno/Compiler/Destination.lean) | Read a word directly into its assigned register and use that register for an in-place update only when it is the unique writable copy. |
 | [Bounds facts](../Kuno/Compiler/Bounds.lean) and [instruction selection](../Kuno/Compiler/Select.lean) | Check loop invariants and binary-search midpoint bounds, remove redundant checks and reloads, and replace a scalar branch with conditional moves. |
+| [Sampler arithmetic](../Kuno/Compiler/Range.lean) | Bound both words of a product, split a rank into two in-range indices, and prove that a divisor is nonzero before omitting its fault path. |
+| [Draw and retry](../Kuno/Compiler/Draw.lean) | Forward the tape word to the multiplier and the low product to the rejection test. Prove the shared retry loop preserves the cursor and checkpoint on every read. |
 | [Branch simplification](../Kuno/Compiler/Flow.lean) | Use known guards, omit jumps over empty alternatives and carry a computed threshold from a comparison to a subtraction. |
 | [Control flow](../Kuno/Compiler/Control.lean) and [operations](../Kuno/Compiler/Operations.lean) | Implement comparisons, short circuiting, checked arithmetic, bounds, requests and all exits. |
 | [`simulate`, `compileWith_spec` and `compile_correct`](../Kuno/Compiler/Correct.lean) | Induct on the source execution, including retries. A return inside a nested loop exits the whole procedure. |
@@ -40,6 +42,8 @@ The default `compile` uses `Plan.fast`. The general `compileWith_decode` accepts
 The [instruction selection passes](kuno-schedules.md#phase-912-instruction-selection) can keep a buffer length in RDX alongside those two pointers. The entry has already copied the tape count to R8. `keepsLimit` checks which operations leave RDX intact. A wide multiply, division or generic checked memory access borrows RDX and reloads the bound before continuing. Every return still puts the exact cursor in RDX.
 
 [Register scheduling](kuno-schedules.md#phase-913-register-allocation-and-scheduling) uses the emitted fragments to check when RCX is free. Two consecutive products can pass the low half through RAX when the second product overwrites the same low slot and its other factor is independent of that slot. The [proof](../Kuno/Compiler/Select.lean) accounts for the first high-word assignment before evaluating the next factor. This path also preserves the full frame.
+
+[Sampler analysis](kuno-schedules.md#phase-914-sampler-optimizations) checks each candidate index before using it, including on rejected draws. It can drop the checks on both swaps in a paired shuffle. An inverse table loaded from a caller still needs a bounds check because the input signature does not relate the supplied total to the array length.
 
 The pair theorem assumes positive bounds whose product fits in one word. The two compiled pair samplers can use different layouts and workspaces. Their common result includes `PairStart` on exhaustion. The separate-draw algorithm can exhaust at a different cursor and needs a different theorem. See [the four-bit example](kuno-language.md).
 

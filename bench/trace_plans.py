@@ -7,10 +7,11 @@ import subprocess
 
 from assembly import CONTRACTS, PREFIXES, counts, parse_disassembly, save_csv
 from run import text_sizes
+from stress import RADIX, draw
 from x64_paths import Tracer, probes, vectors
 
 
-def trace(directory, all_inputs=False):
+def trace(directory, all_inputs=False, shuffle_resumes=False):
     obj = directory / "candidates.o"
     prefix = PREFIXES["kuno"]
     sizes = dict(text_sizes(obj))
@@ -24,6 +25,47 @@ def trace(directory, all_inputs=False):
     if all_inputs:
         replay(directory / "vector-plans.csv.gz", corpus, tracer, prefix, bodies, sizes)
     replay(directory / "probe-plans.csv", probes(templates), tracer, prefix, bodies, sizes)
+    if shuffle_resumes:
+        check_resumes(templates, tracer, prefix, sizes)
+
+
+def check_resumes(templates, tracer, prefix, sizes):
+    """Check all short tails against an independent rank/divmod shuffle.
+    A rejected attempt can exhaust the tape before either swap takes place."""
+    variants = [s[len(prefix):] for s in sizes if s.startswith(
+        (prefix + "gcc_shuffle__", prefix + "mul_shuffle__"))]
+    if not variants:
+        raise ValueError("no shuffle schedules to test")
+    words = [x for i in range(1, 6) for x in (0, i * 0x9e3779b97f4a7c15 % RADIX)]
+    calls = requests = 0
+    for n in range(10):
+        for start in range(n + 2):
+            for cut in range(len(words) + 1):
+                tape, ids = words[:cut], list(range(n))
+                i, used = start, 0
+                while i < n:
+                    pair = (n - i) % 2 == 0
+                    rank, count = draw((i+1)*(i+2) if pair else i+1, tape[used:])
+                    used += count
+                    if rank is None:
+                        break
+                    for j in (divmod(rank, i+2) if pair else [rank]):
+                        ids[i], ids[j] = ids[j], ids[i]
+                        i += 1
+                for variant in variants:
+                    base = templates[variant.partition("__")[0]]
+                    frame = base["frame"].copy()
+                    frame[0], frame[base["slots"]] = start, n
+                    case = dict(base, frame=frame, buffers=[list(range(n))], after=[ids],
+                                tape=tape, status=6 if i < n else 5, cursor=used,
+                                fields=[i] if i < n else [])
+                    try:
+                        tracer.trace(variant, case)
+                    except Exception as exc:
+                        raise ValueError(f"{variant} {n=} {start=} {cut=}: {exc}") from exc
+                    calls += 1
+                    requests += i < n
+    print(f"Checked {calls} shuffle calls across {len(variants)} variants, {requests} requests")
 
 
 def replay(output, inputs, tracer, prefix, bodies, sizes):
@@ -58,5 +100,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="search output containing candidates.o")
     parser.add_argument("--all-inputs", action="store_true", help="also check every matching Lean vector")
+    parser.add_argument("--shuffle-resumes", action="store_true", help="check short tails and retries")
     args = parser.parse_args()
-    trace(args.directory, args.all_inputs)
+    trace(args.directory, args.all_inputs, args.shuffle_resumes)

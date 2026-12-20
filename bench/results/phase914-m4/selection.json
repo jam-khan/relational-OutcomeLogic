@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "sched_p914_all_scratch",
+  "cached_bound": "sched_p914_live3_scratch",
+  "gcc_pair": "sched_p914_all_scratch",
+  "mul_pair": "sched_p914_safe_scratch",
+  "gcc_shuffle": "sched_p914_all_scratch",
+  "mul_shuffle": "sched_p914_all_scratch",
+  "weighted": "sched_p914_draw_scratch",
+  "inverse": "sched_p914_draw_scratch",
+  "speculative": "sched_p912_early_scratch",
+  "spec_cdf": "sched_p912_table6_scratch",
+  "spec_reuse": "sched_p913_live5_scratch"
+}

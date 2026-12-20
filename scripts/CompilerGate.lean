@@ -577,12 +577,89 @@ private def checkScheduling : IO Unit := do
         let _ ← IO.ofExcept (checkCompiled k c p target.entry true)
   IO.println "Checked split lifetimes, pressure ordering, independent loads and product forwarding"
 
+-- One row remains. Treating the current index as the start of a pair
+-- would wrongly remove the bounds fault on the high product.
+private def shortPair : Entry 64 exitShape where
+  body := .branch (.lt (.slot i%0) (.len i%0))
+    (block [.op (.mulWide i%1 i%2 (.lit 0xffffffffffffffff) (.add (.slot i%0) (.lit 2))),
+      .op (.load i%3 i%0 (.slot i%1)), done "OK" [.slot i%1, .slot i%3]])
+    (done "Other" [])
+  checked := by rfl
+
+private def staleFactor : Entry 64 exitShape where
+  body := block [.op (.mulWide i%1 i%2 (.lit 3) (.slot i%0)),
+    .branch (.lt (.lit 0) (.slot i%2))
+      (block [.op (.set i%0 (.lit 0)), .op (.divRem i%1 i%3 (.slot i%2) (.slot i%0)),
+        done "OK" [.slot i%1, .slot i%3]]) (done "Other" [])]
+  checked := by rfl
+
+-- A product of two 32-bit factors fits. Dropping the second bound must
+-- bring the high-word test back, even though the first factor is small.
+private def guardedProduct (both : Bool) : Entry 64 gccPairSig where
+  body :=
+    let small := fun (x : Slot gccPairSig) => Test.lt (.slot x) (.lit 4294967296) (w := 64)
+    .branch (if both then .both (small i%0) (small i%1) else small i%0)
+      (.seq (.op (.mulWide i%2 i%3 (.slot i%0) (.slot i%1)))
+        (.branch (.eq (.slot i%2) (.lit 0)) (done "Pair" [.slot i%2, .slot i%3])
+          (done "Invalid" []))) (done "Invalid" [])
+  checked := by cases both <;> rfl
+
+private def checkSamplers : IO Unit := do
+  let opts : Passes := { safe := true, draw := true, pipeline := true, foldInputs := true }
+  let plan : Plan := { outer := opts, loops := opts, analysis := .paired }
+  let scalar := { plan with analysis := .sample }
+  let bounds := ins (.mov (reg .rax) (lit (faultId .bounds)))
+  let zero := ins (.mov (reg .rax) (lit (faultId .divideZero)))
+  for f in [gccShuffle, Tuned.mulShuffle] do
+    let code := compileWith plan "paired" f
+    unless (compileWith scalar "scalar" f).contains bounds &&
+        !code.contains bounds && !code.contains zero do
+      throw (IO.userError "paired shuffle lost the parity or retry proof")
+    let k := kernel "resumed" f []
+    for i in [0,1,2,3,4,5,top] do
+      for tape in [[], [0], [top], [0,0,1,top,top]] do
+        let _ ← IO.ofExcept (checkCompiled k {args := [i], buffers := [[9,8,7,6]], tape} plan)
+  unless !(compileWith plan "pair" gccPair).contains zero &&
+      !(compileWith plan "bound" gccBound).contains zero &&
+      (compileWith plan "inverse" Tuned.inverse).contains bounds do
+    throw (IO.userError "missing nonzero proof or unchecked caller table")
+  let cached := compileWith plan "cached" Tuned.cachedBound
+  unless cached.count (ins (.mul (reg .rcx))) == 1 &&
+      cached.contains (ins (.cmp (reg .rax) (.regOrMem (frame 1)))) &&
+      !cached.contains (ins (.mov (reg .rax) (.regOrMem (frame 3)))) do
+    throw (IO.userError "the retry did not share the multiply and low product")
+  let pin := plan.allocate exitShape
+  let step : Attempt exitShape := ⟨i%1, i%2, "More", [.slot i%0], .slot i%0⟩
+  let changed := { step with payloads := [.slot i%1] }
+  let test := Test.lt (.slot step.lo) (.slot i%0) (w := 64)
+  unless (retryCode pin opts "test" step.body (.loop test changed.body)).isNone &&
+      (Attempt.emit {step with factor := .slot i%1} pin opts "test").isNone &&
+      (Attempt.emit step { pin with bound := some i%0 } opts "test").isNone do
+    throw (IO.userError "fused different checkpoints, an aliased word or a live RDX")
+  for both in [true, false] do
+    let f := guardedProduct both
+    let checkHigh := ins (.cmp (reg .rax) (lit 0))
+    unless (compileWith {plan with analysis := .plain} "old" f).contains checkHigh &&
+        (compileWith plan "new" f).contains checkHigh == !both do
+      throw (IO.userError "overflow test must require both 32-bit bounds")
+    let k := kernel "product" f []
+    for args in [[2^32-1, 2^32-1], [2, top], [0, 0], [2^32, 2^32]] do
+      let _ ← IO.ofExcept (checkCompiled k {args} plan)
+  let invalid ← IO.ofExcept (checkCompiled (kernel "short" shortPair [])
+    {args := [0], buffers := [[1]]} plan)
+  let stale ← IO.ofExcept (checkCompiled (kernel "stale" staleFactor [])
+    {args := [2], buffers := [[]]} plan)
+  unless invalid.control == .fault .bounds && stale.control == .fault .divideZero do
+    throw (IO.userError "lost a fault after an invalid pair or divisor update")
+  IO.println "Checked sampler bounds, paired loops, divisor and overflow guards, and fused retries"
+
 private def checkOptimizations : IO Unit := do
   checkTemporaries
   checkBank
   checkLoopCode
   checkSelection
   checkScheduling
+  checkSamplers
   let a ← IO.ofExcept (Kuno.Schedule.run exits [])
   let mul := ins (.mul (reg .rcx))
   unless (a.code "exits").contains mul && !(a.scratchCode "exits").contains mul do
@@ -763,6 +840,8 @@ private def schedules (file : String) : IO Unit := do
       ("allocations", toJson plan.allocations), ("guarded", toJson plan.guarded),
       ("writeBack", toJson plan.writeBack), ("buffer", toJson plan.buffer),
       ("propagate", toJson plan.propagate), ("ranges", toJson plan.ranges),
+      ("analysis", toJson (match plan.analysis with
+        | .plain => "plain" | .sample => "samples" | .paired => "paired")),
       ("delayed", toJson plan.delayed), ("peer", toJson plan.peer), ("limit", toJson plan.limit),
       ("select", toJson plan.select), ("cache", toJson plan.cache), ("second", toJson plan.second),
       ("extra", toJson plan.extra), ("scratch", toJson r.scratch),

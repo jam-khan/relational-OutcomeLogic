@@ -277,6 +277,16 @@ private def checkColor : IO Unit := do
   checkColoredRuns deadTrial
   checkColoredRuns repeatLoad
 
+private def checkSamplerRecipe : IO Unit := do
+  for (cmd, mode) in [("samples", Compiler.Analysis.sample), ("paired", .paired)] do
+    let r : Recipe := {
+      entry := "test", name := "test", steps := [[cmd], ["defaults", "fast+draw", "compact+draw+safe"]]}
+    let a ← IO.ofExcept (r.script >>= Kuno.Schedule.run gccShuffle)
+    unless a.plan.analysis == mode && a.plan.ranges && a.plan.propagate && a.plan.guarded &&
+        a.plan.outer.draw && !a.plan.outer.safe && a.plan.loops.draw && a.plan.loops.safe do
+      throw (IO.userError "lost a sampler analysis or region setting")
+  bad (parseCommand ["defaults", "fast+draw", "fast+unsafe"]) "unknown lowering modifier"
+
 private def checkLaw : IO Unit := do
   bad (Pack.select 2 true []) "public cursor"
   bad (Pack.select 1 false []) "two words"
@@ -301,5 +311,6 @@ def main : IO Unit := do
   checkLoopPolicies
   checkDead
   checkColor
+  checkSamplerRecipe
   checkLaw
   IO.println "Schedules checked: cursors, data flow, allocation, lifetime splitting, dead writes, motion, faults and packing"

@@ -356,6 +356,34 @@ def allocation_policies(trees, recipes):
             yield dict(entry=entry, name="p913_" + key + "_scratch", steps=steps, scratch=True)
 
 
+def sampler_policies(recipes):
+    """Keep the 9.13 allocation fixed for each ablation. Separately revisit
+    register budgets as fused reads and fewer checks change register pressure."""
+    earlier = ROOT / "bench/results/phase913-m4"
+    choices = json.loads((earlier / "selection.json").read_text())
+    known = {(r["entry"], "sched_" + r["name"]): r["steps"] for r in recipes}
+    for entry, choice in choices.items():
+        base = [["defaults", "fast", "fast"]] if choice == "fast" else known[entry, choice]
+        paired = base + [["paired"]]
+        variants = {
+            "base": base, "ranges": base + [["ranges"]],
+            "samples": base + [["samples"]], "paired": paired,
+            "safe": lower(paired, "+safe"), "draw": lower(base, "+draw"),
+            "all": lower(paired, "+safe+draw"),
+        }
+        for key, steps in variants.items():
+            yield dict(entry=entry, name="p914_" + key + "_scratch", steps=steps, scratch=True)
+        for key in ("paired", "draw", "all"):
+            full = [s for s in variants[key] if s[0] not in ("split", "coalesce", "trim")]
+            yield dict(entry=entry, name="p914_" + key, steps=full)
+        if entry.startswith("spec"):
+            continue  # No tape reads in these entry points.
+        for (kernel, name), steps in known.items():
+            if kernel == entry and name.startswith(("sched_p913_live", "sched_p913_hot")):
+                yield dict(entry=entry, name=name.replace("sched_p913_", "p914_"),
+                           steps=lower(steps, "+safe+draw") + [["paired"]], scratch=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
@@ -367,8 +395,10 @@ if __name__ == "__main__":
     parser.add_argument("--phase911", action="store_true", help="include loop optimizations and controls")
     parser.add_argument("--phase912", action="store_true", help="include instruction selection and controls")
     parser.add_argument("--phase913", action="store_true", help="include live-range and scheduling policies")
+    parser.add_argument("--phase914", action="store_true", help="include sampler ranges and fused draws")
     args = parser.parse_args()
-    select = args.phase912 or args.phase913
+    allocate = args.phase913 or args.phase914
+    select = args.phase912 or allocate
     loops = args.phase911 or select
     wide = args.phase910b or args.phase910c or loops
     if args.inspect:
@@ -389,6 +419,8 @@ if __name__ == "__main__":
                 result.extend(loop_policies(trees))
             if select:
                 result.extend(instruction_policies(trees, result))
-            if args.phase913:
+            if allocate:
                 result.extend(allocation_policies(trees, result))
+            if args.phase914:
+                result.extend(sampler_policies(result))
     print(json.dumps(result, indent=2))

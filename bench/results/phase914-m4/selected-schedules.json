@@ -1,0 +1,427 @@
+[
+  {
+    "entry": "gcc_bound",
+    "name": "p914_all_scratch",
+    "steps": [
+      [
+        "defaults",
+        "fast+safe+draw",
+        "fast+safe+draw"
+      ],
+      [
+        "paired"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "cached_bound",
+    "name": "p914_live3_scratch",
+    "steps": [
+      [
+        "registers",
+        "3"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "direct+pressure+pipeline+temps+fold+dest+inplace+stride+flow+reuse+safe+draw",
+        "direct+pressure+pipeline+temps+fold+dest+inplace+stride+flow+reuse+safe+draw"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "gcc_pair",
+    "name": "p914_all_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ],
+      [
+        "coalesce"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p914_safe_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "compact+fold+pressure+pipeline+temps+dest+inplace+stride+flow+reuse+safe",
+        "compact+fold+pressure+pipeline+temps+dest+inplace+stride+flow+reuse+safe"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p914_all_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p914_all_scratch",
+    "steps": [
+      [
+        "registers",
+        "5"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "weighted",
+    "name": "p914_draw_scratch",
+    "steps": [
+      [
+        "registers",
+        "5"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "fast+fold+dest+pressure+pipeline+temps+inplace+stride+flow+reuse+draw",
+        "fast+fold+dest+pressure+pipeline+temps+inplace+stride+flow+reuse+draw"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold+dest+pressure+pipeline+temps+inplace+stride+flow+reuse+draw"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "inverse",
+    "name": "p914_draw_scratch",
+    "steps": [
+      [
+        "defaults",
+        "fast+fold+draw",
+        "fast+fold+draw"
+      ],
+      [
+        "coalesce"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "speculative",
+    "name": "p912_early_scratch",
+    "steps": [
+      [
+        "find",
+        "hot",
+        "loop",
+        "0"
+      ],
+      [
+        "version",
+        "hot",
+        "1"
+      ],
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "limit",
+        "0"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p912_table6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "defaults",
+        "fast+fold+dest+inplace+flow+reuse",
+        "fast+fold+dest+inplace+flow+reuse"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold+dest+inplace+flow+reuse"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p913_live5_scratch",
+    "steps": [
+      [
+        "registers",
+        "5"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "fast+dest+inplace+flow+reuse+pressure+pipeline+temps+fold+stride",
+        "fast+dest+inplace+flow+reuse+pressure+pipeline+temps+fold+stride"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+dest+inplace+flow+reuse+pressure+pipeline+temps+fold+stride"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ]
+    ],
+    "scratch": true
+  }
+]

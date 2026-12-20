@@ -86,6 +86,18 @@ theorem Span.product {a b : Expr 64 g}
   rw [hx, hy]
   exact next t ht f
 
+private theorem Span.divisionCheck {b : Expr 64 g} {fact : Guard g}
+    (h : Span p i j (Compiler.divisionCheck pin opt fact l b)) (safe : ValidGuard fact st)
+    (iv : Inv pin e st s) (hy : val s .rcx = b.eval st.store)
+    (yes : val s .rcx ≠ 0 → ∀ flags, Go p j { s with status := flags } P)
+    (no : val s .rcx = 0 → Boundary pin e (stop st (.fault .divideZero)) p k P) : Go p i s P := by
+  unfold Compiler.divisionCheck at h
+  split at h
+  · rename_i proven
+    rw [h.empty]
+    exact yes (by rw [hy]; exact divisor_ne_zero safe (Bool.and_eq_true_iff.mp proven).2) s.status
+  exact h.checkNZ iv yes no
+
 private theorem Span.coreOp {a : Op 64 g} {fact : Guard g}
     (h : Span p i j (Compiler.coreOp pin opt fact l a)) (safe : ValidGuard fact st)
     (permit : pin.bound = none ∨ keepsLimit pin opt fact a = true)
@@ -121,7 +133,7 @@ private theorem Span.coreOp {a : Op 64 g} {fact : Guard g}
     obtain ⟨_, hp, hc⟩ := h.cut
     apply hp.pair iv hd
     intro t ht hx hy
-    apply hc.checkNZ (k := j) ht
+    apply hc.divisionCheck (k := j) safe ht hy
     · intro nz flags
       have nb : b.eval st.store ≠ 0 := hy ▸ nz
       simp only [Op.eval, beq_eq_false_iff_ne.mpr nb, Bool.false_eq_true, ↓reduceIte] at next
@@ -273,72 +285,86 @@ theorem Image.cursor_lt {m : DataMem} {pending : Slot g → Prop} {loan : Option
   have hl : e.count < 2 ^ 64 := (val e.entry .rdx).isLt
   omega
 
-theorem Span.read {x : Slot g} {tag : String} {es : List (Expr 64 g)}
-    (h : Span p i j (Compiler.read pin opt l x tag es))
-    (iv : Inv pin e st s) (ha : st.active = true) (hd : max es.length (fieldsDepth es) ≤ e.cap)
-    (next : Boundary pin e (st.read x tag es) p j P) : Go p i s P := by
-  obtain ⟨_, hc, pull⟩ := h.cut
+/-- Check availability before any writes, including on a fused retry. -/
+theorem Span.request {tag : String} {es : List (Expr 64 g)}
+    (h : Span p i j (check l .r9 (arg .r8) .c (Compiler.fields pin opt 0 es ++ Compiler.leave pin (needId g tag))))
+    (iv : Inv pin e st s) (hd : max es.length (fieldsDepth es) ≤ e.cap)
+    (yes : ∀ word us, st.tape = word :: us → ∀ f : StatusFlags,
+      Has s.dmem (index (val s .rsi) (val s .r9)) (.ofFin word) → Go p j { s with status := f } P)
+    (empty : st.tape = [] → Return e (stop st (.need tag (es.map (Expr.eval st.store)))) P pin.scratch) :
+    Go p i s P := by
   have cur : val s .r9 = num st.cursor := iv.1.2.2.2.1
   have cmp : (val s .r9).ult (val s .r8) = decide (st.cursor < e.count) := by
     rw [cur, show val s .r8 = val e.entry .rdx from iv.1.2.2.1, BitVec.ult_eq_decide, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt iv.2.1.cursor_lt]
     rfl
   have total := iv.2.1.count
-  simp only [State.read, ha, ↓reduceIte] at next
-  apply hc.checkLT
+  apply h.checkLT
   · rw [cmp]
     intro lt f
     have := of_decide_eq_true lt
     cases ht : st.tape with
     | nil => simp [ht] at total; omega
     | cons word us =>
-      rw [ht] at next
       have fetch := iv.2.1.tape 0 word (by rw [ht]; rfl)
       have cell : Has s.dmem (index (val s .rsi) (val s .r9)) (.ofFin word) := by
         rw [show val s .rsi = val e.entry .rsi from iv.1.2.1, cur]
         exact fetch
-      split at pull
-      · obtain ⟨_, load, bump⟩ := pull.cut
-        apply load.fetchTo (s := { s with status := f }) iv cell
-        intro u hu
-        apply bump.inc
-        intro flags
-        apply next.resume ha
-        obtain ⟨d, t, c, pos, sp, dir, saved⟩ := hu.1
-        refine ⟨⟨d, t, c, ?_, sp, dir, saved⟩, hu.2.1.consume ht, hu.2.2⟩
-        change val u .r9 + 1 = num (st.cursor+1)
-        change val u .r9 = num st.cursor at pos
-        rw [pos]
-        exact (BitVec.ofNat_add st.cursor 1).symm
-      obtain ⟨_, h, hp⟩ := pull.cut
-      obtain ⟨_, hf, hi⟩ := h.cut
-      apply hf.fetch (s := {s with status := f}) cell
-      apply hi.inc
-      intro flags
-      refine hp.assign (x := x) (e := e) (st := { st with cursor := st.cursor+1, tape := us })
-        (v := .ofFin word) ?_ rfl ?_
-      · obtain ⟨d, t, c, _, sp, dir, saved⟩ := iv.1
-        refine ⟨⟨d, t, c,?_, sp, dir, saved⟩, iv.2.1.consume ht, iv.2.2⟩
-        change val s .r9 + 1 = num (st.cursor+1)
-        rw [cur]
-        exact (BitVec.ofNat_add st.cursor 1).symm
-      exact fun u hu _ => next.resume ha u hu
+      exact yes word us ht f cell
   · rw [cmp]
     intro nlt u v hbad f
     have := of_decide_eq_false nlt
     cases ht : st.tape with
     | cons word us => simp [ht] at total; omega
     | nil =>
-      rw [ht] at next
       obtain ⟨_, hfields, hr⟩ := hbad.cut
       rw [maxBound] at hd
       refine hfields.fields (e := e) (st := st) ?_ hd.2 (by simpa using hd.1) ?_
       · exact iv
       intro t ht' outs _
-      have req : Boundary pin e (stop st (.need tag (es.map (Expr.eval st.store)))) p j P := by
-        unfold stop
-        rw [ht]
-        exact next
-      exact hr.leave (ht'.control (.need tag (es.map (Expr.eval st.store)))) rfl outs (by simpa [payload] using hd.1) req
+      exact hr.leave (ht'.control (.need tag (es.map (Expr.eval st.store)))) rfl outs
+        (by simpa [payload] using hd.1) (empty ht)
+
+theorem Span.read {x : Slot g} {tag : String} {es : List (Expr 64 g)}
+    (h : Span p i j (Compiler.read pin opt l x tag es))
+    (iv : Inv pin e st s) (ha : st.active = true) (hd : max es.length (fieldsDepth es) ≤ e.cap)
+    (next : Boundary pin e (st.read x tag es) p j P) : Go p i s P := by
+  obtain ⟨_, hc, pull⟩ := h.cut
+  have cur : val s .r9 = num st.cursor := iv.1.2.2.2.1
+  simp only [State.read, ha, ↓reduceIte] at next
+  apply hc.request iv hd
+  · intro word us ht f cell
+    rw [ht] at next
+    split at pull
+    · obtain ⟨_, load, bump⟩ := pull.cut
+      apply load.fetchTo (s := { s with status := f }) iv cell
+      intro u hu
+      apply bump.inc
+      intro flags
+      apply next.resume ha
+      obtain ⟨d, t, c, pos, sp, dir, saved⟩ := hu.1
+      refine ⟨⟨d, t, c, ?_, sp, dir, saved⟩, hu.2.1.consume ht, hu.2.2⟩
+      change val u .r9 + 1 = num (st.cursor+1)
+      change val u .r9 = num st.cursor at pos
+      rw [pos]
+      exact (BitVec.ofNat_add st.cursor 1).symm
+    obtain ⟨_, h, hp⟩ := pull.cut
+    obtain ⟨_, hf, hi⟩ := h.cut
+    apply hf.fetch (s := {s with status := f}) cell
+    apply hi.inc
+    intro flags
+    refine hp.assign (x := x) (e := e) (st := { st with cursor := st.cursor+1, tape := us })
+      (v := .ofFin word) ?_ rfl ?_
+    · obtain ⟨d, t, c, _, sp, dir, saved⟩ := iv.1
+      refine ⟨⟨d, t, c,?_, sp, dir, saved⟩, iv.2.1.consume ht, iv.2.2⟩
+      change val s .r9 + 1 = num (st.cursor+1)
+      rw [cur]
+      exact (BitVec.ofNat_add st.cursor 1).symm
+    exact fun u hu _ => next.resume ha u hu
+  · intro ht
+    rw [ht] at next
+    unfold stop
+    rw [ht]
+    exact next
 
 end Kuno.Compiler

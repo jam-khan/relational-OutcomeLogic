@@ -1,4 +1,4 @@
-import Kuno.Compiler.Select
+import Kuno.Compiler.Draw
 
 /-! Redundant conditions, fall-through edges and empty joins. -/
 
@@ -70,6 +70,14 @@ private theorem Span.fallTest {code : Program}
       simpa only [CondCode.interp, Test.eval, ← cf, ← zf, hc, hz, Bool.not_true, Bool.not_false,
         Bool.false_eq_true, ↓reduceIte] using post
 
+private theorem highClear (safe : ValidGuard fact st) (hit : noOverflow fact q = true) :
+    q.eval st.store = true := by
+  unfold noOverflow at hit
+  split at hit <;> try contradiction
+  obtain ⟨clear, holds⟩ := Bool.and_eq_true_iff.mp hit
+  exact beq_iff_eq.mpr ((show _ = _ from safe _ (List.contains_iff_mem.mp holds)).trans
+    (beq_iff_eq.mp clear).symm)
+
 theorem Span.decision (h : Span p i j (Compiler.decision pin opt fact l n q))
     (iv : Inv pin e st s) (safe : ValidGuard fact st) (hd : testDepth q ≤ e.cap) (hn : Target p n k)
     (next : Continue pin e st p (if q.eval st.store then j else k) P) : Go p i s P := by
@@ -82,6 +90,11 @@ theorem Span.decision (h : Span p i j (Compiler.decision pin opt fact l n q))
     · exact fun _ ht => yes.label (next _ ht)
   unfold Compiler.decision at h
   dsimp only at h
+  split at h
+  · rename_i hit
+    rw [h.empty]
+    rw [ite_eq_left (highClear safe (Bool.and_eq_true_iff.mp hit).2)] at next
+    exact next _ iv
   split at h
   · split at h
     · rename_i hit

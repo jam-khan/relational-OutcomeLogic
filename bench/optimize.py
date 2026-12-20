@@ -147,8 +147,8 @@ def choose(choices):
 
 
 GENERATIONS = ("sched_p97_", "sched_p98_", "sched_p910_", "sched_p910b_",
-               "sched_p910c_", "sched_p911_", "sched_p912_", "sched_p913_")
-CONTROLS = ("phase9", "phase97", "phase98", "phase910a", "phase910b", "phase910bc", "phase911", "phase912")
+               "sched_p910c_", "sched_p911_", "sched_p912_", "sched_p913_", "sched_p914_")
+CONTROLS = ("phase9", "phase97", "phase98", "phase910a", "phase910b", "phase910bc", "phase911", "phase912", "phase913")
 
 
 def excluded(control):
@@ -181,7 +181,7 @@ def search(args, catalog):
         for prefix in GENERATIONS:
             # Preserve the historical candidates exactly. The new flow pass
             # can change only labels, so also screen out those duplicates.
-            drop_labels = prefix in ("sched_p912_", "sched_p913_")
+            drop_labels = prefix in ("sched_p912_", "sched_p913_", "sched_p914_")
             if prefix == "sched_p912_":
                 bodies = {(e, instructions(code)): p for (e, code), p in bodies.items()}
             for (e, p), record in list(plans.items()):

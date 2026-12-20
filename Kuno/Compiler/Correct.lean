@@ -60,6 +60,10 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
       rw [Boundary, ite_eq_left ha]
       exact fun _ iv => h.read iv ha hd next
   | seq ra rb ia ib =>
+    refine Span.retryCode h (.seq ra rb) hd next ?_
+    intro h
+    refine Span.drawCode h (.seq ra rb) hd next ?_
+    intro h
     refine Span.productChain h (.seq ra rb) hd next ?_
     intro h
     refine Span.common h (.seq ra rb) hd next ?_
@@ -85,7 +89,7 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
     apply ht.decision iv (safe hs) hd.1 target
     rw [ite_eq_left hq]
     exact (ha.region (fun frag => ia frag (fun live =>
-      (guardTrue hp).append (safe live).inherited) hd.2.1) atJump).resume hs
+      (branchSafe hp).append (safe live).inherited) hd.2.1) atJump).resume hs
   | @no q a b s t hp rb ib =>
     refine Span.reuse h (.no hp rb) hd next ?_
     intro h
@@ -123,7 +127,7 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
       exact fun _ ht' => hend.label (next.resume hs _ ht')
   | @step q c s t u hp iter _ body loop =>
     have inv := safe (Bool.and_eq_true_iff.mp hp).1
-    have back : Span p i j (stmt pin opt policy (header policy.ranges q c fact) l (.loop q c)) := by
+    have back : Span p i j (stmt pin opt policy (header policy.analysis policy.ranges q c fact) l (.loop q c)) := by
       rw [stmt] at h ⊢
       rw [bodyFacts_header]
       exact h

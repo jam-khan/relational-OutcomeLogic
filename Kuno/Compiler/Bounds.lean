@@ -1,3 +1,4 @@
+import Kuno.Compiler.Range
 import Kuno.Compiler.Facts
 
 /-! Soundness of the bounds analysis, including induction over loop back edges. -/
@@ -5,20 +6,8 @@ import Kuno.Compiler.Facts
 namespace Kuno.Compiler
 open Lang
 
-variable {g : Shape} {st t : State 64 g} {enabled propagate ranges : Bool}
+variable {g : Shape} {st t : State 64 g} {mode : Analysis} {enabled propagate ranges : Bool}
   {facts : Guard g} {c : Stmt 64 g} {q : Test 64 g}
-
-def Bound.holds (s : State 64 g) : Bound g → Prop
-  | .index x a => s.store.slot[x.val].toNat < s.store.mem[a.val].size
-  | .cap x a => s.store.slot[x.val].toNat ≤ s.store.mem[a.val].size
-  | .below x y => s.store.slot[x.val].toNat < s.store.slot[y.val].toNat
-  | .covers a b => (BitVec.ofNat 64 s.store.mem[a.val].size).toNat ≤
-      (BitVec.ofNat 64 s.store.mem[b.val].size).toNat
-
-def ValidGuard (facts : Guard g) (st : State 64 g) : Prop :=
-  ∀ f ∈ facts, f.holds st
-
-theorem noGuard : st.active = true → ValidGuard [] st := by intro _ _ _; contradiction
 
 private theorem guardSingle (h : q.holds st = true) :
     ValidGuard (guardOf enabled q) st := by
@@ -33,10 +22,6 @@ private theorem guardSingle (h : q.holds st = true) :
   · exact Nat.lt_of_lt_of_le h.2 (by rw [BitVec.toNat_ofNat]; exact Nat.mod_le _ _)
   · exact h.2
   · exact h.2
-
-theorem ValidGuard.append {a b : Guard g} (h : ValidGuard a st) (k : ValidGuard b st) :
-    ValidGuard (a ++ b) st :=
-  fun f mem => (List.mem_append.mp mem).elim (h f) (k f)
 
 theorem ValidGuard.inherited (h : ValidGuard facts st) :
     ValidGuard (Compiler.inherited propagate facts) st := by
@@ -57,6 +42,13 @@ theorem guardTrue (h : q.holds st = true) :
     · simp [ValidGuard]
   | _ => exact guardSingle h
 
+theorem branchSafe (h : q.holds st = true) :
+    ValidGuard (branchFacts mode enabled propagate q) st := by
+  apply (guardTrue h).append
+  split
+  · exact fun _ h => by contradiction
+  · exact observed h
+
 private theorem keep (safe : ValidGuard facts st) (run : Exec c st t) :
     ValidGuard (unchanged facts c) t := by
   intro f mem
@@ -67,10 +59,10 @@ private theorem keep (safe : ValidGuard facts st) (run : Exec c st t) :
   have prev := safe f old
   cases f <;> simp only [Bound.deps, List.mem_cons, List.not_mem_nil, or_false] at stable
   all_goals simp only [Bound.holds, run.bufferSize] at prev ⊢
-  · rwa [stable _ rfl]
-  · rwa [stable _ rfl]
-  · rwa [stable _ (.inl rfl), stable _ (.inr rfl)]
-  · exact prev
+  all_goals first
+    | exact prev
+    | rwa [stable _ rfl]
+    | rwa [stable _ (.inl rfl), stable _ (.inr rfl)]
 
 private theorem loaded {x i : Slot g} {a : Buffer g}
     (run : Exec (.op (.load x a (.slot i))) st t) (ht : t.active = true) :
@@ -154,8 +146,28 @@ private theorem generate (safe : ValidGuard facts st) (run : Exec c st t)
     · exact noGuard ht
   · exact noGuard ht
 
+/-- After a retry, the unchanged inputs still establish the bounds
+of the most recent successful body. A zero-trip loop uses the entry facts. -/
+private theorem retried {a : Stmt 64 g}
+    (body : ∀ {s u : State 64 g}, ValidGuard (unchanged facts a) s → Exec a s u →
+      u.active = true → ValidGuard (postFacts mode (unchanged facts a) a) u)
+    (run : Exec (.loop q a) st t) (ht : t.active = true)
+    (fixed : ValidGuard (unchanged facts a) st)
+    (entry : ValidGuard (facts.filter (postFacts mode (unchanged facts a) a).contains) st) :
+    q.holds t = false ∧ ValidGuard (facts.filter (postFacts mode (unchanged facts a) a).contains) t := by
+  generalize eq : Stmt.loop q a = prog at run
+  induction run <;> cases eq
+  · exact ⟨by assumption, entry⟩
+  · rename_i _ step _ again ih
+    have latest := body fixed step (again.active_start ht)
+    have stable := keep fixed step
+    rw [unchanged, unchanged, List.filter_filter] at stable
+    simp only [Bool.and_self] at stable
+    refine ih ht stable ?_ rfl
+    exact fun f mem => latest f (by simpa using (List.mem_filter.mp mem).2)
+
 private theorem postSafe (safe : ValidGuard facts st) (run : Exec c st t)
-    (ht : t.active = true) : ValidGuard (postFacts facts c) t := by
+    (ht : t.active = true) : ValidGuard (postFacts mode facts c) t := by
   induction c generalizing facts st t with
   | seq a b ia ib =>
     cases run with
@@ -167,10 +179,29 @@ private theorem postSafe (safe : ValidGuard facts st) (run : Exec c st t)
     cases run with
     | yes _ r => exact ia safe r ht f yes
     | no _ r => exact ib safe r ht f (by simpa using no)
-  | _ => exact (generate safe run ht).append (keep safe run)
+  | loop p a ih =>
+    have fixed : ValidGuard (unchanged facts a) t := keep (c := .loop p a) safe run
+    rw [postFacts]
+    split
+    · exact fixed
+    obtain ⟨exit, latest⟩ := retried (mode := mode) (facts := facts) ih run ht
+      (fun f mem => safe f (List.mem_filter.mp mem).1)
+      (fun f mem => safe f (List.mem_filter.mp mem).1)
+    apply (exited exit ht).append
+    intro f mem
+    obtain ⟨prior, seen⟩ := List.mem_filter.mp mem
+    rcases Bool.or_eq_true_iff.mp seen with h | h
+    · exact fixed f (by simpa using h)
+    · exact latest f (List.mem_filter.mpr ⟨prior, h⟩)
+  | op | read =>
+    simp only [postFacts]
+    apply ((generate safe run ht).append (keep safe run)).append
+    split
+    · exact noGuard ht
+    · exact sampleSafe safe run ht
 
 theorem guardAfter (safe : st.active = true → ValidGuard facts st) (run : Exec c st t)
-    (ht : t.active = true) : ValidGuard (nextFacts ranges enabled propagate facts c) t := by
+    (ht : t.active = true) : ValidGuard (nextFacts mode ranges enabled propagate facts c) t := by
   unfold nextFacts
   split
   · exact postSafe (safe (run.active_start ht)) run ht
@@ -195,29 +226,29 @@ private theorem pairedSafe (safe : ValidGuard facts st) (hp : q.holds st = true)
   · simp [ValidGuard]
 
 theorem loopSafe (safe : ValidGuard facts st) (hp : q.holds st = true) :
-    ValidGuard (bodyFacts ranges enabled propagate q c facts) st := by
-  have inv : ValidGuard (header ranges q c facts) st := by
+    ValidGuard (bodyFacts mode ranges enabled propagate q c facts) st := by
+  have inv : ValidGuard (header mode ranges q c facts) st := by
     unfold header
     split
     · exact fun f h => safe f (List.mem_filter.mp h).1
     · simp [ValidGuard]
-  exact ((guardTrue hp).append (pairedSafe inv hp)).append inv
+  exact ((branchSafe hp).append (pairedSafe inv hp)).append inv
 
 theorem backEdge (safe : ValidGuard facts st) (hp : q.holds st = true) (body : Exec c st t)
-    (ht : t.active = true) : ValidGuard (header ranges q c facts) t := by
+    (ht : t.active = true) : ValidGuard (header mode ranges q c facts) t := by
   unfold header
   split
   · intro f mem
     obtain ⟨old, checked⟩ := List.mem_filter.mp mem
     have one : ValidGuard [f] st := by simpa [ValidGuard] using safe f old
-    exact postSafe ((guardTrue hp (enabled := true) (propagate := true)).append one) body ht f
+    exact postSafe ((branchSafe hp (mode := mode) (enabled := true) (propagate := true)).append one) body ht f
       (by simpa using checked)
   · exact noGuard ht
 
 theorem bodyFacts_header :
-    bodyFacts ranges enabled propagate q c (header ranges q c facts) =
-    bodyFacts ranges enabled propagate q c facts := by
-  have idem : header ranges q c (header ranges q c facts) = header ranges q c facts := by
+    bodyFacts mode ranges enabled propagate q c (header mode ranges q c facts) =
+    bodyFacts mode ranges enabled propagate q c facts := by
+  have idem : header mode ranges q c (header mode ranges q c facts) = header mode ranges q c facts := by
     cases ranges <;> simp [header, List.filter_filter]
   simp only [bodyFacts, idem]
 
