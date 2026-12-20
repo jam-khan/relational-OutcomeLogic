@@ -36,6 +36,39 @@ def groups(path):
     return results
 
 
+def allocation_ablation(run, scores, choices, elapsed):
+    """Hold the starting schedule and scratch contract fixed on every entry.
+    Code-equivalent proposals reuse the measurements of their representative."""
+    from optimize import names
+
+    def resolve(entry, step):
+        name = f"sched_p913_{step}_scratch"
+        return run["duplicates"].get(names(entry, name), name)
+
+    if any(resolve(e, "base") not in rows for e, rows in scores.items()):
+        return  # Custom subsets need not contain the ablation suite.
+    n = run["rounds_per_split"]
+    pairs = [("base", "coalesce"), ("coalesce", "split"), ("split", "trim"),
+             ("base", "pressure"), ("base", "pipeline"), ("base", "both"),
+             ("global", "all"), ("base", "all")]
+    print("\nfixed scratch schedules       changed    speedup     bytes delta")
+    for before, after in pairs:
+        changed = delta = 0
+        ratios = []
+        for entry, rows in scores.items():
+            a, b = resolve(entry, before), resolve(entry, after)
+            if a not in rows or b not in rows:
+                break
+            changed += a != b
+            delta += rows[b]["bytes"] - rows[a]["bytes"]
+            ratios.append(geometric_mean(
+                median(elapsed[entry, w, a, i] / elapsed[entry, w, b, i] for i in range(n, 2*n))
+                for w in choices[entry]["workloads"]))
+        else:
+            label = f"{before} -> {after}"
+            print(f"{label:27} {changed:5}/{len(scores):<3} {geometric_mean(ratios):9.4f} {delta:+15}")
+
+
 def schedule_report(path):
     """Report only hold-out pairs from a saved comparison. Keep entry weights equal."""
     def read(name):
@@ -54,7 +87,7 @@ def schedule_report(path):
             full[entry] = choose(public)
             # Phase 9.10bc is the first control pool that also allows scratch.
             # Refit both sides of the comparison under the full-frame contract.
-            if run.get("control") in ("phase910bc", "phase911"):
+            if run.get("control") in ("phase910bc", "phase911", "phase912"):
                 previous = {p: v for p, v in rows.items() if not p.startswith(excluded(run["control"]))}
                 if choose(previous) != choices[entry]["control"]:
                     raise ValueError(f"control selection disagrees for {entry}")
@@ -99,6 +132,8 @@ def schedule_report(path):
         x, y, z, sizes = zip(*stages)
         a, b, c = map(geometric_mean, (x, y, z))
         print(f"{'geomean':15} {a:12.3f} {b:14.3f} {c:11.3f} {sum(sizes):15} total")
+    if run.get("control") == "phase912" and run.get("scratch"):
+        allocation_ablation(run, scores, choices, elapsed)
 
 
 def main():

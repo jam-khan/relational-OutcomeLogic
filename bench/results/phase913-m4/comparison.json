@@ -1,0 +1,108 @@
+{
+  "gcc_bound": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "cached_bound": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_pair": {
+    "control": "sched_p912_scalar_scratch",
+    "selected": "sched_p913_global_scratch",
+    "workloads": {
+      "pair_1000": 1.000063247204011,
+      "pair_hard": 0.9840606095885712
+    },
+    "speedup": 0.9920296611849391
+  },
+  "mul_pair": {
+    "control": "sched_p97_global",
+    "selected": "sched_p913_live6_scratch",
+    "workloads": {
+      "pair_1000": 1.1110937429123044,
+      "pair_hard": 1.1745873409050733
+    },
+    "speedup": 1.1423995119850274
+  },
+  "gcc_shuffle": {
+    "control": "sched_p912_dest_scratch",
+    "selected": "sched_p913_all_scratch",
+    "workloads": {
+      "shuffle_1024": 1.0026984869969338,
+      "shuffle_31": 1.0211365477473406,
+      "shuffle_32768": 1.0312410128593146
+    },
+    "speedup": 1.0182899376574288
+  },
+  "mul_shuffle": {
+    "control": "sched_p912_all_scratch",
+    "selected": "sched_p913_live5_scratch",
+    "workloads": {
+      "shuffle_1024": 1.1648337651459055,
+      "shuffle_31": 1.147207518255382,
+      "shuffle_32768": 1.174449204410373
+    },
+    "speedup": 1.1621086251904529
+  },
+  "weighted": {
+    "control": "sched_p912_dest_scratch",
+    "selected": "sched_p913_live5_scratch",
+    "workloads": {
+      "weighted_16384": 1.0071590192133337,
+      "weighted_256": 1.0345507323972734,
+      "weighted_8": 1.0866639529426976
+    },
+    "speedup": 1.0422735094875524
+  },
+  "inverse": {
+    "control": "sched_p910_fold",
+    "selected": "sched_p913_coalesce_scratch",
+    "workloads": {
+      "weighted_16384": 0.9976911719833438,
+      "weighted_256": 1.0,
+      "weighted_8": 1.0
+    },
+    "speedup": 0.999229797601678
+  },
+  "speculative": {
+    "control": "sched_p912_early_scratch",
+    "selected": "sched_p912_early_scratch",
+    "workloads": {
+      "spec_256": 1.0,
+      "spec_4096": 1.0,
+      "spec_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "spec_cdf": {
+    "control": "sched_p912_table6_scratch",
+    "selected": "sched_p912_table6_scratch",
+    "workloads": {
+      "spec_256": 1.0,
+      "spec_4096": 1.0,
+      "spec_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "spec_reuse": {
+    "control": "sched_p912_search6_scratch",
+    "selected": "sched_p913_live5_scratch",
+    "workloads": {
+      "spec_256": 1.0133384694797594,
+      "spec_4096": 1.0289709312333708,
+      "spec_8": 1.0074583815401126
+    },
+    "speedup": 1.016548842408245
+  }
+}

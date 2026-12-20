@@ -291,6 +291,63 @@ theorem evalBinary {l r : Program} {b : Expr 64 g} {alu : Operand .W64 → Opera
     exact fun t ht keep hx hy => next _ t _ hc ht keep hx (.reg .rcx rfl hy)
       (fun h => False.elim (operands_busy (freeLeft h)))
 
+private theorem left_value {a b : Expr 64 g} {legacy : Bool} {src : Operand .W64}
+    (h : leftSource pin opt legacy a b = some src) (iv : Inv pin e st s) :
+    Source s src (a.eval st.store) := by
+  unfold leftSource at h
+  split at h
+  · split at h <;> try contradiction
+    exact direct_value h iv
+  split at h <;> try contradiction
+  obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact .reg r rfl (resident_value hr iv)
+
+private theorem evalCommutative {l r : Program} {a b : Expr 64 g}
+    {legacy : Bool} {alu : Operand .W64 → Operation .W64}
+    (hd : d < e.cap) (hl : Eval pin e st (d+1) l (a.eval st.store))
+    (hr : Eval pin e st d r (b.eval st.store))
+    (h : Span p i j (commutative pin opt d legacy a b l r alu)) (iv : Inv pin e st s)
+    (next : ∀ k t src u v, Span p k j (one (alu src)) → Inv pin e st t →
+      Stable e d s.dmem t.dmem → val t .rax = u → Source t src v →
+      (freeRCX (commutative pin opt d legacy a b l r alu) = true → val t .rcx = val s .rcx) →
+      ((u = a.eval st.store ∧ v = b.eval st.store) ∨ (u = b.eval st.store ∧ v = a.eval st.store)) →
+      Go p k t P) : Go p i s P := by
+  unfold commutative at h next
+  split at h
+  · rename_i src eq
+    rw [eq] at next
+    obtain ⟨_, hb, hc⟩ := h.cut
+    apply hr hb iv
+    intro t ht keep hx preserve
+    exact next _ t src _ _ hc ht keep hx (left_value eq ht)
+      (fun hf => preserve (freeLeft hf)) (.inr ⟨rfl, rfl⟩)
+  rename_i miss
+  rw [miss] at next
+  simp only at next
+  split at h
+  · rename_i ok
+    rw [ite_eq_left ok] at next
+    obtain ⟨_, h, hc⟩ := h.cut
+    obtain ⟨_, h, hb⟩ := h.cut
+    obtain ⟨_, ha, save⟩ := h.cut
+    apply hl ha iv
+    intro t ht keep hx _
+    apply save.mov
+    apply hr (s := set t .rcx (val t .rax)) hb ht
+    intro u hu keep' hy preserved
+    have rcx := (preserved (Bool.and_eq_true_iff.mp ok).2).trans hx
+    refine next _ u _ _ _ hc hu ?_ hy (.reg .rcx rfl rcx) ?_ (.inr ⟨rfl, rfl⟩)
+    · exact ⟨fun i hi v hv => keep'.out i hi v (keep.out i hi v hv),
+        fun i hi v hv => keep'.tmp i hi v (keep.tmp i (by omega) v hv)⟩
+    · intro hf
+      have := freeRight (freeLeft (freeLeft hf))
+      contradiction
+  · rename_i nope
+    rw [ite_eq_right nope] at next
+    apply evalBinary hd hl hr h iv
+    exact fun k t src hc ht keep hx hy preserve =>
+      next k t src _ _ hc ht keep hx hy preserve (.inl ⟨rfl, rfl⟩)
+
 theorem evalExpr (opt : Passes) (a : Expr 64 g) (st : State 64 g) (hd : d + depth a ≤ e.cap) :
     Eval pin e st d (expr pin opt d a) (a.eval st.store) := by
   induction a generalizing d with
@@ -315,42 +372,62 @@ theorem evalExpr (opt : Passes) (a : Expr 64 g) (st : State 64 g) (hd : d + dept
     · exact ht
     · exact keep
     exact congrArg (fun z : W => z >>> n.val) hx
-  | add a b ia ib | sub a b ia ib | mask a b ia ib =>
+  | add a b ia ib | mask a b ia ib =>
     simp only [depth] at hd
     intro p wf i j s P h iv next
     simp only [expr] at h next
-    try
-      unfold addCode at h next
-      split at h
-      · rename_i r hr
-        rw [hr] at next
-        split at hr <;> try contradiction
-        obtain ⟨_, hb, hc⟩ := h.cut
-        apply ib (d := d) (by omega) hb iv
-        intro t ht keep hx preserve
-        have src : Source t (arg r) (a.eval st.store) := .reg r rfl (resident_value hr ht)
-        apply hc.add src
-        intro f
-        refine next _ (by exact ht) (by exact keep) ?_ (fun h => preserve (freeLeft h))
-        change val t .rax + a.eval st.store = _
-        rw [hx, BitVec.add_comm, Expr.eval]
-      rename_i hr
-      rw [hr] at next
+    apply evalCommutative (a := a) (b := b) (opt := opt) (by omega)
+      (ia (d := d+1) (by omega)) (ib (d := d) (by omega)) h iv
+    intro k t src u v hc ht keep hx hy preserve order
+    first | apply hc.add hy | apply hc.mask hy
+    intro f
+    refine next _ (by exact ht) (by exact keep) ?_ preserve
+    rcases order with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rw [Expr.eval, ← hx]; rfl
+    · rw [Expr.eval, ← hx]
+      first | exact BitVec.add_comm .. | exact BitVec.and_comm ..
+  | sub a b ia ib =>
+    simp only [depth] at hd
+    intro p wf i j s P h iv next
+    simp only [expr] at h next
     apply evalBinary (b := b) (opt := opt) (by omega)
       (ia (d := d+1) (by omega)) (ib (d := d) (by omega)) h iv
     intro k t src hc ht keep hx hy preserve
-    first | apply hc.add hy | apply hc.sub hy | apply hc.mask hy
+    apply hc.sub hy
     intro f
-    refine next _ ?_ ?_ ?_ preserve
-    · exact ht
-    · exact keep
+    refine next _ (by exact ht) (by exact keep) ?_ preserve
     rw [Expr.eval, ← hx]
     rfl
+
+private theorem Span.parallelPair {a b : Expr 64 g} {code : Program}
+    (h : Span p i j code) (hc : Compiler.parallelPair pin a b = some code)
+    (iv : Inv pin e st s)
+    (next : ∀ t, Inv pin e st t → val t .rax = a.eval st.store →
+      val t .rcx = b.eval st.store → Go p j t P) : Go p i s P := by
+  unfold Compiler.parallelPair at hc
+  split at hc <;> try contradiction
+  split at hc <;> try contradiction
+  obtain rfl := Option.some.inj hc
+  obtain ⟨_, h, hb⟩ := h.cut
+  obtain ⟨_, h, ha⟩ := h.cut
+  obtain ⟨_, hx, hy⟩ := h.cut
+  apply hx.slotRead iv
+  apply hy.slotRead (e := e) (st := st) (by exact iv)
+  apply ha.addImm
+  intro _
+  apply hb.addImm
+  intro _
+  exact next _ iv rfl rfl
 
 theorem Span.pair {a b : Expr 64 g} (h : Span p i j (Compiler.pair pin opt a b))
     (iv : Inv pin e st s) (hd : pairDepth a b ≤ e.cap)
     (next : ∀ t, Inv pin e st t → val t .rax = a.eval st.store →
       val t .rcx = b.eval st.store → Go p j t P) : Go p i s P := by
+  unfold Compiler.pair at h
+  cases eq : (if opt.pipeline then Compiler.parallelPair pin a b else none) <;> rw [eq] at h
+  case some =>
+    split at eq <;> try contradiction
+    exact h.parallelPair eq iv next
   simp only [pairDepth, maxBound] at hd
   apply evalOperands (b := b) (opt := opt) (d := 0) (by omega)
     (evalExpr opt a st (by omega)) (evalExpr opt b st (by omega)) h iv

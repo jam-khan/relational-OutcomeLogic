@@ -11,6 +11,98 @@ set_option maxRecDepth 1000
 variable {g : Shape} {pin : Pins g} {e : Env g} {st last : State 64 g} {i j : Nat}
   {p : Program} [WellFormedLayout p] {P : MachineState → Prop}
 
+private theorem Span.multiplier {s : MachineData} {opt : Passes} {c : Expr 64 g} {code : Program}
+    (h : Span p i j code) (hc : Compiler.multiplier pin opt c = some code)
+    (iv : Inv pin e st s) (free : pin.bound = none)
+    (next : ∀ t, Inv pin e st t → let z := (val s .rax).toNat * (c.eval st.store).toNat
+      val t .rax = num z → val t .rdx = num (z / 2 ^ 64) → Go p j t P) : Go p i s P := by
+  unfold Compiler.multiplier at hc
+  split at hc
+  · rename_i r hr
+    obtain rfl := Option.some.inj hc
+    apply h.mul
+    intro f
+    dsimp only
+    rw [resident_value hr iv]
+    exact next _ (iv.scratchDX free _) rfl rfl
+  split at hc
+  · split at hc <;> try contradiction
+    obtain rfl := Option.some.inj hc
+    obtain ⟨_, h, hm⟩ := h.cut
+    obtain ⟨_, load, inc⟩ := h.cut
+    apply load.slotRead iv
+    apply inc.addImm
+    intro _
+    apply hm.mul
+    intro _
+    exact next _ (iv.scratchDX free _) rfl rfl
+  obtain ⟨_, hr, rfl⟩ := Option.map_eq_some_iff.mp hc
+  obtain ⟨_, load, hm⟩ := h.cut
+  apply load.right hr iv
+  apply hm.mul
+  intro _
+  exact next _ (iv.scratchDX free _) rfl rfl
+
+private theorem overwritten (s : Store 64 g) (x y : Slot g) (a b c : W) :
+    ((s.put x a).put y b).put x c = (s.put y b).put x c := by
+  by_cases same : x.val = y.val
+  · have := Fin.ext same
+    subst y
+    simp [Store.put]
+  simp only [Store.put, Vector.set_comm a b same, Vector.set_set]
+
+theorem Span.productChain {opt : Passes} {a b : Stmt 64 g} {normal : Program}
+    (h : Span p i j ((Compiler.productChain pin opt a b).getD normal))
+    (run : Exec (.seq a b) st last) (hd : budget (.seq a b) ≤ e.cap)
+    (next : Boundary pin e last p j P)
+    (fallback : Span p i j normal → Boundary pin e st p i P) : Boundary pin e st p i P := by
+  cases eq : Compiler.productChain pin opt a b <;> rw [eq] at h
+  · exact fallback h
+  unfold Compiler.productChain at eq
+  split at eq <;> try contradiction
+  rename_i hi lo a b y z x c
+  split at eq <;> try contradiction
+  rename_i ok
+  obtain ⟨_, free, hx, hz, clean⟩ := ok
+  subst x z
+  obtain ⟨_, hc, rfl⟩ := Option.map_eq_some_iff.mp eq
+  cases run with
+  | seq left right =>
+    cases left
+    cases right
+    cases hs : st.active with
+    | false => simpa [Boundary, State.perform, hs] using next
+    | true =>
+      have ha : (st.perform (.mulWide hi lo a b)).active = true := by
+        rw [State.perform, ite_eq_left hs]; exact hs
+      rw [State.perform, ite_eq_left ha, State.perform, ite_eq_left hs] at next
+      have low : ∀ (s : Store 64 g) (v : W), (Expr.slot lo).eval (s.put lo v) = v := by
+        simp [Expr.eval, Store.put]
+      simp only [Op.eval, independent clean, low, overwritten] at next
+      rw [Boundary, ite_eq_left hs]
+      intro s iv
+      obtain ⟨_, h, outLo⟩ := h.cut
+      obtain ⟨_, h, outHi⟩ := h.cut
+      obtain ⟨_, h, second⟩ := h.cut
+      obtain ⟨_, first, saveHi⟩ := h.cut
+      rw [budget, maxBound] at hd
+      apply first.product iv hd.1
+      intro u hu _
+      dsimp only
+      let z := (a.eval st.store).toNat * (b.eval st.store).toNat
+      refine saveHi.assign (x := hi) (e := e) (st := st) (v := num (z / 2^64)) ?_ rfl ?_
+      · exact hu.scratchDX free _
+      intro v hv same
+      apply second.multiplier hc hv free
+      intro w hw
+      dsimp only
+      rw [same.1]
+      intro ax dx
+      apply outHi.assign hw dx
+      intro t ht keep
+      apply outLo.assign ht (keep.1.trans ax)
+      exact fun _ he _ => next.resume hs _ he
+
 theorem Span.common {opt : Passes} {a b : Stmt 64 g} {normal : Program}
     (h : Span p i j ((commonCode pin opt a b).getD normal))
     (run : Exec (.seq a b) st last) (hd : budget (.seq a b) ≤ e.cap)

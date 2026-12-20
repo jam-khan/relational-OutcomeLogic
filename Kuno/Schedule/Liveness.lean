@@ -71,7 +71,7 @@ private def benefit (x : Nat) : Code g → Int
 
 /-- Estimate frame transfers avoided by write-back over an entire region.
 A slot used on both sides of a loop back edge stays live between iterations. -/
-private def transfers (x : Nat) : Code g → Nat
+def transfers (x : Nat) : Code g → Nat
   | .seq a b => transfers x a + transfers x b
   | .branch p a b => (guardReads p).count x + max (transfers x a) (transfers x b)
   | .loop p a =>

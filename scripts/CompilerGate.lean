@@ -525,11 +525,64 @@ private def checkSelection : IO Unit := do
       let _ ← IO.ofExcept (checkCompiled k c plan (Kuno.Schedule.eliminate k.entry).entry true)
   IO.println "Checked register destinations, RDX reloads, repeated expressions and guard invalidation"
 
+private def chained : Entry 64 exitShape where
+  body :=
+    let x := Expr.slot i%0
+    .seq (.seq (.op (.mulWide i%1 i%2 (.add x (.lit 1)) (.add x (.lit 2))))
+      (.op (.mulWide i%3 i%2 (.slot i%2) (.add x (.lit 3)))))
+      (done "OK" [.add (.slot i%1) (.slot i%3), .slot i%2])
+  checked := by rfl
+
+private def tight : Entry 64 stressShape where
+  body :=
+    let x := Expr.slot i%0
+    let left := Expr.sub x (.lit 128)
+    let right := Expr.add x (.lit 3)
+    done "OK" [.mask left right, .add (.lit 3) right]
+  checked := by rfl
+
+private def checkScheduling : IO Unit := do
+  let opt := { selected with pressure := true, pipeline := true }
+  let plan : Plan := { outer := opt, loops := opt, cache := some 0, writeBack := true }
+  let pin := plan.allocate exitShape
+  let old := compileWith { plan with outer := selected } "old" tight
+  let new := compileWith plan "new" tight
+  let spill := ins (.mov (frame (tmpPos stressShape 0)) (arg .rax))
+  unless old.contains spill && !new.contains spill do
+    throw (IO.userError "pressure ordering failed to remove a temporary")
+  let first : Stmt 64 exitShape := .op (.mulWide i%1 i%2 (.slot i%0) (.lit 3))
+  let second := fun c => Stmt.op (.mulWide i%3 i%2 (.slot i%2) c) (g := exitShape) (w := 64)
+  unless (productChain pin opt first (second (.slot i%0))).isSome &&
+      (productChain pin opt first (second (.slot i%2))).isNone &&
+      (productChain { pin with bound := some i%0 } opt first (second (.slot i%0))).isNone &&
+      (productChain pin opt first (second (.add (.slot i%0) (.lit 128)))).isNone do
+    throw (IO.userError "unsafe or missed low-word forwarding")
+  let chain := compileWith plan "chain" chained
+  unless chain.count (ins (.mov (frame 2) (arg .rax))) == 1 &&
+      chain.contains (ins (.add (reg .rcx) (lit 2))) &&
+      (product pin opt (.slot i%1) (.slot i%0)).contains (ins (.mul (reg .r11))) do
+    throw (IO.userError "materialized an intermediate low word or lost a register multiply")
+  let xs := [0,1,128,2^32,2^63,top]
+  let cases := [kernel "chained" chained (xs.map fun x => { args := [x], buffers := [[]] }),
+    kernel "tight" tight (xs.map fun x => { args := [x], buffers := [[],[]] }),
+    kernel "exits" exits (tapes.map fun tape => { args := [0], buffers := [[5]], tape })]
+  for k in cases do
+    for c in k.trials do
+      let _ ← IO.ofExcept (checkCompiled k c plan)
+      for split in [false,true] do
+        let a ← IO.ofExcept (Kuno.Schedule.run k.entry [.registers 4, .allocate, .color split,
+          .trim, .defaults opt opt])
+        let (p, target) := a.scratch
+        unless target.applied do throw (IO.userError "unchecked scratch target")
+        let _ ← IO.ofExcept (checkCompiled k c p target.entry true)
+  IO.println "Checked split lifetimes, pressure ordering, independent loads and product forwarding"
+
 private def checkOptimizations : IO Unit := do
   checkTemporaries
   checkBank
   checkLoopCode
   checkSelection
+  checkScheduling
   let a ← IO.ofExcept (Kuno.Schedule.run exits [])
   let mul := ins (.mul (reg .rcx))
   unless (a.code "exits").contains mul && !(a.scratchCode "exits").contains mul do
@@ -693,21 +746,26 @@ private def schedules (file : String) : IO Unit := do
     seen := (r.entry, id) :: seen
     let a ← IO.ofExcept ((r.script >>= Kuno.Schedule.run k.entry).mapError fun msg =>
       s!"{r.entry}/{id}: {msg}")
-    let target := if r.scratch then (eliminate a.entry).entry else a.entry
-    let prog := compileWith a.plan (symbol k) target r.scratch
+    let (plan, target) ← if r.scratch then do
+        let (plan, checked) := a.scratch
+        unless checked.applied do
+          throw (IO.userError s!"{r.entry}/{id}: scratch allocation failed validation")
+        pure (plan, checked.entry)
+      else pure (a.plan, a.entry)
+    let prog := compileWith plan (symbol k) target r.scratch
     let _ ← IO.ofExcept (checkedLayout prog)
     -- The comparison uses the unmodified source entry and caller frame.
     for c in k.trials do
-      let _ ← IO.ofExcept ((checkCompiled k c a.plan target r.scratch).mapError fun msg =>
+      let _ ← IO.ofExcept ((checkCompiled k c plan target r.scratch).mapError fun msg =>
         s!"{r.entry}/{id} on {repr c}: {msg}")
     rows := rows.push (Json.mkObj [
       ("entry", toJson r.entry), ("id", toJson id), ("steps", toJson r.steps),
-      ("allocations", toJson a.plan.allocations), ("guarded", toJson a.plan.guarded),
-      ("writeBack", toJson a.plan.writeBack), ("buffer", toJson a.plan.buffer),
-      ("propagate", toJson a.plan.propagate), ("ranges", toJson a.plan.ranges),
-      ("delayed", toJson a.plan.delayed), ("peer", toJson a.plan.peer), ("limit", toJson a.plan.limit),
-      ("select", toJson a.plan.select), ("cache", toJson a.plan.cache), ("second", toJson a.plan.second),
-      ("extra", toJson a.plan.extra), ("scratch", toJson r.scratch),
+      ("allocations", toJson plan.allocations), ("guarded", toJson plan.guarded),
+      ("writeBack", toJson plan.writeBack), ("buffer", toJson plan.buffer),
+      ("propagate", toJson plan.propagate), ("ranges", toJson plan.ranges),
+      ("delayed", toJson plan.delayed), ("peer", toJson plan.peer), ("limit", toJson plan.limit),
+      ("select", toJson plan.select), ("cache", toJson plan.cache), ("second", toJson plan.second),
+      ("extra", toJson plan.extra), ("scratch", toJson r.scratch),
       ("cases", toJson k.trials.length), ("assembly", toJson (toATT prog))])
   IO.println (Json.compress (.arr rows))
 

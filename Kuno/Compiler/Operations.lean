@@ -47,6 +47,45 @@ private theorem directSafe {fact : Guard g} {idx : Expr 64 g} {a : Buffer g} {r 
   cases idx <;> try contradiction
   exact safe (.index _ a) (of_decide_eq_true guarded)
 
+theorem Span.product {a b : Expr 64 g}
+    (h : Span p i j (Compiler.product pin opt a b)) (iv : Inv pin e st s)
+    (hd : pairDepth a b ≤ e.cap)
+    (next : ∀ t, Inv pin e st t → ∀ f,
+      let z := (a.eval st.store).toNat * (b.eval st.store).toNat
+      Go p j { set (set t .rax (num z)) .rdx (num (z / 2 ^ 64)) with status := f } P) :
+    Go p i s P := by
+  unfold Compiler.product at h
+  split at h
+  · rename_i r hr
+    split at hr <;> try contradiction
+    obtain ⟨_, ha, hm⟩ := h.cut
+    apply evalExpr opt a st (by unfold pairDepth at hd; omega) ha iv
+    intro t ht _ hx _
+    apply hm.mul
+    intro f
+    dsimp only
+    rw [hx, resident_value hr ht]
+    exact next t ht f
+  split at h
+  · rename_i r hr
+    split at hr <;> try contradiction
+    obtain ⟨_, hb, hm⟩ := h.cut
+    apply evalExpr opt b st (by unfold pairDepth at hd; omega) hb iv
+    intro t ht _ hy _
+    apply hm.mul
+    intro f
+    dsimp only
+    rw [hy, resident_value hr ht, Nat.mul_comm (b.eval st.store).toNat]
+    exact next t ht f
+  obtain ⟨_, hp, hm⟩ := h.cut
+  apply hp.pair iv hd
+  intro t ht hx hy
+  apply hm.mul
+  intro f
+  dsimp only
+  rw [hx, hy]
+  exact next t ht f
+
 private theorem Span.coreOp {a : Op 64 g} {fact : Guard g}
     (h : Span p i j (Compiler.coreOp pin opt fact l a)) (safe : ValidGuard fact st)
     (permit : pin.bound = none ∨ keepsLimit pin opt fact a = true)
@@ -63,13 +102,9 @@ private theorem Span.coreOp {a : Op 64 g} {fact : Guard g}
     have free : pin.bound = none := permit.resolve_right (by simp [keepsLimit])
     obtain ⟨_, h, hl⟩ := h.cut
     obtain ⟨_, h, hh⟩ := h.cut
-    obtain ⟨_, hp, hm⟩ := h.cut
-    apply hp.pair iv hd
-    intro t ht hx hy
-    apply hm.mul
-    intro f
+    apply h.product iv hd
+    intro t ht f
     dsimp only
-    rw [hx, hy]
     refine hh.assign (x := hi) (st := st) (e := e) ?_ rfl ?_
     · exact ht.scratchDX free (num ((a.eval st.store).toNat * (b.eval st.store).toNat / 2^64))
     intro u hu eq

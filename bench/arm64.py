@@ -35,8 +35,13 @@ def instruction(line, previous, promoted):
         return "mov x0,x3\nmov x1,x2\nret"
     if line == "incq %r9":
         return "add x6,x6,#1"
-    if line == "mulq %rcx":
-        return "umulh x2,x3,x4\nmul x3,x3,x4"
+    if op == "mulq" and args in REG:
+        # RDX is overwritten by the high half before the low half uses its input.
+        src = REG[args]
+        save = ""
+        if src == "x2":
+            save, src = "mov x8,x2\n", "x8"
+        return save + f"umulh x2,x3,{src}\nmul x3,x3,{src}"
     if line == "divq %rcx" and previous == "movq $0, %rdx":
         # The emitter guards the denominator and zeroes the high dividend.
         return "udiv x8,x3,x4\nmsub x2,x8,x4,x3\nmov x3,x8"

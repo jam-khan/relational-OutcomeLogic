@@ -45,9 +45,9 @@ if command -v clang >/dev/null 2>&1; then
         python3 bench/stress.py
         # Exercise the selector and reproduce the object from just the saved choices.
         plans=.lake/build/check-plans
-        python3 bench/schedules.py --phase912 > .lake/build/check-schedules.json
+        python3 bench/schedules.py --phase913 > .lake/build/check-schedules.json
         python3 bench/optimize.py --schedules .lake/build/check-schedules.json \
-          --control phase911 --scratch --objective size --output "$plans"
+          --control phase912 --scratch --objective size --output "$plans"
         python3 bench/optimize.py --scratch --apply "$plans/selection.json" --output "$plans/replay"
         cmp "$plans/selected.o" "$plans/replay/selected.o"
         python3 bench/assembly.py --object "$plans/selected.o" --output "$plans/assembly"

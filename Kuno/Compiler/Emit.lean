@@ -118,6 +118,8 @@ structure Passes where
   inplace : Bool := false
   flow : Bool := false
   reuse : Bool := false
+  pressure : Bool := false
+  pipeline : Bool := false
   deriving Repr, DecidableEq
 
 /-- An offline choice of lowering strategy. A slot hint outside the shape
@@ -385,27 +387,69 @@ def binary (pin : Pins g) (opt : Passes) (d : Nat)
   | some src => l ++ one (alu src)
   | none => operands pin opt d b l r ++ one (alu (arg .rcx))
 
-/-- A commutative add can consume a resident left input after evaluating
-a complex right input. No intermediate word is written to the spill area. -/
-def addCode (pin : Pins g) (opt : Passes) (d : Nat)
-    (a b : Expr 64 g) (l r : Program) :=
-  match (if opt.reorder then resident pin opt a else none) with
-  | some src => r ++ one (.add (reg .rax) (arg src))
-  | none => binary pin opt d b l r (.add (reg .rax))
+/-- Prefer a single-source instruction on either side of a commutative
+operation. Otherwise compute the RCX-using subtree first if the other
+subtree can run with RCX occupied. -/
+def leftSource (pin : Pins g) (opt : Passes) (legacy : Bool) (a b : Expr 64 g) :=
+  if opt.pressure then
+    if (directSource pin opt b).isNone then directSource pin opt a else none
+  else if legacy then (resident pin opt a).map arg else none
+
+def commutative (pin : Pins g) (opt : Passes) (d : Nat) (legacy : Bool)
+    (a b : Expr 64 g) (l r : Program) (alu : Operand .W64 → Operation .W64) :=
+  match leftSource pin opt legacy a b with
+  | some src => r ++ one (alu src)
+  | none =>
+    if opt.pressure && (directSource pin opt b).isNone && !freeRCX l && freeRCX r then
+      l ++ one (.mov (reg .rcx) (arg .rax)) ++ r ++ one (alu (arg .rcx))
+    else binary pin opt d b l r alu
 
 def expr (pin : Pins g) (opt : Passes) (d : Nat) : Expr 64 g → Program
   | .lit v => imm v
   | .slot x => slotRead pin .rax x
   | .len a => lengthRead pin .rax a
-  | .add a b => addCode pin opt d a b (expr pin opt (d+1) a) (expr pin opt d b)
+  | .add a b => commutative pin opt d opt.reorder a b (expr pin opt (d+1) a)
+      (expr pin opt d b) (.add (reg .rax))
   | .sub a b => binary pin opt d b (expr pin opt (d+1) a) (expr pin opt d b)
       (.sub (reg .rax))
-  | .mask a b => binary pin opt d b (expr pin opt (d+1) a) (expr pin opt d b)
+  | .mask a b => commutative pin opt d false a b (expr pin opt (d+1) a) (expr pin opt d b)
       (.and (reg .rax))
   | .shr a n => expr pin opt d a ++ shift n
 
+/-- Issue both independent reads before the two adds. Neither offset
+depends on the other result, and no value needs to move from RAX to RCX. -/
+def parallelPair (pin : Pins g) : Expr 64 g → Expr 64 g → Option Program
+  | .add (.slot x) (.lit u), .add (.slot y) (.lit v) =>
+    if u.toNat < 128 && v.toNat < 128 then
+      some (slotRead pin .rax x ++ slotRead pin .rcx y ++
+        one (.add (reg .rax) (lit u)) ++ one (.add (reg .rcx) (lit v)))
+    else none
+  | _, _ => none
+
 def pair (pin : Pins g) (opt : Passes) (a b : Expr 64 g) :=
-  operands pin opt 0 b (expr pin opt 1 a) (expr pin opt 0 b)
+  (if opt.pipeline then parallelPair pin a b else none).getD
+    (operands pin opt 0 b (expr pin opt 1 a) (expr pin opt 0 b))
+
+/-- MUL reads a resident operand directly. Either factor can occupy RAX. -/
+def product (pin : Pins g) (opt : Passes) (a b : Expr 64 g) :=
+  match (if opt.pressure then resident pin opt b else none) with
+  | some r => expr pin opt 1 a ++ one (.mul (reg r))
+  | none =>
+    match (if opt.pressure then resident pin opt a else none) with
+    | some r => expr pin opt 0 b ++ one (.mul (reg r))
+    | none => pair pin opt a b ++ one (.mul (reg .rcx))
+
+/-- Consume the low half already in RAX. The next factor must be
+available without using the accumulator. -/
+def multiplier (pin : Pins g) (opt : Passes) (b : Expr 64 g) : Option Program :=
+  match resident pin opt b with
+  | some r => some (one (.mul (reg r)))
+  | none =>
+    match b with
+    | .add (.slot y) (.lit v) =>
+      if v.toNat < 128 then some (slotRead pin .rcx y ++
+        one (.add (reg .rcx) (lit v)) ++ one (.mul (reg .rcx))) else none
+    | _ => (right pin b).map fun load => load ++ one (.mul (reg .rcx))
 
 def output (pin : Pins g) (opt : Passes) (i : Nat) (a : Expr 64 g) : Program :=
   match (if opt.dest then resident pin opt a else none) with
@@ -522,16 +566,27 @@ def update (pin : Pins g) (opt : Passes) (x : Slot g) : Expr 64 g → Option Pro
   | _ => none
 
 def setCode (pin : Pins g) (opt : Passes) (x : Slot g) (a : Expr 64 g) : Program :=
+  if a = .slot x then [] else
   match destination pin opt x, directSource pin opt a with
   | some dst, some src => one (.mov (reg dst) src)
   | _, _ => (update pin opt x a).getD
       ((advance pin opt x a).getD (expr pin opt 0 a ++ assign pin x .rax))
 
+/-- Forward the first low half straight into the next product. The old
+low slot is overwritten before any other observation of that slot. -/
+def productChain (pin : Pins g) (opt : Passes) : Stmt 64 g → Stmt 64 g → Option Program
+  | .op (.mulWide hi lo a b), .op (.mulWide y z (.slot x) c) =>
+    if opt.pipeline = true ∧ pin.bound = none ∧ x = lo ∧ z = lo ∧ lo ∉ inputs c then
+      (multiplier pin opt c).map fun second => product pin opt a b ++
+        assign pin hi .rdx ++ second ++ assign pin y .rdx ++ assign pin lo .rax
+    else none
+  | _, _ => none
+
 def coreOp (pin : Pins g) (opt : Passes) (fact : Guard g) (l : String) : Op 64 g → Program
   | .skip => []
   | .set x e => setCode pin opt x e
   | .mulWide hi lo a b =>
-    pair pin opt a b ++ one (.mul (reg .rcx)) ++ assign pin hi .rdx ++ assign pin lo .rax
+    product pin opt a b ++ assign pin hi .rdx ++ assign pin lo .rax
   | .divRem q r a b =>
     pair pin opt a b ++ check l .rcx (lit 0) .nz (leave pin (faultId .divideZero)) ++
       one (.mov (reg .rdx) (lit 0)) ++ one (.div (reg .rcx)) ++ assign pin q .rax ++ assign pin r .rdx
@@ -713,9 +768,9 @@ def stmt (pin : Pins g) (opt : Passes) (policy : Policy g) (fact : Guard g) (l :
     let pa := policy.place (l ++ "a") pin
     let pb := policy.place (l ++ "b") pin
     let afterA := nextFacts policy.ranges policy.guarded policy.propagate fact a
-    (commonCode pin opt a b).getD ((indexedLoad pin opt afterA (l ++ "ok") a b).getD (
+    (productChain pin opt a b).getD ((commonCode pin opt a b).getD ((indexedLoad pin opt afterA (l ++ "ok") a b).getD (
       region pin pa (stmt pa opt policy fact (l ++ "a") a) ++
-        region pin pb (stmt pb opt policy afterA (l ++ "b") b)))
+        region pin pb (stmt pb opt policy afterA (l ++ "b") b))))
   | .branch p a b =>
     let pa := policy.place (l ++ "a") pin
     let pb := policy.place (l ++ "b") pin

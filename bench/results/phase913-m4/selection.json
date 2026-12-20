@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "fast",
+  "cached_bound": "fast",
+  "gcc_pair": "sched_p913_global_scratch",
+  "mul_pair": "sched_p913_live6_scratch",
+  "gcc_shuffle": "sched_p913_all_scratch",
+  "mul_shuffle": "sched_p913_live5_scratch",
+  "weighted": "sched_p913_live5_scratch",
+  "inverse": "sched_p913_coalesce_scratch",
+  "speculative": "sched_p912_early_scratch",
+  "spec_cdf": "sched_p912_table6_scratch",
+  "spec_reuse": "sched_p913_live5_scratch"
+}

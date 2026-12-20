@@ -41,6 +41,8 @@ private def passes (s : String) : Except String Passes := do
     | "inplace" => opt := { opt with inplace := true }
     | "flow" => opt := { opt with flow := true }
     | "reuse" => opt := { opt with reuse := true }
+    | "pressure" => opt := { opt with pressure := true }
+    | "pipeline" => opt := { opt with pipeline := true }
     | "fold" => opt := { opt with foldInputs := true }
     | _ => throw s!"unknown lowering modifier '{mod}'"
   return opt
@@ -64,6 +66,9 @@ def parseCommand : List String → Except String Command
   | ["hoist", key] => pure (.edit key .hoist)
   | ["forward", key] => pure (.edit key .forward)
   | ["registers", count] => do return .registers (← number count)
+  | ["coalesce"] => pure (.color false)
+  | ["split"] => pure (.color true)
+  | ["trim"] => pure .trim
   | ["allocate"] => pure .allocate
   | ["allocate", key] => pure (.allocateAt key)
   | ["allocate-loops"] => pure .allocateLoops
@@ -85,6 +90,10 @@ def Recipe.script (r : Recipe) : Except String Script := do
   let mut result := []
   for step in r.steps, i in [:r.steps.length] do
     let cmd ← (parseCommand step).mapError fun err => s!"step {i}: {err}"
+    match cmd with
+    | .color _ | .trim =>
+      unless r.scratch do throw s!"step {i}: {step} requires the scratch contract"
+    | _ => pure ()
     result := cmd :: result
   return result.reverse
 
@@ -105,6 +114,8 @@ def inspectTree {g : Lang.Shape} (tree : Code g) : Json := Id.run do
       ("unswitch", toJson (Action.unswitch.run c).toOption.isSome),
       ("roles", Json.mkObj ((roles c).map fun (r, i) => (r, toJson i))),
       ("liveIn", toJson before), ("liveOut", toJson after),
+      ("liveInOnly", toJson (before.filter fun x => !after.contains x)),
+      ("liveCount", toJson (max before.length after.length)),
       ("allocation", toJson (allocateSlots c)), ("extended", toJson (allocateSlots c [] 6)),
       ("reads", toJson info.reads), ("writes", toJson info.writes),
       ("loads", toJson info.loads), ("stores", toJson info.stores),

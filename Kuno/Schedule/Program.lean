@@ -14,6 +14,8 @@ structure Artifact (f : Entry 64 g) where
   plan : Plan
   same : Same f.body entry.body
   fits : budget entry.body ≤ budget f.body
+  coloring : Option Coloring := none
+  trim : Bool := false
 
 abbrev Artifact.code (a : Artifact f) (name : String) := compileWith a.plan name a.entry
 
@@ -27,10 +29,30 @@ theorem Artifact.correct (a : Artifact f) (name : String) [WellFormedLayout (a.c
   compileWith_decode a.plan name a.entry fit
     ⟨init.1, init.2.1, Nat.le_trans a.fits init.2.2.1, init.2.2.2⟩ ((a.same s t).mp run)
 
+/-- Reprice the surviving cells after coloring and pruning. A scratch
+bank register costs three instructions to acquire and one to release.
+A descriptor loan still needs two distinct cells. -/
+private def trimPlan (plan : Plan) (body : Code g) : Plan := Id.run do
+  let regions := (walk [] body).map fun (p,c) => (pathString p, c)
+  let kept := fun (path : String) (xs : List Nat) =>
+    let c := (regions.lookup path).getD body
+    let used := union (effects c).reads (effects c).writes
+    let cells := xs.filter used.contains
+    let primary := if plan.buffer.isSome then (cells ++ xs).eraseDups.take 2 else cells.take 2
+    primary ++ (cells.drop 2).filter (fun x => transfers x c > 4)
+  let regs := kept (plan.delayed.getD "") (plan.cache.toList ++ plan.second.toList ++ plan.extra)
+  return { plan with
+    cache := regs[0]?, second := regs[1]?, extra := regs.drop 2
+    allocations := plan.allocations.map fun (p,xs) => (p, kept p xs) }
+
+def Artifact.scratch (a : Artifact f) : Plan × Pruned a.entry :=
+  let pruned := eliminate a.entry a.coloring
+  (if a.trim then trimPlan a.plan pruned.entry.body else a.plan, pruned)
+
 /-- Opt-in ABI for clients that consume only the decoded result and never
 read private scalar cells on exit. The ordinary code path remains exact. -/
 abbrev Artifact.scratchCode (a : Artifact f) (name : String) :=
-  compileWith a.plan name (eliminate a.entry).entry true
+  compileWith a.scratch.1 name a.scratch.2.entry true
 
 theorem Artifact.scratch_correct (a : Artifact f) (name : String)
     [WellFormedLayout (a.scratchCode name)]
@@ -39,9 +61,9 @@ theorem Artifact.scratch_correct (a : Artifact f) (name : String)
     CallSpec (a.scratchCode name) (some name) e.ra (fun m => m = e.entry)
       (fun _ m => Final e t m true ∧ decode e m = some t.result)
       (by simp [Artifact.scratchCode, compileWith, Kraken.Program.labels, mark]) := by
-  obtain ⟨_, exec, eq⟩ := (eliminate a.entry).sound ((a.same s t).mp run)
-  have size := Nat.le_trans (eliminate a.entry).fits (Nat.le_trans a.fits init.2.2.1)
-  exact compileMode_spec true a.plan name (eliminate a.entry).entry
+  obtain ⟨_, exec, eq⟩ := a.scratch.2.sound ((a.same s t).mp run)
+  have size := Nat.le_trans a.scratch.2.fits (Nat.le_trans a.fits init.2.2.1)
+  exact compileMode_spec true a.scratch.1 name a.scratch.2.entry
     ⟨init.1, init.2.1, size, init.2.2.2⟩ exec (fun _ ht =>
       ⟨eq.final ht, (eq.final ht).decode fit (f.exit_declared init.1 run)⟩)
 
@@ -51,6 +73,8 @@ structure Session (f : Entry 64 g) where
   registers : List Nat := []
   capacity : Nat := 2
   auto : Bool := false
+  coloring : Option Bool := none
+  trim : Bool := false
   regional : Bool := false
   localLoops : List String := []
   guarded : Bool := false
@@ -163,7 +187,8 @@ def finish (s : Session f) : Except String (Artifact f) := do
     writeBack := s.writeBack, buffer := s.buffer, propagate := s.propagate }
   if ok : s.tree.out.valid = true then
     if small : budget s.tree.out ≤ budget f.body then
-      return ⟨⟨s.tree.out, ok⟩, plan, s.tree.sound, small⟩
+      return ⟨⟨s.tree.out, ok⟩, plan, s.tree.sound, small,
+        s.coloring.map (fun split => ⟨registers, split⟩), s.trim⟩
     else throw "schedule exceeds the original workspace"
   else throw "transformed entry fails the shape or definite-initialization checks"
 
@@ -174,6 +199,8 @@ inductive Command where
   | edit (name : String) (action : Action)
   | registers (count : Nat)
   | allocate
+  | color (split : Bool)
+  | trim
   | licm (name : String)
   | allocateLoops
   | allocateAt (name : String)
@@ -202,6 +229,10 @@ def Command.apply (s : Session f) : Command → Except String (Session f)
       throw "choose 2 to 6 registers with room for all existing pins"
     return { s with capacity := count, writeBack := true }
   | .allocate => pure { s with auto := true }
+  | .color split => do
+    if s.coloring.isSome then throw "choose just one of coalesce or split"
+    return { s with coloring := some split }
+  | .trim => pure { s with trim := true }
   | .licm key => s.licm key
   | .allocateLoops => pure { s with regional := true }
   | .allocateAt key => do

@@ -60,6 +60,8 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
       rw [Boundary, ite_eq_left ha]
       exact fun _ iv => h.read iv ha hd next
   | seq ra rb ia ib =>
+    refine Span.productChain h (.seq ra rb) hd next ?_
+    intro h
     refine Span.common h (.seq ra rb) hd next ?_
     intro h
     refine Span.indexedLoad h safe (.seq ra rb) hd next ?_

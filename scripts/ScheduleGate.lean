@@ -238,6 +238,45 @@ private def checkDead : IO Unit := do
   unless (walk [] (prune oneArm [])).any (fun (_, c) => kind c == "mulWide") do
     throw (IO.userError "dropped an output used by one arm")
 
+-- x conflicts with i and y in its first lifetime. In the second it
+-- can use y's cell directly, eliminating the last copy.
+private def lifetimes : Entry 64 trialShape where
+  body := block [.op (.set x (.lit 8)), .op (.set y (.add (.slot i) (.slot x))),
+    .op (.set y (.add (.slot y) (.slot x))), .op (.set x (.slot y)), done "OK" [.slot x]]
+  checked := by rfl
+
+private def checkColoredRuns {g : Shape} (f : Entry 64 g) : IO Unit := do
+  for split in [false, true] do
+    let checked := eliminate f (some ⟨[0,1,2], split⟩)
+    unless checked.applied do throw (IO.userError "coloring silently fell back")
+    let target := checked.entry
+    for j in [0,1,2] do
+      for tape in [[], [0], [1], [2]] do
+        let want := f.run 128 [j] tape #[#[0, 7]]
+        unless want.isSome && target.run 128 [j] tape #[#[0, 7]] == want do
+          throw (IO.userError "coloring changed a checkpoint, loop result or fault")
+
+private def checkColor : IO Unit := do
+  bad (Recipe.script { entry := "test", name := "bad", steps := [["split"]] }) "scratch"
+  bad (Kuno.Schedule.run lifetimes [.color false, .color true]) "choose just one"
+  let conflict : Homes trialShape := fun _ => i
+  if (place none lifetimes.body [] conflict).2 then
+    throw (IO.userError "a write clobbering a live input passed the allocator check")
+  let opts : Script := [.registers 3, .pin 0, .pin 1, .pin 2]
+  let base ← IO.ofExcept (Kuno.Schedule.run lifetimes opts)
+  let trimmed ← IO.ofExcept (Kuno.Schedule.run lifetimes (opts ++ [.trim]))
+  unless base.scratch.1.extra == [2] && trimmed.scratch.1.extra.isEmpty &&
+      (trimmed.scratchCode "test").length < (base.scratchCode "test").length do
+    throw (IO.userError "an unprofitable callee-saved register was retained")
+  let global ← IO.ofExcept (Kuno.Schedule.run lifetimes (opts ++ [.color false, .trim]))
+  let localPlan ← IO.ofExcept (Kuno.Schedule.run lifetimes (opts ++ [.color true, .trim]))
+  unless (localPlan.code "test") == (base.code "test") && localPlan.scratch.1.extra.isEmpty &&
+      (localPlan.scratchCode "test").length < (global.scratchCode "test").length do
+    throw (IO.userError "lost a lifetime split, dead register save or exact frame guarantee")
+  checkColoredRuns lifetimes
+  checkColoredRuns deadTrial
+  checkColoredRuns repeatLoad
+
 private def checkLaw : IO Unit := do
   bad (Pack.select 2 true []) "public cursor"
   bad (Pack.select 1 false []) "two words"
@@ -261,5 +300,6 @@ def main : IO Unit := do
   checkAllocation
   checkLoopPolicies
   checkDead
+  checkColor
   checkLaw
-  IO.println "Schedules checked: cursors, data flow, allocation, dead writes, motion, faults and packing"
+  IO.println "Schedules checked: cursors, data flow, allocation, lifetime splitting, dead writes, motion, faults and packing"

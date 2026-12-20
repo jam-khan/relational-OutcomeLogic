@@ -232,8 +232,8 @@ theorem Span.ctz (h : Span p i j (one (.tzcnt .rax (reg .rax))))
   intro
   exact next _
 
-theorem Span.mul (h : Span p i j (one (.mul (reg .rcx))))
-    (next : ∀ f, let z := (val s .rax).toNat * (val s .rcx).toNat
+theorem Span.mul (h : Span p i j (one (.mul (reg r))))
+    (next : ∀ f, let z := (val s .rax).toNat * (val s r).toNat
                  Go p j { set (set s .rax (num z)) .rdx (num (z / 2 ^ 64)) with status := f } P) :
     Go p i s P := by
   exec_one h

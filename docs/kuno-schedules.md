@@ -1,6 +1,6 @@
 # Kuno — Verified schedules
 
-The [instruction selection experiments](#phase-912-instruction-selection) build on [loop optimizations](#phase-911-loop-optimizations) and [register allocation and exit contracts](#phase-910b-and-910c). The [assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
+The [register allocation and scheduling experiments](#phase-913-register-allocation-and-scheduling) build on [instruction selection](#phase-912-instruction-selection), [loop optimizations](#phase-911-loop-optimizations) and [exit contracts](#phase-910b-and-910c). The [assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
@@ -538,3 +538,83 @@ cmp "$out/selected.o" "$out/assembly/replay/selected.o"
 ```
 
 Unicorn checked [30,315 input calls](../bench/results/phase912-x64/vector-plans.csv.gz) and 932 probe calls across all 537 candidates. Rebuilding the [selection](../bench/results/phase912-m4/selection.json) from saved recipes reproduced the x86-64 object byte for byte. The [160 llvm-mca estimates](../bench/results/phase912-x64/models.csv) cover Skylake and Zen 3 with both memory alias assumptions. Native x86-64 timings and counters remain unmeasured.
+
+## Phase 9.13 register allocation and scheduling
+
+In the paired shuffle, computing two row indices needs a bound and a pair of wide products. The subsequent swaps need two temporary rows. The bound dies before the rows are loaded, so these values can share a register. The second multiply can also consume the low word of the first directly in RAX.
+
+```lean
+import Kuno.Schedule.Recipe
+import Kuno.Lang.Tuned
+open Kuno.Compiler Kuno.Schedule Kuno.Lang.Programs
+
+def shufflePasses : Passes := {
+  reorder := true, temps := true, foldInputs := true, stride := true, dest := true,
+  inplace := true, flow := true, reuse := true, pressure := true, pipeline := true }
+
+def shuffleScript : Script := [
+  .registers 5, .allocate, .ranges, .buffer 0, .defaults shufflePasses shufflePasses,
+  .color true, .trim]
+
+#guard (Kuno.Schedule.run Tuned.mulShuffle shuffleScript).toOption.any (·.scratch.2.applied)
+#check place_correct
+#check Artifact.scratch_correct
+```
+
+| Phase | Schedule option | What it does |
+|---|---|---|
+| 9.13a | [`split`](../Kuno/Schedule/Color.lean) | Color the whole entry, then reconsider names inside each sequence. A value live on entry or exit retains its enclosing location. The loop header includes guard, continuation and back-edge demand. |
+| 9.13b | [`coalesce`](../Kuno/Schedule/Color.lean) | Use one coloring for the entry. Both coloring modes favor pinned cells and allow a copy to reuse its source cell when the source dies. The [emitter](../Kuno/Compiler/Destination.lean) omits self-copies. |
+| 9.13c | [`+pressure`](../Kuno/Compiler/Expr.lean) | Choose a directly usable input for addition or masking. If only one subtree needs RCX, evaluate it first. Either factor of a [wide multiply](../Kuno/Compiler/Operations.lean) can come from a resident register. |
+| 9.13d | [`+pipeline`](../Kuno/Compiler/Select.lean) | Issue two independent slot reads before adding small offsets. Forward a low word between adjacent products when the next factor can be read without RAX and is independent of the overwritten low slot. |
+| 9.13e | [`trim`](../Kuno/Schedule/Program.lean) | Recompute the registers needed after renaming. Preserve the two cells required by a buffer loan. Charge four instructions for each extra register and drop it if estimated transfers do not exceed that cost. |
+
+Use `"scratch": true` in JSON for `coalesce` (`.color false`), `split` (`.color true`) and `trim`. Select one coloring mode. The two lowering modifiers also work with the full-frame contract. `Artifact.scratch` returns the effective plan and the checked target together. `Artifact.code` always uses the original allocation and scalar names.
+
+The [simulation](../Kuno/Schedule/Dead.lean) relates each live source slot to its chosen target cell. It checks every write against the other values needed afterwards, including checkpoint fields. Definite initialization, distinct result slots and the workspace budget are rechecked. If validation fails, the Lean API keeps the original entry and reports `applied = false`. The [benchmark harness](../scripts/CompilerGate.lean) rejects such samples. The [schedule tests](../scripts/ScheduleGate.lean) include a deliberately conflicting assignment and a copy that disappears only after splitting.
+
+### Phase 9.13f results
+
+The [M4 run](../bench/results/phase913-m4/run.json) kept the 479 earlier recipes and added 170. After deduplication the pool grew from 537 to 596 candidates. Both pools trained on the same 32 rounds, with a preference for smaller code within 2% of the best score. The [paired comparison](../bench/results/phase913-m4/comparison.json) uses 32 held-out rounds. Each row is the geometric mean of per-workload median ratios. The summary weights all eleven entries equally.
+
+| Entry | 9.12 time / 9.13 time | 9.13 time / Clang time | x86-64 bytes, old → new |
+|---|---:|---:|---:|
+| `gcc_pair` | 0.992× | 0.995× | 340 → 328 |
+| `mul_pair` | 1.142× | 1.008× | 319 → 350 |
+| `gcc_shuffle` | 1.018× | 1.879× | 893 → 808 |
+| `mul_shuffle` | 1.162× | 1.499× | 965 → 835 |
+| `weighted` | 1.042× | 1.216× | 263 → 239 |
+| `inverse` | 0.999× | 1.137× | 167 → 165 |
+| `spec_reuse` | 1.017× | 1.151× | 435 → 419 |
+| **All 11 entries** | **1.032×** | **1.198×** | **4,606 → 4,368** |
+
+Four entries kept their control choice. The [selected schedules](../bench/results/phase913-m4/selected-schedules.json) achieved 2.738× over baseline. With both searches restricted to the full-frame contract, the gain over 9.12 was 1.007×. The times compare the experimental ARM64 translation on an M4 with native ARM64 Clang `-O3`. The translation is outside the proof. Native x86-64 timing and hardware counters remain unmeasured.
+
+**Which passes helped?** The fixed-schedule ablation takes the archived 9.12 choices, enables the scratch contract for every entry and changes only the indicated passes. Identical emitted bodies share one measurement. On `mul_shuffle`, `+pressure` alone measured 1.000× and `+pipeline` alone 1.000× after rounding. Together they measured **1.154×**. The first product can use the tape word as a register operand while the second consumes the low half in RAX. Adding coloring and trimming at this same register budget gave 1.159×. The selector chose a smaller five-register version.
+
+On `gcc_shuffle`, the [31-row trace](../bench/results/phase913-x64/probe-plans.csv) shows 194 frame accesses with the fixed starting schedule, 89 after global coalescing and 59 after splitting. Across all entries, splitting versus global coalescing measured 0.999× and saved 26 bytes. Trimming alone changed no code on those eleven already economical allocations. The schedule gate separately checks removal of an unnecessary save. All passes together at fixed budgets measured 1.020× and saved 209 bytes.
+
+| x86-64 probe | Instructions, 9.12 → 9.13 | Clang | Frame accesses, 9.12 → 9.13 | Clang |
+|---|---:|---:|---:|---:|
+| `mul_pair`, retry | 77 → 70 | 71 | 34 → 17 | 4 |
+| `gcc_shuffle`, 31 rows | 1,103 → 938 | 697 | 194 → 59 | 3 |
+| `mul_shuffle`, 31 rows | 791 → 697 | 668 | 65 → 17 | 3 |
+| `weighted`, 256 labels | 159 → 154 | 100 | 25 → 23 | 5 |
+| `spec_reuse`, recovery | 190 → 178 | 105 | 34 → 34 | 7 |
+
+The [instruction report](../bench/results/phase913-x64/comparison.html) compares both implementations on the same inputs. On the 31-row multiply shuffle, Kuno still executes 94 conditional branches to Clang's 79. Both touch the array 120 times. The [CPU models](../bench/results/phase913-x64/models.csv) disagree on the effect of this schedule. With aliasing allowed, the Skylake estimate falls from 537 to 411 cycles while the Zen 3 estimate rises from 297 to 412.
+
+### Reproduce Phase 9.13
+
+Use `python3 bench/report.py bench/results/phase913-m4` for the paired results, full-frame comparison and ablation from the [109,120 saved timings](../bench/results/phase913-m4/rounds.csv.gz). After `./scripts/check.sh`, the following commands repeat the run.
+
+```sh
+out=.lake/build/phase913
+mkdir -p "$out"
+python3 bench/schedules.py --phase913 > "$out/schedules.json"
+python3 bench/optimize.py --control phase912 --scratch --seed 131300 --rounds 32 \
+  --schedules "$out/schedules.json" --output "$out"
+python3 bench/report.py "$out"
+```
+
+Run the `trace_plans.py`, `assembly.py` and `cmp` commands from [Phase 9.12](#reproduce-phase-912) with that same `out`. Unicorn replay covered [34,497 input calls](../bench/results/phase913-x64/vector-plans.csv.gz) and [1,019 probes](../bench/results/phase913-x64/probe-plans.csv) across all 596 candidates. Replaying the [selection](../bench/results/phase913-m4/selection.json) reproduced the selected x86-64 object byte for byte.

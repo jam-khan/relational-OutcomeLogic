@@ -94,6 +94,12 @@ theorem Span.setCode {x : Slot g} {a : Expr 64 g}
     Go p i s P := by
   unfold Compiler.setCode at h
   split at h
+  · rename_i self
+    subst a
+    rw [h.empty]
+    simp only [Expr.eval, Store.put, Vector.set_getElem_self] at next
+    exact next s iv
+  split at h
   · rename_i dst src hr hs
     exact h.moveSource (direct_value hs iv) (next _ ((iv.counter (destination_eq hr)).2 _))
   · cases eq : Compiler.update pin opt x a <;> rw [eq] at h

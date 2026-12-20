@@ -259,21 +259,22 @@ def loop_policies(trees):
                 yield dict(entry=entry, name=name, steps=steps, scratch=scratch)
 
 
+def lower(steps, suffix):
+    result = []
+    if not any(cmd[0] == "defaults" for cmd in steps):
+        steps = [["defaults", "fast", "fast"], *steps]
+    for cmd in steps:
+        first = {"defaults": 1, "lower": 2}.get(cmd[0], len(cmd))
+        result.append(cmd[:first] + [mode + suffix for mode in cmd[first:]])
+    return result
+
+
 def instruction_policies(trees, recipes):
     """Ablate individual instruction choices on the previous winners, then
     vary loop allocations to make the new instructions available."""
     earlier = ROOT / "bench/results/phase911-m4"
     choices = json.loads((earlier / "selection.json").read_text())
     known = {(r["entry"], "sched_" + r["name"]): r["steps"] for r in recipes}
-
-    def lower(steps, suffix):
-        result = []
-        if not any(cmd[0] == "defaults" for cmd in steps):
-            steps = [["defaults", "fast", "fast"], *steps]
-        for cmd in steps:
-            first = {"defaults": 1, "lower": 2}.get(cmd[0], len(cmd))
-            result.append(cmd[:first] + [mode + suffix for mode in cmd[first:]])
-        return result
 
     all_passes = "+dest+inplace+flow+reuse"
     for entry, choice in choices.items():
@@ -314,6 +315,47 @@ def instruction_policies(trees, recipes):
                 yield dict(entry=entry, name=name, steps=steps, scratch=scratch)
 
 
+def allocation_policies(trees, recipes):
+    """Give each pass the same starting allocation. Also try budgets around
+    the peak live count, since two-result instructions can need an extra cell."""
+    earlier = ROOT / "bench/results/phase912-m4"
+    choices = json.loads((earlier / "selection.json").read_text())
+    known = {(r["entry"], "sched_" + r["name"]): r["steps"] for r in recipes}
+    for entry, choice in choices.items():
+        if choice in ("fast", "direct"):
+            base = [["defaults", choice, choice]]
+        elif choice.startswith("slot"):
+            base = [["pin", choice.removeprefix("slot")]]
+        else:
+            base = known[entry, choice]
+        both = lower(base, "+pressure+pipeline")
+        for key, steps in [("pressure", lower(base, "+pressure")),
+                           ("pipeline", lower(base, "+pipeline")), ("both", both)]:
+            yield dict(entry=entry, name="p913_" + key, steps=steps)
+        variants = {
+            "base": base, "pressure": lower(base, "+pressure"),
+            "pipeline": lower(base, "+pipeline"), "both": both,
+            "coalesce": base + [["coalesce"]],
+            "split": base + [["split"]],
+            "trim": base + [["split"], ["trim"]],
+            "global": both + [["coalesce"], ["trim"]],
+            "all": both + [["split"], ["trim"]],
+        }
+        peak = max(row["liveCount"] for row in trees[entry])
+        budget = [cmd for cmd in both if cmd[0] not in ("pin", "promote", "registers", "allocate")]
+        pins = [cmd for cmd in base if cmd[0] in ("pin", "promote")][:2]
+        for width in range(max(2, peak - 1), min(6, peak + 1) + 1):
+            setup = [["registers", str(width)], ["allocate"]]
+            mode = lower(budget, "+temps+fold+dest+inplace+stride+flow+reuse")
+            mode = [["+".join(dict.fromkeys(arg.split("+"))) for arg in cmd] for cmd in mode]
+            variants[f"live{width}"] = setup + mode + [["split"], ["trim"]]
+            if trees[entry][0]["stores"]:
+                variants[f"hot{width}"] = setup + pins + mode + [
+                    ["coalesce"], ["trim"]]
+        for key, steps in variants.items():
+            yield dict(entry=entry, name="p913_" + key + "_scratch", steps=steps, scratch=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
@@ -324,8 +366,10 @@ if __name__ == "__main__":
     parser.add_argument("--phase910c", action="store_true", help="also include private scratch-cell schedules")
     parser.add_argument("--phase911", action="store_true", help="include loop optimizations and controls")
     parser.add_argument("--phase912", action="store_true", help="include instruction selection and controls")
+    parser.add_argument("--phase913", action="store_true", help="include live-range and scheduling policies")
     args = parser.parse_args()
-    loops = args.phase911 or args.phase912
+    select = args.phase912 or args.phase913
+    loops = args.phase911 or select
     wide = args.phase910b or args.phase910c or loops
     if args.inspect:
         result = inspect(args.inspect)
@@ -343,6 +387,8 @@ if __name__ == "__main__":
                 result.extend(register_policies(trees, args.phase910c or loops))
             if loops:
                 result.extend(loop_policies(trees))
-            if args.phase912:
+            if select:
                 result.extend(instruction_policies(trees, result))
+            if args.phase913:
+                result.extend(allocation_policies(trees, result))
     print(json.dumps(result, indent=2))
