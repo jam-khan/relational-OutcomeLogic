@@ -2,7 +2,7 @@
 
 We froze the Kuno 9.14 compiler and added [ten sampling algorithms](../Kuno/Lang/Transfer.lean) with [independent C implementations](../bench/transfer.c). These workloads are separate from the [original eleven entries](kuno-schedules.md#phase-914f-results).
 
-**The broader compiler optimizations transferred to all ten entries.** The selected code ran 2.086× as fast as the baseline Kuno compiler on the geometric mean. The incremental gain over the 9.13 passes was 1.035×, concentrated in bootstrap resampling. Kuno took **1.896× Clang's time**. Reservoir sampling was the one win against Clang.
+**The broader compiler optimizations transferred to all ten entries.** The selected code ran 2.086× as fast as the baseline Kuno compiler on the geometric mean. The incremental gain over the 9.13 passes was 1.035×, concentrated in bootstrap resampling. Kuno took **1.896× Clang's time**. Reservoir sampling was the one win against Clang. The [compiler backlog](kuno-compiler-backlog.md) prioritizes experiments based on these results.
 
 ## Timing results
 

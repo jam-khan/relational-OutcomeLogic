@@ -1,5 +1,5 @@
 import Kuno.Lang.Programs
-import Kuno.Lang.Refill
+import Kuno.Lang.Observation
 
 /-!
 # A source transformation that preserves each tape
@@ -199,18 +199,20 @@ theorem rank_fused (s : State w pairSig) (h : Valid s.store) :
   obtain ⟨u, hu, eu⟩ := scan_spec true s h
   exact ⟨t, u, ht, hu, et.trans eu.symm⟩
 
+/-- All three supply policies preserve the joint result, including the cursor. -/
+theorem law_rank_fused (s : Store w pairSig) (h : Valid s) (u : Supply w) :
+    u.law (rank w).body s = u.law (fused w).body s := by
+  apply u.eq_of_replay (by rw [h.live]; rfl)
+  intro xs
+  obtain ⟨t, v, ht, hv, eq⟩ := rank_fused { store := s, tape := xs } h
+  rw [Supply.law, Supply.law, ht.tape_sem, hv.tape_sem, pushforward_pure, pushforward_pure, eq]
+
 theorem finite_rank_fused (s : Store w pairSig) (h : Valid s) (k : ℕ) :
-    finiteLaw (rank w).body s k = finiteLaw (fused w).body s k := by
-  unfold finiteLaw
-  apply Weight.bind_congr_on_support
-  intro xs _
-  obtain ⟨t, u, ht, hu, eq⟩ := rank_fused { store := s, tape := xs } h
-  rw [ht.tape_sem, hu.tape_sem, pushforward_pure, pushforward_pure, eq]
+    finiteLaw (rank w).body s k = finiteLaw (fused w).body s k :=
+  law_rank_fused s h (.finite k)
 
 theorem fresh_rank_fused (s : Store w pairSig) (h : Valid s) :
-    freshLaw (rank w).body s = freshLaw (fused w).body s := by
-  have hn : s.control.needs = false := by rw [h.live]; rfl
-  rw [fresh_eq_iSup _ s hn, fresh_eq_iSup (fused w).body s hn]
-  exact iSup_congr fun k => by rw [finite_rank_fused s h k]
+    freshLaw (rank w).body s = freshLaw (fused w).body s :=
+  law_rank_fused s h .fresh
 
 end Kuno.Lang.Programs.Pair

@@ -2,7 +2,7 @@
 
 The [sampler optimizations](#phase-914-sampler-optimizations) build on [register scheduling](#phase-913-register-allocation-and-scheduling), [instruction selection](#phase-912-instruction-selection), [loop optimizations](#phase-911-loop-optimizations) and [exit contracts](#phase-910b-and-910c). The [assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
 
-The [ten-entry transfer study](kuno-transfer.md) measures these passes on new algorithms with independent Clang baselines.
+The [ten-entry transfer study](kuno-transfer.md) measures these passes on new algorithms with independent Clang baselines. The [compiler backlog](kuno-compiler-backlog.md) lists the deferred experiments.
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
@@ -93,7 +93,7 @@ Paths are inspection results. Use the named cursors for edits. Unknown names, mi
 
 ## Changing the randomness contract
 
-[A sampling rule](../Kuno/Schedule/Law.lean) fixes the caller's observation and input conditions. `Rule.follow` chains compatible rules. `Rule.schedule` permits any exact schedule after a probabilistic change. `Rule.compiled` transfers the projected law to the answers implemented under Kraken, given a total target-tape specification.
+[A sampling rule](../Kuno/Schedule/Law.lean) fixes the caller's observation and input conditions. `Rule.equivalent` lifts a rule that preserves visible refill requests to an [observation contract for adaptive clients](kuno-observations.md). `Rule.follow` chains compatible rules. `Rule.schedule` permits any exact schedule after a probabilistic change. `Rule.compiled` transfers the projected law to the answers implemented under Kraken, given a total target-tape specification.
 
 `rankDivision` removes the division from a product-bound pair sampler under the existing positive, fitting bounds condition. Its observation includes the full result and cursor.
 

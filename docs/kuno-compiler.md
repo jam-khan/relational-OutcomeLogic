@@ -1,6 +1,6 @@
 # Kuno Phase 5 — From a sampler to x86-64
 
-[`compile`](../Kuno/Compiler/Emit.lean) translates a checked 64-bit [Kuno entry](kuno-language.md) into a Kraken x86-64 program. [`compile_decode`](../Kuno/Compiler/Decode.lean) proves that a caller recovers the source result from the return registers and final memory on each tape.
+[`compile`](../Kuno/Compiler/Emit.lean) translates a checked 64-bit [Kuno entry](kuno-language.md) into a Kraken x86-64 program. [`compile_decode`](../Kuno/Compiler/Decode.lean) proves that a caller recovers the source result from the return registers and final memory on each tape. See the [compiler backlog](kuno-compiler-backlog.md) for the next candidate optimizations.
 
 For example, shuffling `[1,2,3]` on the one-word tape `[1]` commits a swap and runs out of input. The caller must see `Prefix(2)`, cursor 1 and array `[3,2,1]`. Restarting from the original array would lose a committed write.
 

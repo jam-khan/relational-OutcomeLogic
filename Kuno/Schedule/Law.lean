@@ -33,6 +33,28 @@ structure Rule (source : Entry 64 g) (observe : Result 64 → β)
 
 variable {obs : Result 64 → β} {allowed : Store 64 g → ℕ → Prop}
 
+/-- View the result through a further public projection. -/
+def Rule.map {γ : Type} (r : Rule f obs allowed) (view : β → γ) :
+    Rule f (view ∘ obs) allowed where
+  target := r.target
+  law s k ok := by
+    have e := congrArg (pushforward view) (r.law s k ok)
+    rw [pushforward_pushforward, pushforward_pushforward] at e
+    exact e
+
+/-- Extend a finite-buffer rewrite to a contract for adaptive callers.
+Detecting requests allows passage to the fresh-input limit. -/
+theorem Rule.equivalent (r : Rule f obs allowed) (needs : β → Bool)
+    (detect : ∀ x, needs (obs x) = x.control.needs) :
+    (Contract.buffered obs allowed).Equivalent f.body r.target.body := by
+  intro s u ok
+  cases u with
+  | replay => exact False.elim ok
+  | finite k => exact r.law s k ok
+  | fresh =>
+    obtain ⟨live, start, valid⟩ := ok
+    exact fresh_of_finite live obs needs detect start fun k hk => r.law s k (valid k hk)
+
 /-- Chain two law rewrites only under the same observation and input contract. -/
 def Rule.follow (r : Rule f obs allowed) (next : Rule r.target obs allowed) :
     Rule f obs allowed where

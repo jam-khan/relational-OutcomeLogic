@@ -173,18 +173,9 @@ The proof averages a continuation over the unread suffix. A live read on a nonem
 
 `completed_mono` proves that these restricted laws increase with capacity. `fresh_eq_iSup` identifies their supremum with the fresh law from any initial store that is not already requesting input. Divergence is allowed. To claim an exact sampler one must still prove total mass one, fault freedom and the target output law. A chunked implementation additionally needs the resumption law and a provider that makes progress.
 
-A client can choose its next request from everything it has seen. For example, it can ask for a different bound after a particular sample. A one-call equality of output probabilities says too little about the second call. The proposed replacement criterion for a probabilistic contract $I$ is
+[Phase 10](kuno-observations.md) formalizes this replacement criterion for calls with independent random supplies. A client may randomize, stop early or choose the next store and capacity from its public history. `Contract.equivalent_iff_transcript` proves that equality of the projected laws on every permitted input is equivalent to equality of those history laws at every finite call bound.
 
-$$
-P \simeq_I Q
-\quad\Longleftrightarrow\quad
-\forall C \in \mathcal C_I,\ \forall j \in \mathbb N,\quad
-\operatorname{Law}_I(H_j(C,P)) = \operatorname{Law}_I(H_j(C,Q)).
-$$
-
-Here $C$ ranges over clients obeying the interface and its input assumptions. $H_j$ records visible requests and responses through at most $j$ calls, including any earlier stop and public memory changes. The two sides start from matching public inputs and the private state laws specified by $I$. If executions can diverge, compare the subprobabilities of completed prefixes. Require fault freedom separately.
-
-Hiding a returned register needs a wrapper that controls access to it. If the caller can read the remaining tape, include that suffix in the observation before averaging over tapes. Account for work separately unless the client observes it.
+A wrapper must enforce the projection. A client that reuses the unread suffix or carries private random state needs a separate argument about that state conditional on the visible history. The cursor is part of the full result even when a wrapper hides it and reports word consumption separately.
 
 ## 4. Two more programs that constrain the design
 
@@ -257,6 +248,7 @@ The byte-pair tutorial needs just a shift and masks. All examples fit the gramma
 | [Execution](../Kuno/Lang/Run.lean) | `Exec` is the inductive relation. `exec_iff_runSteps`, `Exec.eventually`, `Exec.deterministic` and `Exec.consumes` connect it to evaluation and the consumed prefix. |
 | [Interpretation](../Kuno/Lang/Semantics.lean) | `interpret` produces a normalized pRelOL command. `Exec.tape_sem` gives a point weight at the final state. `tape_sem_iff` and `tape_diverges` give the converse and the divergent case. |
 | [Input laws](../Kuno/Lang/Refill.lean) | `finiteLaw_of_exec` lifts a total operational specification to an iid tape law. `finite_completed`, `finite_exact` and `fresh_eq_iSup` relate that law to fresh sampling. |
+| [Observation contracts](../Kuno/Lang/Observation.lean) | `Supply.law` covers replay, finite and fresh input. `fresh_of_finite` transfers projected laws to fresh sampling. `Contract.equivalent_iff_transcript` covers adaptive clients. |
 | [Pair proof](../Kuno/Lang/Pair.lean) | `Pair.scan_spec`, `Pair.rank_fused`, `Pair.finite_rank_fused` and `Pair.fresh_rank_fused` verify a source rewrite. |
 
 Slots and buffer indices are finite. The checker validates lists of result and checkpoint fields against their declared arities. A call initializes vectors of slots and buffers, the cursor and the unread tape. `Entry.run` returns `none` for invalid input shape or insufficient evaluation depth. Use `start` and `runSteps` separately to distinguish them. Input exhaustion, faults and ordinary returns all produce an explicit result.
