@@ -10,6 +10,7 @@ That contract lets us replace the [streaming reservoir](../../Kuno/Samplers/Prog
 |---|---|---|---:|
 | Algorithm R | Positions 0 through *k* − 1 | If *x* < *k*, overwrite slot *x* with *i*. | *n* − *k* |
 | Floyd | Empty, starting at *i* = *n* − *k* | Add *x* if absent. On collision add *i*, which is always fresh. | *k* |
+| Partial Fisher–Yates | Identity array, starting at *i* = *n* − *k* | Swap positions *i* and *x*. Return the final *k* slots. | *k* |
 | Complement | Floyd on *n* − *k* omissions | Enumerate the unmarked positions in increasing order. | *n* − *k* |
 
 Each low-product rejection consumes another word. A collision costs no extra randomness. A full reservoir needs zero draws. For a zero-size output the original reservoir still walks the population. Floyd has the opposite costs at these endpoints.
@@ -31,15 +32,33 @@ All names below live in `Kuno.Subset` except the shared retry rule.
 | A rejected 64-bit draw retries in the same state. The limit of completed calls on increasingly long independent tapes recovers the ideal law. | [`Kuno.Logic.retry_limit`](../../Kuno/Rewrite.lean), [`limit`](../../Kuno/Samplers/Subset.lean) |
 | The final cursor counts accepted draws plus rejections. An exhausted tape retains the exact partial writes and the caller’s untouched suffix. | [`cursor`, `cursor_example`, `execute`, `invalid`](../../Kuno/Samplers/Subset.lean) |
 | Bitmap membership agrees with scanning the initialized prefix. Hiding the scratch suffix preserves the entire public result on **each** tape, including order and cursor. | [`Bits.MapOk.mark`, `Bits.execute`, `Bits.reject`](../../Kuno/Samplers/Bitmap.lean) |
+| Every partial shuffle preserves a permutation. On the same tape, the suffix is the complement of an Algorithm R reservoir of size *n* − *k*. | [`Partial.execute`, `Partial.fresh`](../../Kuno/Samplers/Selection.lean) |
+| The choice fits the budget. Any checked schedule of that entry returns its own per-tape answer and realizes the uniform set law under independent refill. | [`feasible`, `selected_compiled`, `invalid_selected`](../../Kuno/Samplers/Selection.lean) |
 | The fresh laws agree for every function of the completed set. Independently scheduled Kraken code returns the specified result on each finite tape, under the [compiler preconditions](../compiler.md#preconditions-and-trust). | [`replacement`, `compiled`, `complement`](../../Kuno/Samplers/Subset.lean), [`Bits.client`, `Bits.compiled`](../../Kuno/Samplers/Bitmap.lean) |
 
-The [bitmap entry](../../Kuno/Samplers/Bitmap.lean) takes one buffer containing *k* output words, 64 one-hot masks and ⌊*n*/64⌋ + 1 initially zero words. The extra space costs 1,032 bytes at 4,096 rows and 125,520 bytes at a million. Scan needs only the output. The population and total buffer length must fit in an unsigned 64-bit word. With a properly sized layout all three entries reject *k* > *n* before drawing or writing.
+The [bitmap entry](../../Kuno/Samplers/Bitmap.lean) takes one buffer containing *k* output words, 64 one-hot masks and ⌊*n*/64⌋ + 1 initially zero words. The extra space costs 1,032 bytes at 4,096 rows and 125,520 bytes at a million. Scan needs only the output. The population and total buffer length must fit in an unsigned 64-bit word. For *k* > *n*, the selector uses the reservoir’s rejection path, which consumes no words and leaves the output unchanged.
 
 A short tape returns `More(i)`. The wrapper keeps the random prefix, appends a word, clears the bitmap and reruns the entry from the beginning. Each attempt starts with the same population and size. The law never conditions on finishing with a particular short tape.
 
 The Lean proofs cover the sampler, the set-level complement law and a caller expressed as a function of the selected set. The Rust loop that enumerates the complement, the validation code and the pseudorandom generator are tested outside Lean. The distribution theorem assumes independent uniform words. The machine theorem concerns Kraken x86-64 semantics. The ARM64 translation is experimental.
 
+## Choosing with a memory budget
+
+[The selector](../../Kuno/Samplers/Selection.lean) accepts *n*, *k* and the number of additional 64-bit data words beyond the *k* output words. The random tape and fixed ABI frame are separate. It tries the following rules in order.
+
+1. For *k* greater than half the population, use the reservoir.
+2. Up to four positions, scan with Floyd.
+3. At *k* ≥ ⌊*n*/8⌋, use partial Fisher–Yates if *n* − *k* extra words fit.
+4. Use bitmap Floyd if 65 + ⌊*n*/64⌋ extra words fit and the total length fits in a word.
+5. Scan if *k* ≤ 128 and *k*² ≤ *n*. Otherwise use the reservoir.
+
+**Why the partial shuffle works.** Let *m* = *n* − *k*. At step *i* the untouched array slot *i* still contains *i*. If *x* < *m*, the swap places *i* in the prefix at *x*. Otherwise the prefix stays unchanged. These are exactly the two cases of Algorithm R on the first *m* slots. The array remains a permutation, so the suffix contains all and only the omitted positions. The argument tracks every rejection and partial array. Complementing the uniform prefix gives a uniform suffix set.
+
+For this entry the argument is *m* and the caller initializes all *n* words to the identity permutation before each attempt. A retry restores that permutation and replays the extended tape. The caller reads the suffix directly. The [selection experiment](../evaluation/selection.md) charges this initialization, checks the timed Rust dispatcher against Lean, and separates compiler effects from algorithm choice.
+
 ## Measurements
+
+The following earlier experiment used a fixed choice among three algorithms. The [four-algorithm comparison](../evaluation/selection.md) measures the workspace-aware selector separately.
 
 On the Apple M4 with the experimental ARM64 translation, Kuno beat the faster Rust API on **four of 11 inputs** with random generation included. The same four sparse inputs won when the caller also counted correct predictions. Two retained a lead when allocating all buffers on each call. These are development workloads. Native x86-64 performance remains unmeasured.
 

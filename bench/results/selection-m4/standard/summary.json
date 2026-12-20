@@ -1,0 +1,2819 @@
+{
+  "64x1": {
+    "selected": "Scan",
+    "isolated_dispatch_ns": 0.6815185546875,
+    "words_per_call": {
+      "Stream": 63.0,
+      "Index": 1.0,
+      "Reservoir": 63.0,
+      "Bitmap": 1.0,
+      "Partial": 1.0,
+      "Scan": 1.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 82.53955078125,
+        "Index": 21.8095703125,
+        "Tight": 10.986328125,
+        "Table": 11.0478515625,
+        "Dispatch": 11.23046875,
+        "Reservoir": 97.16796875,
+        "ReservoirPlain": 125.44775390625,
+        "Bitmap": 12.20703125,
+        "BitmapPlain": 15.8896484375,
+        "Partial": 15.0966796875,
+        "PartialPlain": 15.70654296875,
+        "Scan": 10.3349609375,
+        "ScanPlain": 10.45751953125
+      },
+      "rust": "Index",
+      "vs_rust": 1.9560409741143971,
+      "ci95": [
+        1.942251875441674,
+        1.9639128380955058
+      ],
+      "batch_ratios": [
+        1.9657756039353778,
+        1.9351009444588858,
+        1.9610666666666667
+      ],
+      "vs_stream": 7.348545537324252,
+      "vs_index": 1.9560409741143971,
+      "schedule_only": 1.2879381500299107,
+      "algorithm_only": 11.988140833577013,
+      "combined": 12.18483700941021,
+      "with_dispatch": 11.16488322163327,
+      "selected_schedule": 1.003936634414722,
+      "vs_scheduled_reservoir": 8.685516713204816,
+      "dispatch_ns": 0.7333984375,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.9333327359916743,
+      "budgets_vs_rust": {
+        "Tight": 1.9670449950903945,
+        "Table": 1.9668042054384132,
+        "Dispatch": 1.9560409741143971
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 95.5810546875,
+        "Index": 21.8505859375,
+        "Tight": 11.921875,
+        "Table": 13.224609375,
+        "Dispatch": 12.89892578125,
+        "Reservoir": 133.4228515625,
+        "ReservoirPlain": 160.54248046875,
+        "Bitmap": 13.712890625,
+        "BitmapPlain": 18.83935546875,
+        "Partial": 16.8056640625,
+        "PartialPlain": 19.81591796875,
+        "Scan": 12.7763671875,
+        "ScanPlain": 11.8203125
+      },
+      "rust": "Index",
+      "vs_rust": 1.6854497354497355,
+      "ci95": [
+        1.6487851590498606,
+        1.7132353213129912
+      ],
+      "batch_ratios": [
+        1.738399419809366,
+        1.6513240855412181,
+        1.6883768554612857
+      ],
+      "vs_stream": 7.334935897435898,
+      "vs_index": 1.6854497354497355,
+      "schedule_only": 1.20448307410796,
+      "algorithm_only": 13.62013576005451,
+      "combined": 12.708063531102956,
+      "with_dispatch": 12.434933333333333,
+      "selected_schedule": 0.9310262168280607,
+      "vs_scheduled_reservoir": 10.385599263860133,
+      "dispatch_ns": -0.3662109375,
+      "best_measured": "Scan",
+      "vs_best_measured": 1.0290732139152086,
+      "budgets_vs_rust": {
+        "Tight": 1.7870739972888925,
+        "Table": 1.6422363269180025,
+        "Dispatch": 1.6854497354497355
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 114.74609375,
+        "Index": 24.658203125,
+        "Tight": 53.8740234375,
+        "Table": 53.01904296875,
+        "Dispatch": 53.5888671875,
+        "Reservoir": 174.3974609375,
+        "ReservoirPlain": 201.02978515625,
+        "Bitmap": 62.80517578125,
+        "BitmapPlain": 64.65673828125,
+        "Partial": 56.478515625,
+        "PartialPlain": 58.89892578125,
+        "Scan": 52.44921875,
+        "ScanPlain": 52.44970703125
+      },
+      "rust": "Index",
+      "vs_rust": 0.47356043861752206,
+      "ci95": [
+        0.4680562737371396,
+        0.48363570592192134
+      ],
+      "batch_ratios": [
+        0.46772318196548596,
+        0.47260359473183705,
+        0.48671201545166387
+      ],
+      "vs_stream": 2.1700141341239014,
+      "vs_index": 0.47356043861752206,
+      "schedule_only": 1.151981155739908,
+      "algorithm_only": 3.866697556992645,
+      "combined": 3.885972724159088,
+      "with_dispatch": 3.76344320808209,
+      "selected_schedule": 1.0,
+      "vs_scheduled_reservoir": 3.268448289937269,
+      "dispatch_ns": 1.09912109375,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.9789592248296124,
+      "budgets_vs_rust": {
+        "Tight": 0.47404063205417607,
+        "Table": 0.47954500092057606,
+        "Dispatch": 0.47356043861752206
+      }
+    }
+  },
+  "64x16": {
+    "selected": "Partial",
+    "isolated_dispatch_ns": 0.932037353515625,
+    "words_per_call": {
+      "Stream": 48.0,
+      "Index": 16.0,
+      "Reservoir": 48.0,
+      "Bitmap": 16.0,
+      "Partial": 16.0,
+      "Scan": 16.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 158.79296875,
+        "Index": 41.40185546875,
+        "Tight": 148.41650390625,
+        "Table": 35.76611328125,
+        "Dispatch": 35.5224609375,
+        "Reservoir": 148.640625,
+        "ReservoirPlain": 203.18603515625,
+        "Bitmap": 63.63916015625,
+        "BitmapPlain": 112.95556640625,
+        "Partial": 34.36279296875,
+        "PartialPlain": 53.18212890625,
+        "Scan": 136.373046875,
+        "ScanPlain": 210.91748046875
+      },
+      "rust": "Index",
+      "vs_rust": 1.165902961865954,
+      "ci95": [
+        1.153061224489796,
+        1.1848723638194925
+      ],
+      "batch_ratios": [
+        1.16723814022698,
+        1.191139073224084,
+        1.135060999980144
+      ],
+      "vs_stream": 4.486679253338609,
+      "vs_index": 1.165902961865954,
+      "schedule_only": 1.3453668797519343,
+      "algorithm_only": 3.8817104881805684,
+      "combined": 5.8112843449506,
+      "with_dispatch": 5.7077076547397505,
+      "selected_schedule": 1.5357247063899413,
+      "vs_scheduled_reservoir": 4.232658944098294,
+      "dispatch_ns": 1.01708984375,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9711858843123797,
+      "budgets_vs_rust": {
+        "Tight": 0.2780219405655424,
+        "Table": 1.1615708771026036,
+        "Dispatch": 1.165902961865954
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 159.3017578125,
+        "Index": 44.84033203125,
+        "Tight": 176.412109375,
+        "Table": 44.5556640625,
+        "Dispatch": 44.373046875,
+        "Reservoir": 172.54638671875,
+        "ReservoirPlain": 228.25146484375,
+        "Bitmap": 69.4580078125,
+        "BitmapPlain": 119.91357421875,
+        "Partial": 42.86669921875,
+        "PartialPlain": 60.2822265625,
+        "Scan": 143.33056640625,
+        "ScanPlain": 219.3203125
+      },
+      "rust": "Index",
+      "vs_rust": 1.011918022392297,
+      "ci95": [
+        0.9982447571434815,
+        1.0256610523017833
+      ],
+      "batch_ratios": [
+        1.020708160332678,
+        1.0198360655737706,
+        0.9832453880218956
+      ],
+      "vs_stream": 3.588984772898371,
+      "vs_index": 1.011918022392297,
+      "schedule_only": 1.3031272634930255,
+      "algorithm_only": 3.8248909327409395,
+      "combined": 5.36848519429291,
+      "with_dispatch": 5.134516221458826,
+      "selected_schedule": 1.4108185956796198,
+      "vs_scheduled_reservoir": 3.9033083839985694,
+      "dispatch_ns": 2.03466796875,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9548729968429467,
+      "budgets_vs_rust": {
+        "Tight": 0.25636982879337444,
+        "Table": 0.9995326870492324,
+        "Dispatch": 1.011918022392297
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 178.60888671875,
+        "Index": 46.6513671875,
+        "Tight": 211.4462890625,
+        "Table": 85.3681640625,
+        "Dispatch": 85.12353515625,
+        "Reservoir": 211.6904296875,
+        "ReservoirPlain": 268.208984375,
+        "Bitmap": 118.46923828125,
+        "BitmapPlain": 173.60400390625,
+        "Partial": 84.1064453125,
+        "PartialPlain": 100.15869140625,
+        "Scan": 185.3232421875,
+        "ScanPlain": 258.19921875
+      },
+      "rust": "Index",
+      "vs_rust": 0.5490138966398248,
+      "ci95": [
+        0.5461200585651538,
+        0.5552857278241091
+      ],
+      "batch_ratios": [
+        0.5364948991127013,
+        0.5622781515386368,
+        0.5493761671220372
+      ],
+      "vs_stream": 2.095122184029747,
+      "vs_index": 0.5490138966398248,
+      "schedule_only": 1.2634436982655313,
+      "algorithm_only": 2.7082220702268507,
+      "combined": 3.1982576608244297,
+      "with_dispatch": 3.1687573436282452,
+      "selected_schedule": 1.193225069069027,
+      "vs_scheduled_reservoir": 2.4977420379550193,
+      "dispatch_ns": 0.833984375,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9903753211327679,
+      "budgets_vs_rust": {
+        "Tight": 0.21873257848989355,
+        "Table": 0.550423008695543,
+        "Dispatch": 0.5490138966398248
+      }
+    }
+  },
+  "64x63": {
+    "selected": "Reservoir",
+    "isolated_dispatch_ns": 0.57855224609375,
+    "words_per_call": {
+      "Stream": 1.0,
+      "Index": 63.0,
+      "Reservoir": 1.0,
+      "Bitmap": 63.0,
+      "Partial": 63.0,
+      "Scan": 63.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 10.604373757455269,
+        "Index": 110.87574552683897,
+        "Tight": 31.146123260437378,
+        "Table": 31.147117296222664,
+        "Dispatch": 31.06361829025845,
+        "Reservoir": 31.312127236580515,
+        "ReservoirPlain": 60.014910536779325,
+        "Bitmap": 233.26739562624255,
+        "BitmapPlain": 497.0178926441352,
+        "Partial": 101.26739562624255,
+        "PartialPlain": 160.90854870775348,
+        "Scan": 1203.5705765407556,
+        "ScanPlain": 2719.5159045725645
+      },
+      "rust": "Stream",
+      "vs_rust": 0.3387012278280156,
+      "ci95": [
+        0.3333333333333333,
+        0.36578092200968804
+      ],
+      "batch_ratios": [
+        0.3688221051132317,
+        0.3316014102802004,
+        0.3333333333333333
+      ],
+      "vs_stream": 0.3387012278280156,
+      "vs_index": 3.6213630262656133,
+      "schedule_only": 1.9105895914204358,
+      "algorithm_only": 1.0,
+      "combined": 1.9105895914204358,
+      "with_dispatch": 1.9886478913176955,
+      "selected_schedule": 1.9105895914204358,
+      "vs_scheduled_reservoir": 1.011968,
+      "dispatch_ns": -0.37176938369781354,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 1.011968,
+      "budgets_vs_rust": {
+        "Tight": 0.338688,
+        "Table": 0.3395187472149723,
+        "Dispatch": 0.3387012278280156
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 10.76938369781312,
+        "Index": 117.79324055666004,
+        "Tight": 32.47117296222664,
+        "Table": 32.388667992047715,
+        "Dispatch": 33.133200795228625,
+        "Reservoir": 32.72166998011929,
+        "ReservoirPlain": 62.29324055666004,
+        "Bitmap": 268.2236580516899,
+        "BitmapPlain": 536.4880715705765,
+        "Partial": 135.6441351888668,
+        "PartialPlain": 204.89562624254472,
+        "Scan": 1241.3846918489066,
+        "ScanPlain": 2738.0715705765406
+      },
+      "rust": "Stream",
+      "vs_rust": 0.34493853314074785,
+      "ci95": [
+        0.3267297103184103,
+        0.358282815786218
+      ],
+      "batch_ratios": [
+        0.3729542168152892,
+        0.3221492537313433,
+        0.32218803713651556
+      ],
+      "vs_stream": 0.34493853314074785,
+      "vs_index": 3.5588660777635486,
+      "schedule_only": 1.8861040223599463,
+      "algorithm_only": 1.0,
+      "combined": 1.8861040223599463,
+      "with_dispatch": 1.8988795870272694,
+      "selected_schedule": 1.8861040223599463,
+      "vs_scheduled_reservoir": 1.009964988784843,
+      "dispatch_ns": -0.33001988071570665,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 1.009964988784843,
+      "budgets_vs_rust": {
+        "Tight": 0.3385408603646465,
+        "Table": 0.338974228394306,
+        "Dispatch": 0.34493853314074785
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 35.288270377733596,
+        "Index": 122.96918489065607,
+        "Tight": 76.4572564612326,
+        "Table": 76.04373757455268,
+        "Dispatch": 77.65805168986083,
+        "Reservoir": 75.25745526838966,
+        "ReservoirPlain": 100.23260437375745,
+        "Bitmap": 326.1679920477137,
+        "BitmapPlain": 597.3320079522863,
+        "Partial": 178.47017892644135,
+        "PartialPlain": 247.34990059642146,
+        "Scan": 1282.1819085487077,
+        "ScanPlain": 2768.9294234592444
+      },
+      "rust": "Stream",
+      "vs_rust": 0.45704868881496524,
+      "ci95": [
+        0.4517378962890145,
+        0.45951089640181114
+      ],
+      "batch_ratios": [
+        0.4524624634723091,
+        0.452059553542054,
+        0.4684931274825038
+      ],
+      "vs_stream": 0.45704868881496524,
+      "vs_index": 1.58915811467386,
+      "schedule_only": 1.338237501662253,
+      "algorithm_only": 1.0,
+      "combined": 1.338237501662253,
+      "with_dispatch": 1.2906475249845608,
+      "selected_schedule": 1.338237501662253,
+      "vs_scheduled_reservoir": 0.975564552985251,
+      "dispatch_ns": 1.863817097415506,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.975564552985251,
+      "budgets_vs_rust": {
+        "Tight": 0.4624230976593487,
+        "Table": 0.463610279830993,
+        "Dispatch": 0.45704868881496524
+      }
+    }
+  },
+  "4096x32": {
+    "selected": "Bitmap",
+    "isolated_dispatch_ns": 1.17236328125,
+    "words_per_call": {
+      "Stream": 4064.0022135416666,
+      "Index": 32.0,
+      "Reservoir": 4064.0,
+      "Bitmap": 32.0,
+      "Partial": 32.0,
+      "Scan": 32.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 3986.98046875,
+        "Index": 223.3046875,
+        "Tight": 492.0234375,
+        "Table": 101.234375,
+        "Dispatch": 101.234375,
+        "Reservoir": 4813.48046875,
+        "ReservoirPlain": 6697.1015625,
+        "Bitmap": 100.90625,
+        "BitmapPlain": 208.82421875,
+        "Partial": 423.17578125,
+        "PartialPlain": 471.67578125,
+        "Scan": 495.28515625,
+        "ScanPlain": 996.09375
+      },
+      "rust": "Index",
+      "vs_rust": 2.194252184504207,
+      "ci95": [
+        2.1624418779061045,
+        2.215847619047619
+      ],
+      "batch_ratios": [
+        2.173869065928441,
+        2.2110330650015046,
+        2.210368932038835
+      ],
+      "vs_stream": 39.32143320947884,
+      "vs_index": 2.194252184504207,
+      "schedule_only": 1.3965903546936387,
+      "algorithm_only": 31.832044587472105,
+      "combined": 65.91111382339344,
+      "with_dispatch": 65.8647320892652,
+      "selected_schedule": 2.071254062706615,
+      "vs_scheduled_reservoir": 47.51982505046621,
+      "dispatch_ns": 0.328125,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9967536150374785,
+      "budgets_vs_rust": {
+        "Tight": 0.4493612351159778,
+        "Table": 2.201242379813257,
+        "Dispatch": 2.194252184504207
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 4868.65234375,
+        "Index": 331.87109375,
+        "Tight": 507.6484375,
+        "Table": 118.48828125,
+        "Dispatch": 118.98046875,
+        "Reservoir": 7685.54296875,
+        "ReservoirPlain": 9570.9609375,
+        "Bitmap": 118.1640625,
+        "BitmapPlain": 225.421875,
+        "Partial": 435.7109375,
+        "PartialPlain": 482.9140625,
+        "Scan": 511.5546875,
+        "ScanPlain": 1019.37109375
+      },
+      "rust": "Index",
+      "vs_rust": 2.792983880099098,
+      "ci95": [
+        2.764074564258335,
+        2.8505301645360777
+      ],
+      "batch_ratios": [
+        2.771617866826362,
+        2.8348994859329473,
+        2.834516491609839
+      ],
+      "vs_stream": 40.96890812031701,
+      "vs_index": 2.792983880099098,
+      "schedule_only": 1.2497269477016966,
+      "algorithm_only": 42.28822274135692,
+      "combined": 81.08406611570248,
+      "with_dispatch": 80.5386102646448,
+      "selected_schedule": 1.9131650962200748,
+      "vs_scheduled_reservoir": 64.69106481835485,
+      "dispatch_ns": 0.6484375,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9945496177692688,
+      "budgets_vs_rust": {
+        "Tight": 0.6586833023196412,
+        "Table": 2.8039392772776393,
+        "Dispatch": 2.792983880099098
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 4891.765625,
+        "Index": 338.8671875,
+        "Tight": 556.31640625,
+        "Table": 196.12890625,
+        "Dispatch": 196.94140625,
+        "Reservoir": 7707.84375,
+        "ReservoirPlain": 9624.1875,
+        "Bitmap": 195.80078125,
+        "BitmapPlain": 285.484375,
+        "Partial": 754.71875,
+        "PartialPlain": 792.8046875,
+        "Scan": 553.7109375,
+        "ScanPlain": 1067.875
+      },
+      "rust": "Index",
+      "vs_rust": 1.7202014270089276,
+      "ci95": [
+        1.7054802653855226,
+        1.7442465182660762
+      ],
+      "batch_ratios": [
+        1.7198718487061933,
+        1.7366134847238235,
+        1.706372067421225
+      ],
+      "vs_stream": 24.954467538963,
+      "vs_index": 1.7202014270089276,
+      "schedule_only": 1.2482535597415918,
+      "algorithm_only": 33.94999042521211,
+      "combined": 49.32855113594589,
+      "with_dispatch": 48.83615308810282,
+      "selected_schedule": 1.4558895055352346,
+      "vs_scheduled_reservoir": 39.39858970991995,
+      "dispatch_ns": 0.9765625,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9951258654126118,
+      "budgets_vs_rust": {
+        "Tight": 0.5993820219911864,
+        "Table": 1.7399122683171557,
+        "Dispatch": 1.7202014270089276
+      }
+    }
+  },
+  "4096x512": {
+    "selected": "Partial",
+    "isolated_dispatch_ns": 1.066864013671875,
+    "words_per_call": {
+      "Stream": 3584.002380952381,
+      "Index": 512.0,
+      "Reservoir": 3584.0,
+      "Bitmap": 512.0,
+      "Partial": 512.0,
+      "Scan": 512.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 9116.071428571428,
+        "Index": 654.7142857142857,
+        "Tight": 7169.714285714286,
+        "Table": 1526.7857142857142,
+        "Dispatch": 1232.142857142857,
+        "Reservoir": 7092.285714285714,
+        "ReservoirPlain": 10241.071428571428,
+        "Bitmap": 1636.9285714285716,
+        "BitmapPlain": 3235.1428571428573,
+        "Partial": 1223.2142857142858,
+        "PartialPlain": 1824.4285714285716,
+        "Scan": 96125.0,
+        "ScanPlain": 238288.7142857143
+      },
+      "rust": "Index",
+      "vs_rust": 0.5324978203179476,
+      "ci95": [
+        0.5288755537309884,
+        0.5352924126172208
+      ],
+      "batch_ratios": [
+        0.5338869464833138,
+        0.5337975895987985,
+        0.5288067810375933
+      ],
+      "vs_stream": 7.4269717499023375,
+      "vs_index": 0.5324978203179476,
+      "schedule_only": 1.404314791782158,
+      "algorithm_only": 5.823671338751725,
+      "combined": 8.406512874286381,
+      "with_dispatch": 8.347285198408926,
+      "selected_schedule": 1.4823177730471098,
+      "vs_scheduled_reservoir": 5.870503943478839,
+      "dispatch_ns": 0.0,
+      "best_measured": "Partial",
+      "vs_best_measured": 1.0,
+      "budgets_vs_rust": {
+        "Tight": 0.0908804103786653,
+        "Table": 0.4265861177132332,
+        "Dispatch": 0.5324978203179476
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 9160.714285714286,
+        "Index": 767.8571428571429,
+        "Tight": 9425.642857142857,
+        "Table": 2101.1428571428573,
+        "Dispatch": 1675.6428571428573,
+        "Reservoir": 9401.714285714286,
+        "ReservoirPlain": 12517.857142857143,
+        "Bitmap": 2077.357142857143,
+        "BitmapPlain": 3782.714285714286,
+        "Partial": 1663.6428571428573,
+        "PartialPlain": 2303.5714285714284,
+        "Scan": 96425.64285714287,
+        "ScanPlain": 238657.7142857143
+      },
+      "rust": "Index",
+      "vs_rust": 0.457186937516071,
+      "ci95": [
+        0.45360096883512324,
+        0.46070112282506215
+      ],
+      "batch_ratios": [
+        0.457969812844057,
+        0.4607406137493571,
+        0.45281687661200165
+      ],
+      "vs_stream": 5.487853618264326,
+      "vs_index": 0.457186937516071,
+      "schedule_only": 1.3162558419391943,
+      "algorithm_only": 5.53287268130056,
+      "combined": 8.341704774166557,
+      "with_dispatch": 7.660403143149983,
+      "selected_schedule": 1.3889313599582758,
+      "vs_scheduled_reservoir": 5.669530288687303,
+      "dispatch_ns": 12.0,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9928886898096305,
+      "budgets_vs_rust": {
+        "Tight": 0.08226376607671626,
+        "Table": 0.36702692609833815,
+        "Dispatch": 0.457186937516071
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 9306.5,
+        "Index": 767.8571428571429,
+        "Tight": 9619.071428571428,
+        "Table": 2235.1428571428573,
+        "Dispatch": 2142.8571428571427,
+        "Reservoir": 9529.785714285714,
+        "ReservoirPlain": 12818.428571428572,
+        "Bitmap": 2226.1428571428573,
+        "BitmapPlain": 3842.285714285714,
+        "Partial": 2041.6428571428573,
+        "PartialPlain": 2651.785714285714,
+        "Scan": 96535.78571428571,
+        "ScanPlain": 238809.57142857142
+      },
+      "rust": "Index",
+      "vs_rust": 0.3586341463414634,
+      "ci95": [
+        0.35342078481175615,
+        0.36286341195831046
+      ],
+      "batch_ratios": [
+        0.36042431326709523,
+        0.3559057952430741,
+        0.3586500498504487
+      ],
+      "vs_stream": 4.266936465568543,
+      "vs_index": 0.3586341463414634,
+      "schedule_only": 1.3392027819099785,
+      "algorithm_only": 4.864376334192124,
+      "combined": 6.117409025065682,
+      "with_dispatch": 5.947738978931174,
+      "selected_schedule": 1.2977069947259263,
+      "vs_scheduled_reservoir": 4.472077857086335,
+      "dispatch_ns": 95.21428571428567,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9549398878131331,
+      "budgets_vs_rust": {
+        "Tight": 0.07982665784329712,
+        "Table": 0.3440650406504065,
+        "Dispatch": 0.3586341463414634
+      }
+    }
+  },
+  "4096x2048": {
+    "selected": "Partial",
+    "isolated_dispatch_ns": 0.92828369140625,
+    "words_per_call": {
+      "Stream": 2048.0020833333333,
+      "Index": 2048.001041666667,
+      "Reservoir": 2048.0,
+      "Bitmap": 2048.0,
+      "Partial": 2048.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 5779.9375,
+        "Index": 1802.0625,
+        "Tight": 5183.59375,
+        "Table": 8990.90625,
+        "Dispatch": 3130.25,
+        "Reservoir": 5045.5625,
+        "ReservoirPlain": 7740.875,
+        "Bitmap": 8815.125,
+        "BitmapPlain": 17186.21875,
+        "Partial": 3127.625,
+        "PartialPlain": 5029.96875
+      },
+      "rust": "Index",
+      "vs_rust": 0.5739230968564993,
+      "ci95": [
+        0.5648436284425081,
+        0.5770210725674232
+      ],
+      "batch_ratios": [
+        0.5726730031426726,
+        0.572675125527154,
+        0.5782091795949267
+      ],
+      "vs_stream": 1.8532828584784884,
+      "vs_index": 0.5739230968564993,
+      "schedule_only": 1.5115806632935909,
+      "algorithm_only": 1.5642658784560144,
+      "combined": 2.4751705904373686,
+      "with_dispatch": 2.4958410443722943,
+      "selected_schedule": 1.6080060034935642,
+      "vs_scheduled_reservoir": 1.614176373579621,
+      "dispatch_ns": 2.625,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9991547303906061,
+      "budgets_vs_rust": {
+        "Tight": 0.34615644686617264,
+        "Table": 0.19890799586925123,
+        "Dispatch": 0.5739230968564993
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 5842.4375,
+        "Index": 2179.6875,
+        "Tight": 6757.78125,
+        "Table": 10453.125,
+        "Dispatch": 4570.3125,
+        "Reservoir": 6673.15625,
+        "ReservoirPlain": 9291.6875,
+        "Bitmap": 10356.78125,
+        "BitmapPlain": 18733.0625,
+        "Partial": 4570.3125,
+        "PartialPlain": 6445.3125
+      },
+      "rust": "Index",
+      "vs_rust": 0.4770601181585953,
+      "ci95": [
+        0.46881646082925654,
+        0.47763464217186147
+      ],
+      "batch_ratios": [
+        0.4762557508958515,
+        0.4774684427107554,
+        0.47733108975976046
+      ],
+      "vs_stream": 1.2847702035931687,
+      "vs_index": 0.4770601181585953,
+      "schedule_only": 1.3958608110101287,
+      "algorithm_only": 1.4408088682743585,
+      "combined": 2.040429427379598,
+      "with_dispatch": 2.0506944494032444,
+      "selected_schedule": 1.4103171229084104,
+      "vs_scheduled_reservoir": 1.4718967045976177,
+      "dispatch_ns": 0.0,
+      "best_measured": "Partial",
+      "vs_best_measured": 1.0,
+      "budgets_vs_rust": {
+        "Tight": 0.31999999999999995,
+        "Table": 0.20684003754580094,
+        "Dispatch": 0.4770601181585953
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 5972.65625,
+        "Index": 2178.40625,
+        "Tight": 6697.9375,
+        "Table": 10661.46875,
+        "Dispatch": 4871.09375,
+        "Reservoir": 6658.84375,
+        "ReservoirPlain": 9388.03125,
+        "Bitmap": 10645.84375,
+        "BitmapPlain": 18874.96875,
+        "Partial": 4859.375,
+        "PartialPlain": 6743.46875
+      },
+      "rust": "Index",
+      "vs_rust": 0.4463646282437364,
+      "ci95": [
+        0.4455632312829794,
+        0.4477651318147867
+      ],
+      "batch_ratios": [
+        0.4472250901781927,
+        0.4452442990415335,
+        0.44688123871732144
+      ],
+      "vs_stream": 1.2335703330899752,
+      "vs_index": 0.4463646282437364,
+      "schedule_only": 1.406938207275588,
+      "algorithm_only": 1.38922052809962,
+      "combined": 1.9385182224142898,
+      "with_dispatch": 1.9163041629563922,
+      "selected_schedule": 1.3888545604217875,
+      "vs_scheduled_reservoir": 1.3671361309452308,
+      "dispatch_ns": 18.21875,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9962229557541871,
+      "budgets_vs_rust": {
+        "Tight": 0.3250201886163623,
+        "Table": 0.2031379529433121,
+        "Dispatch": 0.4463646282437364
+      }
+    }
+  },
+  "4096x4064": {
+    "selected": "Reservoir",
+    "isolated_dispatch_ns": 0.6256103515625,
+    "words_per_call": {
+      "Stream": 32.0,
+      "Index": 4064.001041666667,
+      "Reservoir": 32.0,
+      "Bitmap": 4064.0,
+      "Partial": 4064.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 791.65625,
+        "Index": 3191.375,
+        "Tight": 1350.25,
+        "Table": 1359.375,
+        "Dispatch": 1346.34375,
+        "Reservoir": 1337.25,
+        "ReservoirPlain": 2924.46875,
+        "Bitmap": 12427.09375,
+        "BitmapPlain": 28337.21875,
+        "Partial": 5625.0,
+        "PartialPlain": 9363.28125
+      },
+      "rust": "Stream",
+      "vs_rust": 0.5943563255966002,
+      "ci95": [
+        0.5859986393577604,
+        0.6052063475196146
+      ],
+      "batch_ratios": [
+        0.5834041420055083,
+        0.5841267222587976,
+        0.6147530540011773
+      ],
+      "vs_stream": 0.5943563255966002,
+      "vs_index": 2.373727823924853,
+      "schedule_only": 2.1858134279994266,
+      "algorithm_only": 1.0,
+      "combined": 2.1858134279994266,
+      "with_dispatch": 2.1591132809246414,
+      "selected_schedule": 2.1858134279994266,
+      "vs_scheduled_reservoir": 0.9963093922651933,
+      "dispatch_ns": 5.1875,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.9963093922651933,
+      "budgets_vs_rust": {
+        "Tight": 0.596497078929048,
+        "Table": 0.5892256667741489,
+        "Dispatch": 0.5943563255966002
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 802.0625,
+        "Index": 3970.03125,
+        "Tight": 1364.59375,
+        "Table": 1371.125,
+        "Dispatch": 1369.8125,
+        "Reservoir": 1371.09375,
+        "ReservoirPlain": 3313.78125,
+        "Bitmap": 15273.4375,
+        "BitmapPlain": 31069.0,
+        "Partial": 8484.375,
+        "PartialPlain": 12154.9375
+      },
+      "rust": "Stream",
+      "vs_rust": 0.5902540164883461,
+      "ci95": [
+        0.5791284916201117,
+        0.5994808828114193
+      ],
+      "batch_ratios": [
+        0.568041355295968,
+        0.5968677348451378,
+        0.6024253619136897
+      ],
+      "vs_stream": 0.5902540164883461,
+      "vs_index": 2.912867407370701,
+      "schedule_only": 2.4539536697933295,
+      "algorithm_only": 1.0,
+      "combined": 2.4539536697933295,
+      "with_dispatch": 2.5013428291979123,
+      "selected_schedule": 2.4539536697933295,
+      "vs_scheduled_reservoir": 1.0,
+      "dispatch_ns": 0.0,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 1.0,
+      "budgets_vs_rust": {
+        "Tight": 0.5871473208142255,
+        "Table": 0.5860072171956996,
+        "Dispatch": 0.5902540164883461
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 966.15625,
+        "Index": 3974.0,
+        "Tight": 1736.96875,
+        "Table": 1727.84375,
+        "Dispatch": 1790.34375,
+        "Reservoir": 1808.59375,
+        "ReservoirPlain": 3153.625,
+        "Bitmap": 16384.125,
+        "BitmapPlain": 32492.1875,
+        "Partial": 8779.96875,
+        "PartialPlain": 12498.6875
+      },
+      "rust": "Stream",
+      "vs_rust": 0.5302395347323192,
+      "ci95": [
+        0.5080607325508697,
+        0.5990513892895397
+      ],
+      "batch_ratios": [
+        0.49922262581396004,
+        0.5648753782309893,
+        0.5212121206635453
+      ],
+      "vs_stream": 0.5302395347323192,
+      "vs_index": 2.1847150045801955,
+      "schedule_only": 1.7995249162046185,
+      "algorithm_only": 1.0,
+      "combined": 1.7995249162046185,
+      "with_dispatch": 1.7785701736744752,
+      "selected_schedule": 1.7995249162046185,
+      "vs_scheduled_reservoir": 0.99620759436038,
+      "dispatch_ns": 6.46875,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.99620759436038,
+      "budgets_vs_rust": {
+        "Tight": 0.5532580227710362,
+        "Table": 0.5560027012995505,
+        "Dispatch": 0.5302395347323192
+      }
+    }
+  },
+  "65536x64": {
+    "selected": "Bitmap",
+    "isolated_dispatch_ns": 1.16729736328125,
+    "words_per_call": {
+      "Stream": 65472.523697916666,
+      "Index": 64.00208333333333,
+      "Reservoir": 65472.0,
+      "Bitmap": 64.0,
+      "Partial": 64.0,
+      "Scan": 64.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 51666.984375,
+        "Index": 837.234375,
+        "Tight": 1827.46875,
+        "Table": 260.40625,
+        "Dispatch": 256.515625,
+        "Reservoir": 67200.1953125,
+        "ReservoirPlain": 100557.9453125,
+        "Bitmap": 256.1796875,
+        "BitmapPlain": 431.3125,
+        "Partial": 6797.1953125,
+        "PartialPlain": 7004.890625,
+        "Scan": 1824.546875,
+        "ScanPlain": 4147.4609375
+      },
+      "rust": "Index",
+      "vs_rust": 3.289868924648706,
+      "ci95": [
+        3.2659587527620917,
+        3.3015808402982976
+      ],
+      "batch_ratios": [
+        3.262680761835915,
+        3.2939020965544072,
+        3.357305308726361
+      ],
+      "vs_stream": 201.54656211251177,
+      "vs_index": 3.289868924648706,
+      "schedule_only": 1.4805293005973033,
+      "algorithm_only": 227.5567029612456,
+      "combined": 392.1651307216931,
+      "with_dispatch": 390.5147569719039,
+      "selected_schedule": 1.7300556008565624,
+      "vs_scheduled_reservoir": 262.4157104452393,
+      "dispatch_ns": 1.6328125,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9935585225147623,
+      "budgets_vs_rust": {
+        "Tight": 0.45978420947062965,
+        "Table": 3.2326961907353073,
+        "Dispatch": 3.289868924648706
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 67335.6015625,
+        "Index": 1207.359375,
+        "Tight": 1881.84375,
+        "Table": 313.8046875,
+        "Dispatch": 310.2265625,
+        "Reservoir": 113297.1953125,
+        "ReservoirPlain": 146982.421875,
+        "Bitmap": 311.84375,
+        "BitmapPlain": 498.046875,
+        "Partial": 6688.796875,
+        "PartialPlain": 6950.8515625,
+        "Scan": 1872.0703125,
+        "ScanPlain": 4197.921875
+      },
+      "rust": "Index",
+      "vs_rust": 3.9572935285441124,
+      "ci95": [
+        3.8608352876602963,
+        4.067311258278146
+      ],
+      "batch_ratios": [
+        3.8670492848938602,
+        3.9948716874846895,
+        3.8940246913580245
+      ],
+      "vs_stream": 216.88158764714305,
+      "vs_index": 3.9572935285441124,
+      "schedule_only": 1.2933642353054418,
+      "algorithm_only": 296.47250403485623,
+      "combined": 472.1171701617204,
+      "with_dispatch": 477.4001369781912,
+      "selected_schedule": 1.6079468247874003,
+      "vs_scheduled_reservoir": 366.28460146008774,
+      "dispatch_ns": 0.6484375,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9978181518256961,
+      "budgets_vs_rust": {
+        "Tight": 0.6441942505003446,
+        "Table": 3.8765318349647133,
+        "Dispatch": 3.9572935285441124
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 67520.515625,
+        "Index": 1203.765625,
+        "Tight": 1915.03125,
+        "Table": 458.65625,
+        "Dispatch": 446.6171875,
+        "Reservoir": 114093.1015625,
+        "ReservoirPlain": 148019.8515625,
+        "Bitmap": 445.6328125,
+        "BitmapPlain": 615.5625,
+        "Partial": 13268.5546875,
+        "PartialPlain": 12879.5625,
+        "Scan": 1897.4609375,
+        "ScanPlain": 4244.4609375
+      },
+      "rust": "Index",
+      "vs_rust": 2.743756385689734,
+      "ci95": [
+        2.6833602882452565,
+        2.765765765765766
+      ],
+      "batch_ratios": [
+        2.759052405401878,
+        2.713481408337853,
+        2.7466816789315356
+      ],
+      "vs_stream": 151.44534746717704,
+      "vs_index": 2.743756385689734,
+      "schedule_only": 1.2914326306899726,
+      "algorithm_only": 237.28476105552107,
+      "combined": 330.3400923770641,
+      "with_dispatch": 330.8752843120669,
+      "selected_schedule": 1.3790819360737077,
+      "vs_scheduled_reservoir": 256.81601112914444,
+      "dispatch_ns": 0.015625,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9999653128538838,
+      "budgets_vs_rust": {
+        "Tight": 0.6330142593149879,
+        "Table": 2.6357445807806092,
+        "Dispatch": 2.743756385689734
+      }
+    }
+  },
+  "65536x32768": {
+    "selected": "Partial",
+    "isolated_dispatch_ns": 0.970184326171875,
+    "words_per_call": {
+      "Stream": 32768.333333333336,
+      "Index": 32768.40833333333,
+      "Reservoir": 32768.0,
+      "Bitmap": 32768.0,
+      "Partial": 32768.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 92270.75,
+        "Index": 30197.75,
+        "Tight": 86218.75,
+        "Table": 143333.25,
+        "Dispatch": 52083.5,
+        "Reservoir": 84968.75,
+        "ReservoirPlain": 153323.0,
+        "Bitmap": 142937.5,
+        "BitmapPlain": 270948.0,
+        "Partial": 53833.25,
+        "PartialPlain": 93593.75
+      },
+      "rust": "Index",
+      "vs_rust": 0.5759306978897001,
+      "ci95": [
+        0.5587004211377857,
+        0.5857882870292731
+      ],
+      "batch_ratios": [
+        0.5805634954534703,
+        0.5873658626779488,
+        0.5480551978813402
+      ],
+      "vs_stream": 1.7565315129724126,
+      "vs_index": 0.5759306978897001,
+      "schedule_only": 1.7830941902876443,
+      "algorithm_only": 1.6293469726244396,
+      "combined": 2.817086300481745,
+      "with_dispatch": 2.8554796539531386,
+      "selected_schedule": 1.739658769471836,
+      "vs_scheduled_reservoir": 1.58022113723242,
+      "dispatch_ns": -1458.5,
+      "best_measured": "Partial",
+      "vs_best_measured": 1.0287098405669979,
+      "budgets_vs_rust": {
+        "Tight": 0.3558515697613914,
+        "Table": 0.21111095144388214,
+        "Dispatch": 0.5759306978897001
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 92927.25,
+        "Index": 33229.0,
+        "Tight": 109854.25,
+        "Table": 167187.25,
+        "Dispatch": 76864.75,
+        "Reservoir": 108583.25,
+        "ReservoirPlain": 174833.25,
+        "Bitmap": 166375.25,
+        "BitmapPlain": 293854.25,
+        "Partial": 74937.5,
+        "PartialPlain": 117031.25
+      },
+      "rust": "Index",
+      "vs_rust": 0.43173649263212754,
+      "ci95": [
+        0.42844860336222046,
+        0.4342684606283176
+      ],
+      "batch_ratios": [
+        0.4341481192030477,
+        0.4301139854747297,
+        0.4287639934947036
+      ],
+      "vs_stream": 1.2091275036755138,
+      "vs_index": 0.43173649263212754,
+      "schedule_only": 1.5961203635150967,
+      "algorithm_only": 1.4856863333385144,
+      "combined": 2.2886795134907065,
+      "with_dispatch": 2.2806007023992585,
+      "selected_schedule": 1.5477891705726532,
+      "vs_scheduled_reservoir": 1.4087574170303514,
+      "dispatch_ns": 1573.0,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9793197176096613,
+      "budgets_vs_rust": {
+        "Tight": 0.30407823416760327,
+        "Table": 0.1977594711672359,
+        "Dispatch": 0.43173649263212754
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 98281.25,
+        "Index": 34718.75,
+        "Tight": 111958.5,
+        "Table": 170875.0,
+        "Dispatch": 82906.25,
+        "Reservoir": 112906.25,
+        "ReservoirPlain": 178406.25,
+        "Bitmap": 171083.25,
+        "BitmapPlain": 297906.25,
+        "Partial": 84812.5,
+        "PartialPlain": 125083.25
+      },
+      "rust": "Index",
+      "vs_rust": 0.41368474670538413,
+      "ci95": [
+        0.4015101524167336,
+        0.42504336990250935
+      ],
+      "batch_ratios": [
+        0.41425080739366454,
+        0.42072480995125466,
+        0.4110297559537913
+      ],
+      "vs_stream": 1.1873596210329809,
+      "vs_index": 0.41368474670538413,
+      "schedule_only": 1.5801022751334615,
+      "algorithm_only": 1.434130857863123,
+      "combined": 2.0994831970160623,
+      "with_dispatch": 2.134313544126055,
+      "selected_schedule": 1.463450148097653,
+      "vs_scheduled_reservoir": 1.3239944143920153,
+      "dispatch_ns": -2270.75,
+      "best_measured": "Partial",
+      "vs_best_measured": 1.0276676681841663,
+      "budgets_vs_rust": {
+        "Tight": 0.3116801998857621,
+        "Table": 0.20324752250990172,
+        "Dispatch": 0.41368474670538413
+      }
+    }
+  },
+  "65536x65504": {
+    "selected": "Reservoir",
+    "isolated_dispatch_ns": 0.598907470703125,
+    "words_per_call": {
+      "Stream": 32.0,
+      "Index": 65504.49166666667,
+      "Reservoir": 32.0,
+      "Bitmap": 65504.0,
+      "Partial": 65504.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 5573.0,
+        "Index": 50281.25,
+        "Tight": 18708.5,
+        "Table": 18708.5,
+        "Dispatch": 18718.75,
+        "Reservoir": 18708.5,
+        "ReservoirPlain": 71802.0,
+        "Bitmap": 182375.0,
+        "BitmapPlain": 434343.75,
+        "Partial": 95635.25,
+        "PartialPlain": 169958.5
+      },
+      "rust": "Stream",
+      "vs_rust": 0.30866846301292494,
+      "ci95": [
+        0.2978059169723808,
+        0.3129058983884331
+      ],
+      "batch_ratios": [
+        0.30866846301292494,
+        0.2978059169723808,
+        0.3111056744593125
+      ],
+      "vs_stream": 0.30866846301292494,
+      "vs_index": 2.7368960339214845,
+      "schedule_only": 4.029497253030634,
+      "algorithm_only": 1.0,
+      "combined": 4.029497253030634,
+      "with_dispatch": 4.195665360409213,
+      "selected_schedule": 4.029497253030634,
+      "vs_scheduled_reservoir": 1.0,
+      "dispatch_ns": 0.0,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 1.0,
+      "budgets_vs_rust": {
+        "Tight": 0.30662119524444165,
+        "Table": 0.30607020132122414,
+        "Dispatch": 0.30866846301292494
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 5562.25,
+        "Index": 59948.0,
+        "Tight": 18729.0,
+        "Table": 18729.0,
+        "Dispatch": 18729.25,
+        "Reservoir": 18729.0,
+        "ReservoirPlain": 97916.75,
+        "Bitmap": 228468.5,
+        "BitmapPlain": 480458.25,
+        "Partial": 143354.25,
+        "PartialPlain": 215958.25
+      },
+      "rust": "Stream",
+      "vs_rust": 0.29771804499535737,
+      "ci95": [
+        0.2906510583707505,
+        0.30881053501695976
+      ],
+      "batch_ratios": [
+        0.2972359621122268,
+        0.3039177617598215,
+        0.29342665968755344
+      ],
+      "vs_stream": 0.29771804499535737,
+      "vs_index": 3.206491460728939,
+      "schedule_only": 5.095078680652831,
+      "algorithm_only": 1.0,
+      "combined": 5.095078680652831,
+      "with_dispatch": 4.938150192962144,
+      "selected_schedule": 5.095078680652831,
+      "vs_scheduled_reservoir": 0.9988927203801591,
+      "dispatch_ns": 20.75,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.9988927203801591,
+      "budgets_vs_rust": {
+        "Tight": 0.2984382369122983,
+        "Table": 0.3018354829408938,
+        "Dispatch": 0.29771804499535737
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 9312.5,
+        "Index": 59937.5,
+        "Tight": 22677.0,
+        "Table": 21916.75,
+        "Dispatch": 22249.75,
+        "Reservoir": 22229.25,
+        "ReservoirPlain": 96427.0,
+        "Bitmap": 234375.0,
+        "BitmapPlain": 488437.5,
+        "Partial": 149396.0,
+        "PartialPlain": 223906.25
+      },
+      "rust": "Stream",
+      "vs_rust": 0.4262013114922607,
+      "ci95": [
+        0.4182053424240969,
+        0.4456272915752234
+      ],
+      "batch_ratios": [
+        0.43528987553608744,
+        0.42416212489429816,
+        0.4219422337062321
+      ],
+      "vs_stream": 0.4262013114922607,
+      "vs_index": 2.67389040618323,
+      "schedule_only": 4.279044462524444,
+      "algorithm_only": 1.0,
+      "combined": 4.279044462524444,
+      "with_dispatch": 4.101195380910994,
+      "selected_schedule": 4.279044462524444,
+      "vs_scheduled_reservoir": 0.9843880973118017,
+      "dispatch_ns": 343.5,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.9843880973118017,
+      "budgets_vs_rust": {
+        "Tight": 0.42264893246627067,
+        "Table": 0.4260286719998504,
+        "Dispatch": 0.4262013114922607
+      }
+    }
+  },
+  "1000000x100": {
+    "selected": "Bitmap",
+    "isolated_dispatch_ns": 1.167266845703125,
+    "words_per_call": {
+      "Stream": 1000016.44375,
+      "Index": 100.02083333333333,
+      "Reservoir": 999900.0,
+      "Bitmap": 100.0,
+      "Partial": 100.0,
+      "Scan": 100.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 754424.4375,
+        "Index": 2286.375,
+        "Tight": 4721.3125,
+        "Table": 2143.25,
+        "Dispatch": 2148.4375,
+        "Reservoir": 998744.75,
+        "ReservoirPlain": 1532752.625,
+        "Bitmap": 2096.3125,
+        "BitmapPlain": 2414.0625,
+        "Partial": 104260.4375,
+        "PartialPlain": 104296.875,
+        "Scan": 4708.3125,
+        "ScanPlain": 10419.25
+      },
+      "rust": "Index",
+      "vs_rust": 1.0599321191126552,
+      "ci95": [
+        1.0413430656934306,
+        1.0952781954887219
+      ],
+      "batch_ratios": [
+        1.0511057820410339,
+        1.0689129182127046,
+        1.0747531431701778
+      ],
+      "vs_stream": 350.7905532635142,
+      "vs_index": 1.0599321191126552,
+      "schedule_only": 1.533640615316429,
+      "algorithm_only": 628.8075419760575,
+      "combined": 727.5571951160555,
+      "with_dispatch": 704.1411115692392,
+      "selected_schedule": 1.1323231700499847,
+      "vs_scheduled_reservoir": 466.3284671532847,
+      "dispatch_ns": 72.9375,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9638289154521693,
+      "budgets_vs_rust": {
+        "Tight": 0.4922618259549044,
+        "Table": 1.0622513220464502,
+        "Dispatch": 1.0599321191126552
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 998763.0,
+        "Index": 3203.125,
+        "Tight": 4802.125,
+        "Table": 2195.3125,
+        "Dispatch": 2164.0625,
+        "Reservoir": 1704880.1875,
+        "ReservoirPlain": 2239335.9375,
+        "Bitmap": 2132.8125,
+        "BitmapPlain": 2468.75,
+        "Partial": 103533.875,
+        "PartialPlain": 103684.875,
+        "Scan": 4776.0,
+        "ScanPlain": 10528.625
+      },
+      "rust": "Index",
+      "vs_rust": 1.493346408363535,
+      "ci95": [
+        1.4683565647482015,
+        1.5361503471390952
+      ],
+      "batch_ratios": [
+        1.5018758116054658,
+        1.472992029344701,
+        1.5215337311339896
+      ],
+      "vs_stream": 462.1948840261068,
+      "vs_index": 1.493346408363535,
+      "schedule_only": 1.3135812738062032,
+      "algorithm_only": 901.7518310962054,
+      "combined": 1051.8807609537735,
+      "with_dispatch": 1032.895797981717,
+      "selected_schedule": 1.172353165180302,
+      "vs_scheduled_reservoir": 788.4093957037257,
+      "dispatch_ns": 33.8125,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 0.9839385327571959,
+      "budgets_vs_rust": {
+        "Tight": 0.6672178729208366,
+        "Table": 1.4661371398225396,
+        "Dispatch": 1.493346408363535
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 999627.625,
+        "Index": 3153.625,
+        "Tight": 4843.75,
+        "Table": 5416.6875,
+        "Dispatch": 5020.875,
+        "Reservoir": 1706166.6875,
+        "ReservoirPlain": 2240833.3125,
+        "Bitmap": 5161.4375,
+        "BitmapPlain": 5104.125,
+        "Partial": 119505.1875,
+        "PartialPlain": 118044.25,
+        "Scan": 4838.5,
+        "ScanPlain": 10528.625
+      },
+      "rust": "Index",
+      "vs_rust": 0.6495778675678954,
+      "ci95": [
+        0.5900393127864295,
+        0.6882176870748299
+      ],
+      "batch_ratios": [
+        0.6677668807421282,
+        0.6409641672443885,
+        0.6510216885397653
+      ],
+      "vs_stream": 198.77806767323503,
+      "vs_index": 0.6495778675678954,
+      "schedule_only": 1.3132943801637775,
+      "algorithm_only": 438.3612999572465,
+      "combined": 435.00949995513145,
+      "with_dispatch": 443.0420313631125,
+      "selected_schedule": 1.014401260485782,
+      "vs_scheduled_reservoir": 339.9892477637876,
+      "dispatch_ns": -10.4375,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.9684244732713516,
+      "budgets_vs_rust": {
+        "Tight": 0.6535669925696781,
+        "Table": 0.5914406456392554,
+        "Dispatch": 0.6495778675678954
+      }
+    }
+  },
+  "257x4": {
+    "selected": "Scan",
+    "isolated_dispatch_ns": 0.793487548828125,
+    "words_per_call": {
+      "Stream": 253.00001627604166,
+      "Index": 4.0,
+      "Reservoir": 253.0,
+      "Bitmap": 4.0,
+      "Partial": 4.0,
+      "Scan": 4.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 296.732421875,
+        "Index": 26.224609375,
+        "Tight": 22.64404296875,
+        "Table": 22.5830078125,
+        "Dispatch": 22.60302734375,
+        "Reservoir": 342.26513671875,
+        "ReservoirPlain": 463.5419921875,
+        "Bitmap": 22.0126953125,
+        "BitmapPlain": 32.20654296875,
+        "Partial": 36.84521484375,
+        "PartialPlain": 39.306640625,
+        "Scan": 21.97265625,
+        "ScanPlain": 27.7099609375
+      },
+      "rust": "Index",
+      "vs_rust": 1.1795563844915948,
+      "ci95": [
+        1.155237809403614,
+        1.203503814200562
+      ],
+      "batch_ratios": [
+        1.2028358985622156,
+        1.1426252229364162,
+        1.2172055978772178
+      ],
+      "vs_stream": 13.121552749268961,
+      "vs_index": 1.1795563844915948,
+      "schedule_only": 1.357977711292392,
+      "algorithm_only": 16.769017543859647,
+      "combined": 21.27971749481994,
+      "with_dispatch": 20.527838940407293,
+      "selected_schedule": 1.2625297810537361,
+      "vs_scheduled_reservoir": 15.152007430886664,
+      "dispatch_ns": 0.63037109375,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.97139492330124,
+      "budgets_vs_rust": {
+        "Tight": 1.1671146916521817,
+        "Table": 1.1470984829113464,
+        "Dispatch": 1.1795563844915948
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 346.4765625,
+        "Index": 27.1201171875,
+        "Tight": 25.7158203125,
+        "Table": 25.390625,
+        "Dispatch": 25.10595703125,
+        "Reservoir": 520.5078125,
+        "ReservoirPlain": 640.42138671875,
+        "Bitmap": 24.49609375,
+        "BitmapPlain": 34.1796875,
+        "Partial": 39.3876953125,
+        "PartialPlain": 41.54443359375,
+        "Scan": 24.455078125,
+        "ScanPlain": 30.19189453125
+      },
+      "rust": "Index",
+      "vs_rust": 1.098721779218588,
+      "ci95": [
+        1.0921740764705046,
+        1.1076197006978339
+      ],
+      "batch_ratios": [
+        1.0976740265701626,
+        1.0985046713429067,
+        1.1342376009983763
+      ],
+      "vs_stream": 13.777962750544281,
+      "vs_index": 1.098721779218588,
+      "schedule_only": 1.2321006411311637,
+      "algorithm_only": 21.30637394043714,
+      "combined": 26.03181251664075,
+      "with_dispatch": 25.538204656422792,
+      "selected_schedule": 1.2323748724384298,
+      "vs_scheduled_reservoir": 20.646253830070897,
+      "dispatch_ns": 1.42431640625,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.9451596208810693,
+      "budgets_vs_rust": {
+        "Tight": 1.0753203412365662,
+        "Table": 1.096532867504652,
+        "Dispatch": 1.098721779218588
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 368.46923828125,
+        "Index": 29.58203125,
+        "Tight": 66.263671875,
+        "Table": 66.22314453125,
+        "Dispatch": 66.48779296875,
+        "Reservoir": 563.31396484375,
+        "ReservoirPlain": 679.48388671875,
+        "Bitmap": 73.83203125,
+        "BitmapPlain": 81.3193359375,
+        "Partial": 100.87060546875,
+        "PartialPlain": 101.70458984375,
+        "Scan": 65.470703125,
+        "ScanPlain": 67.5048828125
+      },
+      "rust": "Index",
+      "vs_rust": 0.4495166599675881,
+      "ci95": [
+        0.44255911214524,
+        0.45875444904321766
+      ],
+      "batch_ratios": [
+        0.44174037381969833,
+        0.4398857026517722,
+        0.46055121269143084
+      ],
+      "vs_stream": 5.588906311771332,
+      "vs_index": 0.4495166599675881,
+      "schedule_only": 1.2067075105107037,
+      "algorithm_only": 10.07629338778898,
+      "combined": 10.391828042549406,
+      "with_dispatch": 10.269574791212843,
+      "selected_schedule": 1.03041010610024,
+      "vs_scheduled_reservoir": 8.505613398967048,
+      "dispatch_ns": 1.09814453125,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.9834077659402647,
+      "budgets_vs_rust": {
+        "Tight": 0.44881614421920246,
+        "Table": 0.4488746306981054,
+        "Dispatch": 0.4495166599675881
+      }
+    }
+  },
+  "1024x96": {
+    "selected": "Bitmap",
+    "isolated_dispatch_ns": 1.172393798828125,
+    "words_per_call": {
+      "Stream": 928.0,
+      "Index": 96.0,
+      "Reservoir": 928.0,
+      "Bitmap": 96.0,
+      "Partial": 96.0,
+      "Scan": 96.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 2014.9765625,
+        "Index": 154.953125,
+        "Tight": 1755.859375,
+        "Table": 299.4765625,
+        "Dispatch": 298.828125,
+        "Reservoir": 1798.828125,
+        "ReservoirPlain": 2566.078125,
+        "Bitmap": 299.484375,
+        "BitmapPlain": 578.125,
+        "Partial": 244.46875,
+        "PartialPlain": 370.7734375,
+        "Scan": 3764.65625,
+        "ScanPlain": 9059.8984375
+      },
+      "rust": "Index",
+      "vs_rust": 0.5219960990973946,
+      "ci95": [
+        0.5153277786511555,
+        0.526910458515863
+      ],
+      "batch_ratios": [
+        0.5235583625992866,
+        0.5262039376330334,
+        0.5107972412051045
+      ],
+      "vs_stream": 6.777507549852819,
+      "vs_index": 0.5219960990973946,
+      "schedule_only": 1.4391215250553053,
+      "algorithm_only": 4.4974676191545075,
+      "combined": 8.611379210065948,
+      "with_dispatch": 8.598062993717354,
+      "selected_schedule": 1.936767576509512,
+      "vs_scheduled_reservoir": 6.055995049829158,
+      "dispatch_ns": 1.3046875,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.8261567331809313,
+      "budgets_vs_rust": {
+        "Tight": 0.08764496458208548,
+        "Table": 0.5206394423015677,
+        "Dispatch": 0.5219960990973946
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 2146.484375,
+        "Index": 173.828125,
+        "Tight": 2502.6015625,
+        "Table": 368.1640625,
+        "Dispatch": 368.8203125,
+        "Reservoir": 2486.0,
+        "ReservoirPlain": 3252.609375,
+        "Bitmap": 372.7265625,
+        "BitmapPlain": 631.8359375,
+        "Partial": 326.171875,
+        "PartialPlain": 428.375,
+        "Scan": 3830.7265625,
+        "ScanPlain": 9121.421875
+      },
+      "rust": "Index",
+      "vs_rust": 0.4731232034974504,
+      "ci95": [
+        0.46736376527050616,
+        0.4981123595505618
+      ],
+      "batch_ratios": [
+        0.4688879276171285,
+        0.48552590877425783,
+        0.4849214532689216
+      ],
+      "vs_stream": 5.842051058435423,
+      "vs_index": 0.4731232034974504,
+      "schedule_only": 1.3080999409557275,
+      "algorithm_only": 5.231393565218334,
+      "combined": 8.924932616487455,
+      "with_dispatch": 8.955699464391298,
+      "selected_schedule": 1.7063840852916237,
+      "vs_scheduled_reservoir": 6.896718709778051,
+      "dispatch_ns": -1.6328125,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.8831181954887218,
+      "budgets_vs_rust": {
+        "Tight": 0.06889175166499543,
+        "Table": 0.47643932411674345,
+        "Dispatch": 0.4731232034974504
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 2158.859375,
+        "Index": 178.375,
+        "Tight": 2496.421875,
+        "Table": 433.59375,
+        "Dispatch": 434.5703125,
+        "Reservoir": 2500.328125,
+        "ReservoirPlain": 3274.734375,
+        "Bitmap": 434.5703125,
+        "BitmapPlain": 701.8203125,
+        "Partial": 434.890625,
+        "PartialPlain": 540.3671875,
+        "Scan": 3874.9921875,
+        "ScanPlain": 9178.0625
+      },
+      "rust": "Index",
+      "vs_rust": 0.41062368579848324,
+      "ci95": [
+        0.4071392910634049,
+        0.41452464376280873
+      ],
+      "batch_ratios": [
+        0.4112389912240578,
+        0.4119599075609117,
+        0.4088086095855684
+      ],
+      "vs_stream": 4.971290832973443,
+      "vs_index": 0.41062368579848324,
+      "schedule_only": 1.315612551848567,
+      "algorithm_only": 4.712001167889553,
+      "combined": 7.693351373920716,
+      "with_dispatch": 7.606091462766857,
+      "selected_schedule": 1.6158442728442728,
+      "vs_scheduled_reservoir": 5.949931972077724,
+      "dispatch_ns": -0.328125,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 1.0007455797770362,
+      "budgets_vs_rust": {
+        "Tight": 0.07113474691165186,
+        "Table": 0.4090531779466383,
+        "Dispatch": 0.41062368579848324
+      }
+    }
+  },
+  "1024x128": {
+    "selected": "Partial",
+    "isolated_dispatch_ns": 0.9307861328125,
+    "words_per_call": {
+      "Stream": 896.0,
+      "Index": 128.0,
+      "Reservoir": 896.0,
+      "Bitmap": 128.0,
+      "Partial": 128.0,
+      "Scan": 128.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 2210.9453125,
+        "Index": 182.9375,
+        "Tight": 2003.2578125,
+        "Table": 411.453125,
+        "Dispatch": 302.734375,
+        "Reservoir": 2004.8828125,
+        "ReservoirPlain": 2810.21875,
+        "Bitmap": 408.5234375,
+        "BitmapPlain": 755.8671875,
+        "Partial": 301.421875,
+        "PartialPlain": 441.0859375,
+        "Scan": 6443.0390625,
+        "ScanPlain": 15657.875
+      },
+      "rust": "Index",
+      "vs_rust": 0.6062647674905739,
+      "ci95": [
+        0.6025641025641025,
+        0.6102731458149755
+      ],
+      "batch_ratios": [
+        0.6211721195198125,
+        0.6100994151604691,
+        0.599805581528594
+      ],
+      "vs_stream": 7.359731909599834,
+      "vs_index": 0.6062647674905739,
+      "schedule_only": 1.3803706126408675,
+      "algorithm_only": 6.346652758516657,
+      "combined": 9.72123097428265,
+      "with_dispatch": 9.55833750207965,
+      "selected_schedule": 1.4708923304328052,
+      "vs_scheduled_reservoir": 6.885386030061892,
+      "dispatch_ns": 1.953125,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.993569065343259,
+      "budgets_vs_rust": {
+        "Tight": 0.09164679880243598,
+        "Table": 0.4442607864890206,
+        "Dispatch": 0.6062647674905739
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 2289.390625,
+        "Index": 208.6640625,
+        "Tight": 2690.1015625,
+        "Table": 496.09375,
+        "Dispatch": 406.90625,
+        "Reservoir": 2687.828125,
+        "ReservoirPlain": 3407.2265625,
+        "Bitmap": 496.7421875,
+        "BitmapPlain": 846.3515625,
+        "Partial": 405.921875,
+        "PartialPlain": 525.71875,
+        "Scan": 6515.296875,
+        "ScanPlain": 15704.109375
+      },
+      "rust": "Index",
+      "vs_rust": 0.5131791045345392,
+      "ci95": [
+        0.5107829261900423,
+        0.5163732057416268
+      ],
+      "batch_ratios": [
+        0.5123726838901707,
+        0.5147664835164835,
+        0.5127678446028254
+      ],
+      "vs_stream": 5.62557721958046,
+      "vs_index": 0.5131791045345392,
+      "schedule_only": 1.2793889836583334,
+      "algorithm_only": 6.551810509915242,
+      "combined": 8.724427370044841,
+      "with_dispatch": 8.459998337782245,
+      "selected_schedule": 1.2997603896151255,
+      "vs_scheduled_reservoir": 6.707049183216355,
+      "dispatch_ns": 1.3125,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9968000529535437,
+      "budgets_vs_rust": {
+        "Tight": 0.07769139421514146,
+        "Table": 0.42224186235759126,
+        "Dispatch": 0.5131791045345392
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 2312.171875,
+        "Index": 212.234375,
+        "Tight": 2729.4921875,
+        "Table": 567.0625,
+        "Dispatch": 522.1328125,
+        "Reservoir": 2747.40625,
+        "ReservoirPlain": 3456.3828125,
+        "Bitmap": 565.109375,
+        "BitmapPlain": 914.0625,
+        "Partial": 518.234375,
+        "PartialPlain": 641.2734375,
+        "Scan": 6566.734375,
+        "ScanPlain": 15700.1953125
+      },
+      "rust": "Index",
+      "vs_rust": 0.40694035170628573,
+      "ci95": [
+        0.4052086882742161,
+        0.4104895826888642
+      ],
+      "batch_ratios": [
+        0.4104895826888642,
+        0.40409476779670417,
+        0.4100085854774527
+      ],
+      "vs_stream": 4.426451478666149,
+      "vs_index": 0.40694035170628573,
+      "schedule_only": 1.2642400129966558,
+      "algorithm_only": 5.496035538929156,
+      "combined": 6.743599593085032,
+      "with_dispatch": 6.7333754678501325,
+      "selected_schedule": 1.2383941869640291,
+      "vs_scheduled_reservoir": 5.275294207250928,
+      "dispatch_ns": 3.265625,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9934071101057103,
+      "budgets_vs_rust": {
+        "Tight": 0.07775868969034369,
+        "Table": 0.3746369475056286,
+        "Dispatch": 0.40694035170628573
+      }
+    }
+  },
+  "8192x3072": {
+    "selected": "Partial",
+    "isolated_dispatch_ns": 0.927001953125,
+    "words_per_call": {
+      "Stream": 5120.010416666667,
+      "Index": 3072.0041666666666,
+      "Reservoir": 5120.0,
+      "Bitmap": 3072.0,
+      "Partial": 3072.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 16958.375,
+        "Index": 2869.75,
+        "Tight": 13658.8125,
+        "Table": 11682.3125,
+        "Dispatch": 5031.25,
+        "Reservoir": 13760.4375,
+        "ReservoirPlain": 20434.9375,
+        "Bitmap": 11630.25,
+        "BitmapPlain": 21984.375,
+        "Partial": 5033.8125,
+        "PartialPlain": 7986.9375
+      },
+      "rust": "Index",
+      "vs_rust": 0.568188588847555,
+      "ci95": [
+        0.5646622381725264,
+        0.5726016984623067
+      ],
+      "batch_ratios": [
+        0.5678308914212422,
+        0.5549406669612995,
+        0.5711378294337268
+      ],
+      "vs_stream": 3.378199647738892,
+      "vs_index": 0.568188588847555,
+      "schedule_only": 1.4846356029351564,
+      "algorithm_only": 2.5591014455410535,
+      "combined": 4.0807943343327056,
+      "with_dispatch": 4.128476563763654,
+      "selected_schedule": 1.5982344544207976,
+      "vs_scheduled_reservoir": 2.7882388980813126,
+      "dispatch_ns": -0.0625,
+      "best_measured": "Partial",
+      "vs_best_measured": 1.0000122201583732,
+      "budgets_vs_rust": {
+        "Tight": 0.2041119754520037,
+        "Table": 0.2401739265879522,
+        "Dispatch": 0.568188588847555
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 16651.0625,
+        "Index": 3463.5,
+        "Tight": 17755.1875,
+        "Table": 13755.1875,
+        "Dispatch": 7171.875,
+        "Reservoir": 17596.375,
+        "ReservoirPlain": 23776.0,
+        "Bitmap": 13783.875,
+        "BitmapPlain": 24067.6875,
+        "Partial": 7161.5,
+        "PartialPlain": 10093.75
+      },
+      "rust": "Index",
+      "vs_rust": 0.4833425233188916,
+      "ci95": [
+        0.4675961165375646,
+        0.4842221653878943
+      ],
+      "batch_ratios": [
+        0.476030391927588,
+        0.4841873448069184,
+        0.4810098312041733
+      ],
+      "vs_stream": 2.33176057218329,
+      "vs_index": 0.4833425233188916,
+      "schedule_only": 1.362038432488782,
+      "algorithm_only": 2.317262993342087,
+      "combined": 3.341696390763695,
+      "with_dispatch": 3.3016142114965645,
+      "selected_schedule": 1.411191597271091,
+      "vs_scheduled_reservoir": 2.453525054466231,
+      "dispatch_ns": 5.25,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9992695652173913,
+      "budgets_vs_rust": {
+        "Tight": 0.19199034310162658,
+        "Table": 0.2464335855740356,
+        "Dispatch": 0.4833425233188916
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 16822.875,
+        "Index": 3458.3125,
+        "Tight": 17838.5,
+        "Table": 14218.75,
+        "Dispatch": 8588.5625,
+        "Reservoir": 18411.4375,
+        "ReservoirPlain": 24682.3125,
+        "Bitmap": 14148.4375,
+        "BitmapPlain": 24403.6875,
+        "Partial": 8502.5625,
+        "PartialPlain": 11471.375
+      },
+      "rust": "Index",
+      "vs_rust": 0.39927342352653217,
+      "ci95": [
+        0.38829534543809036,
+        0.40387722132471726
+      ],
+      "batch_ratios": [
+        0.38829534543809036,
+        0.3945701487272873,
+        0.4019917549990406
+      ],
+      "vs_stream": 1.9694836552128627,
+      "vs_index": 0.39927342352653217,
+      "schedule_only": 1.3832814354019796,
+      "algorithm_only": 2.146234420221436,
+      "combined": 2.8967808815845024,
+      "with_dispatch": 2.9102841544946463,
+      "selected_schedule": 1.351804209835962,
+      "vs_scheduled_reservoir": 2.1636548673866542,
+      "dispatch_ns": 75.5625,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.99121183309319,
+      "budgets_vs_rust": {
+        "Tight": 0.18389144096376187,
+        "Table": 0.2364252222057473,
+        "Dispatch": 0.39927342352653217
+      }
+    }
+  },
+  "8192x4608": {
+    "selected": "Reservoir",
+    "isolated_dispatch_ns": 0.59637451171875,
+    "words_per_call": {
+      "Stream": 3584.008333333333,
+      "Index": 4608.008333333333,
+      "Reservoir": 3584.0,
+      "Bitmap": 4608.0,
+      "Partial": 4608.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 9221.3125,
+        "Index": 3890.625,
+        "Tight": 6773.5,
+        "Table": 6687.5625,
+        "Dispatch": 6916.625,
+        "Reservoir": 6828.0625,
+        "ReservoirPlain": 13937.5,
+        "Bitmap": 22661.375,
+        "BitmapPlain": 41062.5,
+        "Partial": 6927.0625,
+        "PartialPlain": 11252.625
+      },
+      "rust": "Index",
+      "vs_rust": 0.5598002014353922,
+      "ci95": [
+        0.5161930596447121,
+        0.6059805825242719
+      ],
+      "batch_ratios": [
+        0.5268081379153814,
+        0.5544579636934361,
+        0.6237163347673577
+      ],
+      "vs_stream": 1.3363196907178172,
+      "vs_index": 0.5598002014353922,
+      "schedule_only": 1.9624335765513643,
+      "algorithm_only": 1.0,
+      "combined": 1.9624335765513643,
+      "with_dispatch": 1.8946204501772514,
+      "selected_schedule": 1.9624335765513643,
+      "vs_scheduled_reservoir": 1.0,
+      "dispatch_ns": 0.0,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 1.0,
+      "budgets_vs_rust": {
+        "Tight": 0.5423149373790856,
+        "Table": 0.5434611204967288,
+        "Dispatch": 0.5598002014353922
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 9333.375,
+        "Index": 4763.0,
+        "Tight": 9588.5,
+        "Table": 9690.125,
+        "Dispatch": 9757.8125,
+        "Reservoir": 9562.5,
+        "ReservoirPlain": 16466.125,
+        "Bitmap": 25708.3125,
+        "BitmapPlain": 44052.125,
+        "Partial": 10140.625,
+        "PartialPlain": 14453.1875
+      },
+      "rust": "Index",
+      "vs_rust": 0.49226431612859467,
+      "ci95": [
+        0.4696560830766294,
+        0.5183089533053136
+      ],
+      "batch_ratios": [
+        0.4738586809236653,
+        0.4832280601140223,
+        0.5307989635311918
+      ],
+      "vs_stream": 0.9662045707915273,
+      "vs_index": 0.49226431612859467,
+      "schedule_only": 1.7046415495186356,
+      "algorithm_only": 1.0,
+      "combined": 1.7046415495186356,
+      "with_dispatch": 1.653135369265707,
+      "selected_schedule": 1.7046415495186356,
+      "vs_scheduled_reservoir": 0.998166820329601,
+      "dispatch_ns": 15.5625,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.998166820329601,
+      "budgets_vs_rust": {
+        "Tight": 0.4999043487774445,
+        "Table": 0.49640481962355476,
+        "Dispatch": 0.49226431612859467
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 10471.375,
+        "Index": 4760.4375,
+        "Tight": 10531.25,
+        "Table": 10776.0,
+        "Dispatch": 10486.9375,
+        "Reservoir": 10585.9375,
+        "ReservoirPlain": 17520.875,
+        "Bitmap": 27671.9375,
+        "BitmapPlain": 45593.75,
+        "Partial": 12041.75,
+        "PartialPlain": 16333.3125
+      },
+      "rust": "Index",
+      "vs_rust": 0.4412112434332529,
+      "ci95": [
+        0.4277569567274921,
+        0.4553533163586861
+      ],
+      "batch_ratios": [
+        0.43605361954762706,
+        0.431258114158554,
+        0.46534743106313625
+      ],
+      "vs_stream": 0.993968770495037,
+      "vs_index": 0.4412112434332529,
+      "schedule_only": 1.580088741447232,
+      "algorithm_only": 1.0,
+      "combined": 1.580088741447232,
+      "with_dispatch": 1.585346779259366,
+      "selected_schedule": 1.580088741447232,
+      "vs_scheduled_reservoir": 0.9884488952447237,
+      "dispatch_ns": 112.0,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.9884488952447237,
+      "budgets_vs_rust": {
+        "Tight": 0.4419359913992278,
+        "Table": 0.4403608662212116,
+        "Dispatch": 0.4412112434332529
+      }
+    }
+  },
+  "32768x8": {
+    "selected": "Bitmap",
+    "isolated_dispatch_ns": 1.159698486328125,
+    "words_per_call": {
+      "Stream": 32760.125846354167,
+      "Index": 8.0,
+      "Reservoir": 32760.0,
+      "Bitmap": 8.0,
+      "Partial": 8.0,
+      "Scan": 8.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 24904.947265625,
+        "Index": 48.095703125,
+        "Tight": 57.6171875,
+        "Table": 74.380859375,
+        "Dispatch": 72.916015625,
+        "Reservoir": 32868.083984375,
+        "ReservoirPlain": 49393.310546875,
+        "Bitmap": 71.697265625,
+        "BitmapPlain": 92.7734375,
+        "Partial": 3816.32421875,
+        "PartialPlain": 3892.49609375,
+        "Scan": 54.28125,
+        "ScanPlain": 70.556640625
+      },
+      "rust": "Index",
+      "vs_rust": 0.6488782627964012,
+      "ci95": [
+        0.642243752064296,
+        0.6726107836123155
+      ],
+      "batch_ratios": [
+        0.6738134791587943,
+        0.638499468505956,
+        0.6662631751834882
+      ],
+      "vs_stream": 342.1235899522958,
+      "vs_index": 0.6488782627964012,
+      "schedule_only": 1.482754671939233,
+      "algorithm_only": 524.8862828094377,
+      "combined": 684.3643586206897,
+      "with_dispatch": 677.3496482148278,
+      "selected_schedule": 1.3274547502090588,
+      "vs_scheduled_reservoir": 451.0909921686473,
+      "dispatch_ns": 1.140625,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.741769852683255,
+      "budgets_vs_rust": {
+        "Tight": 0.8337488398957149,
+        "Table": 0.6462331410247233,
+        "Dispatch": 0.6488782627964012
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 32864.908203125,
+        "Index": 53.060546875,
+        "Tight": 62.826171875,
+        "Table": 81.78515625,
+        "Dispatch": 78.20703125,
+        "Reservoir": 55987.955078125,
+        "ReservoirPlain": 72010.984375,
+        "Bitmap": 75.84765625,
+        "BitmapPlain": 97.8203125,
+        "Partial": 3838.1328125,
+        "PartialPlain": 3809.24609375,
+        "Scan": 59.5703125,
+        "ScanPlain": 71.77734375
+      },
+      "rust": "Index",
+      "vs_rust": 0.6786060305713404,
+      "ci95": [
+        0.663078745429263,
+        0.6956695153119474
+      ],
+      "batch_ratios": [
+        0.6817617871694864,
+        0.6786060305713404,
+        0.6724696452286094
+      ],
+      "vs_stream": 420.1010883569504,
+      "vs_index": 0.6786060305713404,
+      "schedule_only": 1.2817051207806889,
+      "algorithm_only": 734.0826806121706,
+      "combined": 947.6989351146035,
+      "with_dispatch": 921.2244614457657,
+      "selected_schedule": 1.306008209845626,
+      "vs_scheduled_reservoir": 717.5101942028259,
+      "dispatch_ns": 1.7109375,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.7450487425807095,
+      "budgets_vs_rust": {
+        "Tight": 0.8444529497520361,
+        "Table": 0.6706272189349113,
+        "Dispatch": 0.6786060305713404
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 32935.384765625,
+        "Index": 55.6640625,
+        "Tight": 108.724609375,
+        "Table": 174.640625,
+        "Dispatch": 171.060546875,
+        "Reservoir": 56653.482421875,
+        "ReservoirPlain": 73038.16796875,
+        "Bitmap": 170.408203125,
+        "BitmapPlain": 190.267578125,
+        "Partial": 8010.25390625,
+        "PartialPlain": 7960.9375,
+        "Scan": 107.421875,
+        "ScanPlain": 115.3984375
+      },
+      "rust": "Index",
+      "vs_rust": 0.3255819729483105,
+      "ci95": [
+        0.32136449425635527,
+        0.32963522545270446
+      ],
+      "batch_ratios": [
+        0.32110099800112435,
+        0.3277692045560251,
+        0.32624893006529965
+      ],
+      "vs_stream": 192.51610201698838,
+      "vs_index": 0.3255819729483105,
+      "schedule_only": 1.282105776588706,
+      "algorithm_only": 383.0432029581457,
+      "combined": 427.07701619543906,
+      "with_dispatch": 422.92881518556135,
+      "selected_schedule": 1.1150774097920877,
+      "vs_scheduled_reservoir": 332.3192958331997,
+      "dispatch_ns": 1.70703125,
+      "best_measured": "Scan",
+      "vs_best_measured": 0.6154193179194076,
+      "budgets_vs_rust": {
+        "Tight": 0.5144602789408512,
+        "Table": 0.32115721781670414,
+        "Dispatch": 0.3255819729483105
+      }
+    }
+  },
+  "131072x1024": {
+    "selected": "Bitmap",
+    "isolated_dispatch_ns": 1.167236328125,
+    "words_per_call": {
+      "Stream": 130050.21666666666,
+      "Index": 1024.0208333333333,
+      "Reservoir": 130048.0,
+      "Bitmap": 1024.0,
+      "Partial": 1024.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 126692.75,
+        "Index": 9619.75,
+        "Tight": 152593.75,
+        "Table": 2802.0,
+        "Dispatch": 2796.875,
+        "Reservoir": 152328.0,
+        "ReservoirPlain": 214020.75,
+        "Bitmap": 2802.25,
+        "BitmapPlain": 6197.875,
+        "Partial": 13588.5,
+        "PartialPlain": 14921.875
+      },
+      "rust": "Index",
+      "vs_rust": 3.476707615480649,
+      "ci95": [
+        3.427192835612635,
+        3.5057683270754536
+      ],
+      "batch_ratios": [
+        3.4722004418174217,
+        3.347579107535157,
+        3.5770619081608377
+      ],
+      "vs_stream": 45.28109955640753,
+      "vs_index": 3.476707615480649,
+      "schedule_only": 1.407833911558622,
+      "algorithm_only": 34.9884053674557,
+      "combined": 76.05968439450686,
+      "with_dispatch": 76.67276955056849,
+      "selected_schedule": 2.2096532250948555,
+      "vs_scheduled_reservoir": 54.5193594478269,
+      "dispatch_ns": -10.375,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 1.00370942776677,
+      "budgets_vs_rust": {
+        "Tight": 0.06304408679098411,
+        "Table": 3.4673649260294592,
+        "Dispatch": 3.476707615480649
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 155989.625,
+        "Index": 9755.25,
+        "Tight": 242822.875,
+        "Table": 3692.625,
+        "Dispatch": 3708.25,
+        "Reservoir": 243374.875,
+        "ReservoirPlain": 305901.0,
+        "Bitmap": 3698.0,
+        "BitmapPlain": 6953.125,
+        "Partial": 14515.625,
+        "PartialPlain": 15708.375
+      },
+      "rust": "Index",
+      "vs_rust": 2.6489637975398397,
+      "ci95": [
+        2.6093506744068176,
+        2.683296657956265
+      ],
+      "batch_ratios": [
+        2.6343127635867534,
+        2.626067464763258,
+        2.703861366226453
+      ],
+      "vs_stream": 42.13928200282757,
+      "vs_index": 2.6489637975398397,
+      "schedule_only": 1.2554640123025496,
+      "algorithm_only": 43.69052281719863,
+      "combined": 83.1670750394865,
+      "with_dispatch": 82.93834980958249,
+      "selected_schedule": 1.8893967943403878,
+      "vs_scheduled_reservoir": 65.84273084086821,
+      "dispatch_ns": 0.0,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 1.0,
+      "budgets_vs_rust": {
+        "Tight": 0.039674536797891,
+        "Table": 2.649716399194384,
+        "Dispatch": 2.6489637975398397
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 156322.875,
+        "Index": 9718.875,
+        "Tight": 244323.0,
+        "Table": 4062.5,
+        "Dispatch": 4073.0,
+        "Reservoir": 244234.375,
+        "ReservoirPlain": 305812.5,
+        "Bitmap": 4093.75,
+        "BitmapPlain": 7234.375,
+        "Partial": 23489.5,
+        "PartialPlain": 24937.625
+      },
+      "rust": "Index",
+      "vs_rust": 2.413962152722231,
+      "ci95": [
+        2.3742214914856135,
+        2.4512377296724175
+      ],
+      "batch_ratios": [
+        2.3562969777125873,
+        2.4011820054678803,
+        2.536333017377567
+      ],
+      "vs_stream": 38.49146790499649,
+      "vs_index": 2.413962152722231,
+      "schedule_only": 1.2534056299760463,
+      "algorithm_only": 42.437183429054286,
+      "combined": 74.87359763332566,
+      "with_dispatch": 75.23685492786942,
+      "selected_schedule": 1.7726587301029562,
+      "vs_scheduled_reservoir": 59.99120154549465,
+      "dispatch_ns": -10.5,
+      "best_measured": "Bitmap",
+      "vs_best_measured": 1.0025747504403992,
+      "budgets_vs_rust": {
+        "Tight": 0.039634076170585335,
+        "Table": 2.4448278201865987,
+        "Dispatch": 2.413962152722231
+      }
+    }
+  },
+  "131072x98304": {
+    "selected": "Reservoir",
+    "isolated_dispatch_ns": 0.600189208984375,
+    "words_per_call": {
+      "Stream": 32768.85833333333,
+      "Index": 98305.75,
+      "Reservoir": 32768.0,
+      "Bitmap": 98304.0,
+      "Partial": 98304.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 62895.75,
+        "Index": 85520.75,
+        "Tight": 72291.75,
+        "Table": 73104.0,
+        "Dispatch": 72760.25,
+        "Reservoir": 72291.75,
+        "ReservoirPlain": 189323.0,
+        "Bitmap": 503531.25,
+        "BitmapPlain": 945010.5,
+        "Partial": 150521.0,
+        "PartialPlain": 267666.75
+      },
+      "rust": "Stream",
+      "vs_rust": 0.8663342863890016,
+      "ci95": [
+        0.8555554638224145,
+        0.8725768896611642
+      ],
+      "batch_ratios": [
+        0.865237696106016,
+        0.8639484059507208,
+        0.8692777537819422
+      ],
+      "vs_stream": 0.8663342863890016,
+      "vs_index": 1.1675846782510764,
+      "schedule_only": 2.6203048326110423,
+      "algorithm_only": 1.0,
+      "combined": 2.6203048326110423,
+      "with_dispatch": 2.6184003102838207,
+      "selected_schedule": 2.6203048326110423,
+      "vs_scheduled_reservoir": 0.9932423408143085,
+      "dispatch_ns": 489.5,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.9932423408143085,
+      "budgets_vs_rust": {
+        "Tight": 0.8726178614069756,
+        "Table": 0.8626821020480253,
+        "Dispatch": 0.8663342863890016
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 66781.25,
+        "Index": 90187.75,
+        "Tight": 94979.25,
+        "Table": 94916.75,
+        "Dispatch": 95177.0,
+        "Reservoir": 94468.75,
+        "ReservoirPlain": 242948.0,
+        "Bitmap": 573146.0,
+        "BitmapPlain": 1012562.75,
+        "Partial": 220854.25,
+        "PartialPlain": 334979.5
+      },
+      "rust": "Stream",
+      "vs_rust": 0.6969634386244367,
+      "ci95": [
+        0.6908165039781472,
+        0.7033466696069475
+      ],
+      "batch_ratios": [
+        0.7041702348147465,
+        0.6977964028808759,
+        0.6912939680386588
+      ],
+      "vs_stream": 0.6969634386244367,
+      "vs_index": 0.9493419329669172,
+      "schedule_only": 2.4811399347349896,
+      "algorithm_only": 1.0,
+      "combined": 2.4811399347349896,
+      "with_dispatch": 2.484641787399781,
+      "selected_schedule": 2.4811399347349896,
+      "vs_scheduled_reservoir": 0.9947493084181015,
+      "dispatch_ns": 489.5,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.9947493084181015,
+      "budgets_vs_rust": {
+        "Tight": 0.7049376667725268,
+        "Table": 0.70440136391465,
+        "Dispatch": 0.6969634386244367
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 72864.75,
+        "Index": 89937.5,
+        "Tight": 100843.75,
+        "Table": 100812.25,
+        "Dispatch": 101614.75,
+        "Reservoir": 101208.25,
+        "ReservoirPlain": 229948.0,
+        "Bitmap": 580687.75,
+        "BitmapPlain": 1014041.75,
+        "Partial": 224156.25,
+        "PartialPlain": 344635.5
+      },
+      "rust": "Stream",
+      "vs_rust": 0.7155656496175216,
+      "ci95": [
+        0.7072231417310616,
+        0.7311109890164778
+      ],
+      "batch_ratios": [
+        0.712698348751976,
+        0.7066342699113626,
+        0.7302143380061349
+      ],
+      "vs_stream": 0.7155656496175216,
+      "vs_index": 0.8822514923219757,
+      "schedule_only": 2.236138994849756,
+      "algorithm_only": 1.0,
+      "combined": 2.236138994849756,
+      "with_dispatch": 2.22472708724805,
+      "selected_schedule": 2.236138994849756,
+      "vs_scheduled_reservoir": 0.9973087126439448,
+      "dispatch_ns": 271.0,
+      "best_measured": "Reservoir",
+      "vs_best_measured": 0.9973087126439448,
+      "budgets_vs_rust": {
+        "Tight": 0.7273612290148876,
+        "Table": 0.72393549894639,
+        "Dispatch": 0.7155656496175216
+      }
+    }
+  },
+  "1000000x500000": {
+    "selected": "Partial",
+    "isolated_dispatch_ns": 0.9256591796875,
+    "words_per_call": {
+      "Stream": 500087.7083333333,
+      "Index": 500086.7166666667,
+      "Reservoir": 500000.0,
+      "Bitmap": 500000.0,
+      "Partial": 500000.0
+    },
+    "Kernel": {
+      "ns": {
+        "Stream": 1394395.75,
+        "Index": 570968.75,
+        "Tight": 1417594.0,
+        "Table": 2340833.25,
+        "Dispatch": 942781.0,
+        "Reservoir": 1413739.5,
+        "ReservoirPlain": 2528094.0,
+        "Bitmap": 2344270.75,
+        "BitmapPlain": 4412541.5,
+        "Partial": 938031.0,
+        "PartialPlain": 1755968.75
+      },
+      "rust": "Index",
+      "vs_rust": 0.6035380637465484,
+      "ci95": [
+        0.5892158748477271,
+        0.6109124664219128
+      ],
+      "batch_ratios": [
+        0.589885306588327,
+        0.6071219649491357,
+        0.6083724075788893
+      ],
+      "vs_stream": 1.478570970450538,
+      "vs_index": 0.6035380637465484,
+      "schedule_only": 1.760043216620809,
+      "algorithm_only": 1.443916938214718,
+      "combined": 2.687286413143234,
+      "with_dispatch": 2.6523467492524437,
+      "selected_schedule": 1.873417069796809,
+      "vs_scheduled_reservoir": 1.5085757754875277,
+      "dispatch_ns": 5791.75,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9938568577883944,
+      "budgets_vs_rust": {
+        "Tight": 0.40115248434966855,
+        "Table": 0.24348405921891444,
+        "Dispatch": 0.6035380637465484
+      }
+    },
+    "Generated": {
+      "ns": {
+        "Stream": 1377218.75,
+        "Index": 581875.0,
+        "Tight": 1758104.25,
+        "Table": 2705969.0,
+        "Dispatch": 1296833.25,
+        "Reservoir": 1759125.0,
+        "ReservoirPlain": 2865573.0,
+        "Bitmap": 2705604.0,
+        "BitmapPlain": 4747197.75,
+        "Partial": 1295114.75,
+        "PartialPlain": 2043323.0
+      },
+      "rust": "Index",
+      "vs_rust": 0.44813477608548424,
+      "ci95": [
+        0.44433487639121444,
+        0.45115890181281665
+      ],
+      "batch_ratios": [
+        0.4471556028978205,
+        0.4471844121899493,
+        0.4497207622390331
+      ],
+      "vs_stream": 1.058069227865028,
+      "vs_index": 0.44813477608548424,
+      "schedule_only": 1.6101855433199548,
+      "algorithm_only": 1.402695913460515,
+      "combined": 2.2303480634810926,
+      "with_dispatch": 2.2022642324353106,
+      "selected_schedule": 1.5904929292292944,
+      "vs_scheduled_reservoir": 1.357543963057119,
+      "dispatch_ns": 6291.75,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9951907193270639,
+      "budgets_vs_rust": {
+        "Tight": 0.3287479097275502,
+        "Table": 0.2144907892873495,
+        "Dispatch": 0.44813477608548424
+      }
+    },
+    "OneShot": {
+      "ns": {
+        "Stream": 1369698.0,
+        "Index": 465906.25,
+        "Tight": 1765281.25,
+        "Table": 2729208.25,
+        "Dispatch": 1287104.0,
+        "Reservoir": 1762041.5,
+        "ReservoirPlain": 2810479.25,
+        "Bitmap": 2730083.0,
+        "BitmapPlain": 4790968.75,
+        "Partial": 1206073.0,
+        "PartialPlain": 1957354.25
+      },
+      "rust": "Index",
+      "vs_rust": 0.36316208025007446,
+      "ci95": [
+        0.354750246868251,
+        0.3698190706612345
+      ],
+      "batch_ratios": [
+        0.36199710791197026,
+        0.3656431921251808,
+        0.3614315867127943
+      ],
+      "vs_stream": 1.0631991099045925,
+      "vs_index": 0.36316208025007446,
+      "schedule_only": 1.600889266684152,
+      "algorithm_only": 1.4271471904440372,
+      "combined": 2.3162655158607226,
+      "with_dispatch": 2.194269726510961,
+      "selected_schedule": 1.6008497640202253,
+      "vs_scheduled_reservoir": 1.3687057787294947,
+      "dispatch_ns": 72614.5,
+      "best_measured": "Partial",
+      "vs_best_measured": 0.9426187794054293,
+      "budgets_vs_rust": {
+        "Tight": 0.26425601789478975,
+        "Table": 0.1705330707487897,
+        "Dispatch": 0.36316208025007446
+      }
+    }
+  }
+}

@@ -1,15 +1,12 @@
 # Kuno research roadmap
 
-**Next is Phase 17c.** The current library supports direct and relational proofs of observed laws, verified source schedules and per-tape compilation. The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
+**Next is Phase 18.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
 
-## 17c · Combine rewrites with schedules
+## 17c · Completed
 
-1. Check a sequence of proposed rewrites and schedules. Carry the supply, observation, workspace and continuation requirements through each step.
-2. Add partial Fisher–Yates to the [reservoir and Floyd](samplers/subsets.md) proofs. Prove a common uniform distribution over **unordered positions**. Track completion, refill and memory assumptions separately.
-3. Choose an algorithm from the population size, requested sample size and available workspace. Measure selection overhead, one-shot allocation and repeated calls against Rust across densities.
-4. Compare the same baseline with the algorithmic rewrite alone, scheduling alone and both together. Report regressions and variation between runs.
+[Call chains](../Kuno/Schedule.lean) check a public observation, random supply and caller memory budget through a sequence of replacements and schedules. The [subset selector](samplers/subsets.md#choosing-with-a-memory-budget) chooses among reservoir sampling, two versions of Floyd and partial Fisher–Yates. Its end-to-end theorem relates the final uniform set law to the chosen scheduled implementation under Kraken’s semantics.
 
-The [ticket comparison](evaluation/proof-study.md) and [recycling loop](proofs.md) support keeping the proof method optional. Keep the existing observation and machine contracts as the acceptance criteria for a proposed replacement.
+The [selection experiment](evaluation/selection.md) separates the algorithm, compiler schedule, dispatch and allocation effects across 20 workloads. The [ticket comparison](evaluation/proof-study.md) and [recycling loop](proofs.md) support keeping the proof method optional.
 
 ## 18 · Applications
 

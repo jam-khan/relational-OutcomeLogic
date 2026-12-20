@@ -24,6 +24,8 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Schedule.Pack.compiled_saving`](../Kuno/Samplers/Packing.lean) | Save one word on every admitted packed call while hiding the cursor. |
 | [`Kuno.Shuffle.compiled`](../Kuno/Samplers/Shuffle.lean) | Give each permutation of positions equal weight under independent refill. |
 | [`Kuno.Subset.compiled`](../Kuno/Samplers/Subset.lean) | Return a uniform unordered subset with reservoir sampling or Floyd’s algorithm. |
+| [`Kuno.Subset.Partial.execute`](../Kuno/Samplers/Selection.lean) | Relate the shuffle suffix and cursor to the complementary reservoir on every tape. |
+| [`Kuno.Subset.selected_compiled`](../Kuno/Samplers/Selection.lean) | Bound the selected workspace and connect scheduled scratch returns to the uniform set law. |
 | [`Kuno.Subset.Bits.compiled`](../Kuno/Samplers/Bitmap.lean) | Use bitmap membership under the workspace and size assumptions. |
 | [`Kuno.Lang.Programs.Weighted.Blocks.compiled`](../Kuno/Samplers/Weighted.lean) | Compress the lookup table while preserving finite requests and cursor when thresholds agree. |
 | [`Kuno.Alias.compiled`](../Kuno/Samplers/Alias.lean) | Relate integer alias construction and scheduled lookup to the weighted index law. |
@@ -36,6 +38,7 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Compiler.compileWith_decode`](../Kuno/Compiler.lean) | Decode each terminating source run under a valid layout, input and tag encoding. |
 | [`Kuno.Schedule.Artifact.correct`](../Kuno/Schedule.lean) | Apply a checked schedule and keep the original calling convention. |
 | [`Kuno.Schedule.Artifact.scratch_correct`](../Kuno/Schedule.lean) | Permit differences in private scalar slots while preserving decoded results. |
+| [`Kuno.Schedule.Chain`](../Kuno/Schedule.lean) | Compose calls with different layouts and views under a common supply and budget. |
 | [`Kuno.Schedule.Rule.compiled`](../Kuno/Schedule.lean) | Connect an observed finite-input law with the implementation of the replacement. |
 
 The [compiler guide](compiler.md) describes the machine assumptions. A distributional rewrite can return different results on a fixed tape. Each compiled entry must still implement its own source for that tape.

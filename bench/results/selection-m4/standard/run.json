@@ -1,0 +1,596 @@
+{
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "clang": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "rustc": "rustc 1.94.0 (4a4ef493e 2026-03-02)",
+  "schedules": [
+    {
+      "entry": "reservoir",
+      "name": "p913_r4_plain_scratch",
+      "steps": [
+        [
+          "registers",
+          "4"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd",
+      "name": "p913_r4_plain_scratch",
+      "steps": [
+        [
+          "registers",
+          "4"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd_bits",
+      "name": "p913_r4_plain_scratch",
+      "steps": [
+        [
+          "registers",
+          "4"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "partial_shuffle",
+      "name": "p913_r4_plain_scratch",
+      "steps": [
+        [
+          "registers",
+          "4"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+          "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "reservoir",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "floyd_bits",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "partial_shuffle",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "name": "plain",
+      "entry": "reservoir",
+      "steps": [],
+      "scratch": true
+    },
+    {
+      "name": "plain",
+      "entry": "floyd",
+      "steps": [],
+      "scratch": true
+    },
+    {
+      "name": "plain",
+      "entry": "floyd_bits",
+      "steps": [],
+      "scratch": true
+    },
+    {
+      "name": "plain",
+      "entry": "partial_shuffle",
+      "steps": [],
+      "scratch": true
+    }
+  ],
+  "rng": "rand 0.9.2 SmallRng",
+  "seed": 1414,
+  "rand_unbiased": false,
+  "hashes": {
+    "selected.S": "52a088f8393d47628200dc063f2cb97d455173898041e8fb97bf6514a9b0ad56",
+    "selected.o": "04174253acda45010cb38a73478842a0f33094279ffb558bcc6db3198747cc82",
+    "arm64.o": "5addffae4466869301e025e7060cf915b38334f51db114a1c47aa48dbf0d3360",
+    "kuno-subsets": "234302f0421434ad236d80fbcb8df8f4189522b5626cf082a050b6c85f1a1600",
+    "kuno-subsets.h": "bda7a18b420b66bc1130d4c1e36528940c02b99caf68b03cfaea69b1f84507ef",
+    "kuno-subsets.jsonl": "3b44cc1d358d7ab3c5a7141f800409c1c2ed13587833437e1a0cebf4bf0bb285",
+    "Cargo.lock": "88bee418b3423a449522f970580200024384cd000c22b7bacc8a5cf2c2d3c573",
+    "Cargo.toml": "122a320e3ebde1203278eaa982a96fb652f446cb7de299128cc37ff0227147fc",
+    "subsets.rs": "424bed5002d04692c3b94f1cd09e9d095bb8534f46121e65448d790dca158697",
+    "ffi.rs": "1b0aa5c71293dcb3ac3cd9b6e9192ed883925eb09bdfa09e16901a4af015ff44",
+    "subsets.py": "692ad66dc5661d3fb0612255ed6b893646469bcb5f507379d74efe7f8b2ff6ca",
+    "arm64.py": "c39f34e38e1e10ab2988826c988b9e576d5a49b08eeae6bff39efa20f3b04ca8",
+    "schedules.py": "6e29831e813ba3bfc5626478338870f0dd970d69d5c505287a0f5c0aa5317ea8",
+    "run.py": "7355586570f12fadb43778fbecc5b4c154c802a746a316b331f72d324491f357",
+    "selection.py": "04e5f6afc2caf76d21e8cf9b0fa6d172001edc631dd15e6282fa7424e6c1d884",
+    "Selection.lean": "a507f90b7457c491bdc611d2e5c7ebac668aec1008d26b20d393127611bbf12c",
+    "Subset.lean": "a0aa0b76882acac79beb063455c7e7e22466cdc6fdbe3a2b9a468fca160626fd",
+    "Bitmap.lean": "3c893f6f32e7345e1ca32beade9ca8d5a4e2651e7e7eeac33150c5a64ec31268",
+    "Schedule.lean": "61c86c482d189e06fa733c077979bb2a33c034c2fcb2061ac6958eaadfc23496",
+    "CompilerGate.lean": "107c6658c8666e6df5246a57a1a020b637345e72c159dcb177136ba3f0bc2a82"
+  },
+  "rounds": 20,
+  "batches": 3,
+  "warmup": 4,
+  "cpu": "Apple M4",
+  "order_seed": 1703,
+  "decisions": {
+    "64x1": {
+      "Tight": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Dispatch": {
+        "method": "Scan",
+        "extra_words": 0
+      }
+    },
+    "64x16": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Partial",
+        "extra_words": 48
+      },
+      "Dispatch": {
+        "method": "Partial",
+        "extra_words": 48
+      }
+    },
+    "64x63": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Dispatch": {
+        "method": "Reservoir",
+        "extra_words": 0
+      }
+    },
+    "4096x32": {
+      "Tight": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 129
+      },
+      "Dispatch": {
+        "method": "Bitmap",
+        "extra_words": 129
+      }
+    },
+    "4096x512": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 129
+      },
+      "Dispatch": {
+        "method": "Partial",
+        "extra_words": 3584
+      }
+    },
+    "4096x2048": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 129
+      },
+      "Dispatch": {
+        "method": "Partial",
+        "extra_words": 2048
+      }
+    },
+    "4096x4064": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Dispatch": {
+        "method": "Reservoir",
+        "extra_words": 0
+      }
+    },
+    "65536x64": {
+      "Tight": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 1089
+      },
+      "Dispatch": {
+        "method": "Bitmap",
+        "extra_words": 1089
+      }
+    },
+    "65536x32768": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 1089
+      },
+      "Dispatch": {
+        "method": "Partial",
+        "extra_words": 32768
+      }
+    },
+    "65536x65504": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Dispatch": {
+        "method": "Reservoir",
+        "extra_words": 0
+      }
+    },
+    "1000000x100": {
+      "Tight": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 15690
+      },
+      "Dispatch": {
+        "method": "Bitmap",
+        "extra_words": 15690
+      }
+    },
+    "257x4": {
+      "Tight": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Dispatch": {
+        "method": "Scan",
+        "extra_words": 0
+      }
+    },
+    "1024x96": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 81
+      },
+      "Dispatch": {
+        "method": "Bitmap",
+        "extra_words": 81
+      }
+    },
+    "1024x128": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 81
+      },
+      "Dispatch": {
+        "method": "Partial",
+        "extra_words": 896
+      }
+    },
+    "8192x3072": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 193
+      },
+      "Dispatch": {
+        "method": "Partial",
+        "extra_words": 5120
+      }
+    },
+    "8192x4608": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Dispatch": {
+        "method": "Reservoir",
+        "extra_words": 0
+      }
+    },
+    "32768x8": {
+      "Tight": {
+        "method": "Scan",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 577
+      },
+      "Dispatch": {
+        "method": "Bitmap",
+        "extra_words": 577
+      }
+    },
+    "131072x1024": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 2113
+      },
+      "Dispatch": {
+        "method": "Bitmap",
+        "extra_words": 2113
+      }
+    },
+    "131072x98304": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Dispatch": {
+        "method": "Reservoir",
+        "extra_words": 0
+      }
+    },
+    "1000000x500000": {
+      "Tight": {
+        "method": "Reservoir",
+        "extra_words": 0
+      },
+      "Table": {
+        "method": "Bitmap",
+        "extra_words": 15690
+      },
+      "Dispatch": {
+        "method": "Partial",
+        "extra_words": 500000
+      }
+    }
+  }
+}

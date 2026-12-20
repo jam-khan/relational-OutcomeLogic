@@ -15,6 +15,19 @@ def main (args : List String) : IO Unit := do
     return ← samplerCatalog "rewrites" ((production ++ tuned).filter (fun k =>
       ["weighted", "inverse", "speculative", "spec_cdf"].contains k.name) ++ [rankedKernel])
   if args == ["--subsets"] then return ← samplerCatalog "subsets" subsets
+  if args == ["--select"] then
+    for line in (← (← IO.getStdin).readToEnd).splitOn "\n" do
+      if line.isEmpty then continue
+      let [some n, some k, some extra] := (line.splitOn " ").map String.toNat? |
+        throw (IO.userError s!"expected n k extra, got {line}")
+      let a := Kuno.Subset.select n k extra
+      let name := match a with
+        | .reservoir => "Reservoir"
+        | .scan => "Scan"
+        | .bitmap => "Bitmap"
+        | .partialShuffle => "Partial"
+      IO.println s!"{name} {a.scratch n k}"
+    return
   if args == ["--epochs"] then
     return ← samplerCatalog "epochs" ((production ++ tuned).filter (fun k =>
       ["gcc_shuffle", "mul_shuffle"].contains k.name) ++ [singleKernel])
@@ -29,7 +42,7 @@ def main (args : List String) : IO Unit := do
   if let ["--schedules", file] := args then
     return ← schedules file
   unless args == [] || args == ["--all-plans"] do
-    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --choices, --rewrites, --epochs, --subsets or no arguments")
+    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --choices, --rewrites, --epochs, --subsets, --select or no arguments")
   checkPack
   checkOptimizations
   checkVector

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Known-size sampling. Compare two frozen schedules and both Rust sampling APIs."""
+"""Known-size sampling. Check four kernels and compare two frozen schedules against Rust."""
 
 import argparse
 import csv
@@ -24,8 +24,8 @@ from paths import BUILD, HERE, RESULTS, UPSTREAM
 WORK = BUILD / "subsets"
 HEADER = BUILD / "kuno-subsets.h"
 VECTORS = BUILD / "kuno-subsets.jsonl"
-ENTRIES = ("reservoir", "floyd", "floyd_bits")
-ALT = "_alt"
+ENTRIES = ("reservoir", "floyd", "floyd_bits", "partial_shuffle")
+SUFFIXES = ("", "_alt", "_plain")
 M = 1 << 64
 
 
@@ -35,6 +35,7 @@ def recipes():
         prior = RESULTS / suite / "selected-schedules.json"
         template, = [r for r in json.loads(prior.read_text()) if r["entry"] == entry]
         result.extend(dict(template, entry=name) for name in ENTRIES)
+    result.extend(dict(name="plain", entry=name, steps=[], scratch=True) for name in ENTRIES)
     return result
 
 
@@ -50,7 +51,7 @@ def kernels():
         if (r["id"], r["entry"], r["scratch"]) != ("sched_" + plan["name"], plan["entry"], True):
             raise ValueError("Unexpected schedule")
         orig = "kuno_gen_" + r["entry"]
-        symbol = orig if i < len(ENTRIES) else orig + ALT
+        symbol = orig + SUFFIXES[i // len(ENTRIES)]
         label, *body = r["assembly"].replace(orig, symbol).splitlines()
         if label != symbol + ":" or not body:
             raise ValueError(symbol)
@@ -70,8 +71,12 @@ def kernels():
     return obj, plans
 
 
-def reference(n, k, reservoir, tape):
+def reference(n, k, name, tape):
+    reservoir = name.endswith("reservoir")
+    partial = name.endswith("partial_shuffle")
     out = list(range(k)) if reservoir and k <= n else [M-1] * k
+    if partial:
+        out = list(range(n))
     if n < k:
         return 6, 0, None, out, set()
     used, seen = 0, set()
@@ -83,7 +88,9 @@ def reference(n, k, reservoir, tape):
             used += 1
             if low >= M % (i+1):
                 break
-        if reservoir:
+        if partial:
+            out[x], out[i] = out[i], out[x]
+        elif reservoir:
             if x < k:
                 out[x] = i
         else:
@@ -95,7 +102,7 @@ def reference(n, k, reservoir, tape):
 
 def check(lib, groups):
     layout = {k: int(v) for k, v in re.findall(r"#define (\w+) (\d+)", HEADER.read_text())}
-    # The Rust ABI below uses a 14-word frame for all three entries.
+    # The Rust ABI below uses a 14-word frame for all four entries.
     for entry in ENTRIES:
         fields = {"OUTPUT": 8, "SIZES": 6, "PTRS": 7, "SAMPLE": 5, "INVALID": 6, "MORE": 7}
         prefix = "KUNO_GEN_" + entry.upper() + "_"
@@ -118,7 +125,10 @@ def check(lib, groups):
         for tape in cases:
             src = (W * len(tape))(*tape)
             for name, symbols in groups.items():
-                status, used, field, out, seen = reference(n, k, name.endswith("reservoir"), tape)
+                partial = name.endswith("partial_shuffle")
+                if partial and n > 4096:
+                    continue  # The independent oracle compares every slot in the population.
+                status, used, field, out, seen = reference(n, k, name, tape)
                 extra, scratch = [], []
                 if name.endswith("_bits"):
                     bits = [0] * (n//64 + 1)
@@ -126,10 +136,12 @@ def check(lib, groups):
                         bits[x//64] |= 1 << (x % 64)
                     extra = masks + bits
                     scratch = masks + [0] * len(bits)
+                initial = list(range(n)) if partial else [M-1] * k + scratch
+                arg = (n-k if k <= n else n+1) if partial else n
                 for symbol in symbols:
                     frame = (W * layout[name.upper()+"_WORDS"])()
-                    arr = (W * (k + len(extra)))(*([M-1] * k + scratch))
-                    frame[0], frame[6], frame[7] = n, len(arr), ct.addressof(arr)
+                    arr = (W * len(initial))(*initial)
+                    frame[0], frame[6], frame[7] = arg, len(arr), ct.addressof(arr)
                     reply = getattr(lib, symbol)(frame, src, len(tape))
                     actual = (reply.status, reply.cursor, frame[8] if status != 6 else None, list(arr))
                     if actual != (status, used, field, out + extra) or list(src) != tape:
@@ -238,7 +250,7 @@ def display(stats):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="replay both schedules without Rust")
+    parser.add_argument("--check", action="store_true", help="replay all schedules without Rust")
     parser.add_argument("--fetch", action="store_true", help="allow Cargo to fetch locked crates")
     parser.add_argument("--unbiased", action="store_true", help="enable rand/unbiased")
     parser.add_argument("--cpu", help="record host CPU model in the metadata")

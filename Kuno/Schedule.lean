@@ -601,3 +601,79 @@ theorem Rule.compiledScratch (r : Rule f obs allowed) (a : Artifact r.target)
   exact fun name _ _ init => a.scratch_correct name fit init run
 
 end Kuno.Schedule
+
+/-! ## Calls with different inputs, workspace layouts and observations -/
+
+namespace Kuno.Schedule
+open Lang RelOL RelOL.Prob
+variable {g h j : Shape} {β γ : Type}
+
+/-- Each implementation prepares its own buffers and exports the same public type. -/
+structure Call (g : Shape) (β : Type) where
+  entry : Entry 64 g
+  store : Store 64 g
+  view : Result 64 → β
+
+/-- Count caller data words, including the output. Tape and compiler stack are separate. -/
+def Call.words (c : Call g β) : ℕ := (c.store.mem.toArray.toList.map Array.size).sum
+
+noncomputable def Call.law (c : Call g β) (u : Supply 64) : Weight β :=
+  pushforward c.view (u.law c.entry.body c.store)
+
+/-- A chain fixes the random supply and caller budget. Its intermediate endpoints
+must agree on the entire call, including the observation of private storage. -/
+structure Chain (u : Supply 64) (capacity : ℕ) (a : Call g β) (b : Call h β) : Prop where
+  source : a.words ≤ capacity
+  target : b.words ≤ capacity
+  law : a.law u = b.law u
+
+variable {a : Call g β} {b : Call h β} {c : Call j β} {u : Supply 64} {cap : ℕ}
+
+theorem Chain.follow (ab : Chain u cap a b) (bc : Chain u cap b c) : Chain u cap a c :=
+  ⟨ab.source, bc.target, ab.law.trans bc.law⟩
+
+/-- Only the public reply may be passed to a downstream randomized computation. -/
+theorem Chain.bind (ab : Chain u cap a b) (use : β → Weight γ) :
+    Weight.bind (a.law u) use = Weight.bind (b.law u) use := by rw [ab.law]
+
+theorem Chain.map (ab : Chain u cap a b) (f : β → γ) :
+    Chain u cap {a with view := f ∘ a.view} {b with view := f ∘ b.view} := by
+  refine ⟨ab.source, ab.target, ?_⟩
+  have eq := congrArg (pushforward f) ab.law
+  simp only [Call.law, pushforward_pushforward] at eq
+  exact eq
+
+theorem Chain.schedule (ab : Chain u cap a b) (plan : Artifact b.entry) :
+    Chain u cap a {b with entry := plan.entry} := by
+  exact ab.follow ⟨ab.target, ab.target, congrArg (pushforward b.view)
+    (plan.same.supply b.store u)⟩
+
+/-- Admit an existing finite-buffer rule as one step in a larger chain. -/
+theorem Rule.chain {src : Entry 64 g} {obs : Result 64 → β}
+    {allowed : Store 64 g → ℕ → Prop} (r : Rule src obs allowed)
+    (s : Store 64 g) (k : ℕ) (ok : allowed s k) (room : (Call.mk src s obs).words ≤ cap) :
+    Chain (.finite k) cap ⟨src,s,obs⟩ ⟨r.target,s,obs⟩ :=
+  ⟨room,room,r.law s k ok⟩
+
+/-- Lift a coupling on identical tapes across two different buffer conventions.
+Both views must distinguish refill requests before taking a fresh-input limit. -/
+theorem Call.ofReplay (a : Call g β) (b : Call h β)
+    (liveA : a.store.control.needs = false) (liveB : b.store.control.needs = false)
+    (needs : β → Bool) (da : ∀ r, needs (a.view r) = r.control.needs)
+    (db : ∀ r, needs (b.view r) = r.control.needs)
+    (same : ∀ xs, a.law (.replay xs) = b.law (.replay xs)) (supply : Supply 64) :
+    a.law supply = b.law supply := by
+  have finite (k : ℕ) : pushforward a.view (finiteLaw a.entry.body a.store k) =
+      pushforward b.view (finiteLaw b.entry.body b.store k) := by
+    unfold finiteLaw pushforward
+    rw [Weight.bind_assoc, Weight.bind_assoc]
+    exact Weight.bind_congr_on_support _ fun xs _ => same xs
+  cases supply with
+  | replay => exact same _
+  | finite => exact finite _
+  | fresh =>
+    simp only [law, Supply.law]
+    rw [fresh_observed _ liveA _ needs da 0, fresh_observed _ liveB _ needs db 0]
+    exact iSup_congr fun k => by rw [finite]
+
+end Kuno.Schedule

@@ -1,5 +1,5 @@
 import Kuno.Samplers.Alias
-import Kuno.Samplers.Bitmap
+import Kuno.Samplers.Selection
 import Kuno.Samplers.Packing
 import Kuno.Samplers.Shuffle
 import Kuno.X64.Kernels
@@ -272,8 +272,19 @@ def subsets : List Kernel :=
     let b := Kuno.Subset.Bits.buffer (c.args.headD 0).toNat
       ((c.buffers.headD []).map UInt64.toBitVec)
     {c with buffers := [b.map UInt64.ofBitVec]}
+  let swaps := ts.map fun t =>
+    let n := (t.args.headD 0).toNat
+    let k := (t.buffers.headD []).length
+    let m := if n < k then n+1 else n-k
+    {t with args := [m.toUInt64], buffers := [(List.range n).map Nat.toUInt64]}
   [kernel "reservoir" Transfer.reservoir ts, kernel "floyd" Kuno.Subset.floyd ts,
-    kernel "floyd_bits" Kuno.Subset.Bits.floydBits aux]
+    kernel "floyd_bits" Kuno.Subset.Bits.floydBits aux,
+    kernel "partial_shuffle" Kuno.Subset.Partial.entry swaps]
+
+open Kuno.Subset in
+#guard select 64 1 0 == .scan && select 64 63 64 == .reservoir &&
+  select 4096 512 3584 == .partialShuffle && select 4096 512 3583 == .bitmap &&
+  select 4096 512 129 == .bitmap && select 4096 512 128 == .reservoir
 
 def singleKernel : Kernel :=
   kernel "single_shuffle" Kuno.Shuffle.singleShuffle

@@ -76,6 +76,8 @@ if command -v clang >/dev/null 2>&1; then
 fi
 python3 bench/performance/cross.py --report bench/results/stage-x64
 python3 bench/performance/choices.py --report bench/results/choices-m4
+python3 bench/performance/selection.py --report bench/results/selection-m4
+python3 bench/performance/selection.py --report bench/results/selection-m4/standard
 python3 bench/proofs/run.py --report bench/results/proof-study
 python3 bench/proofs/run.py --reservoir --report bench/results/reservoir-proofs
 python3 scripts/check-docs.py

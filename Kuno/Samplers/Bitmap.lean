@@ -316,8 +316,7 @@ every finite tape. No restrictions on the old contents of the k slots.
 -/
 
 /-- A bitmap caller owns the first k entries of the returned array. -/
-def visible (k : ℕ) (out : Result 64) : Result 64 :=
-  { out with memory := #[((out.memory[0]?.getD #[]).toList.take k).toArray] }
+abbrev visible := takeRows
 
 private theorem prefix_bound (sz : Sized true n b.length s) (xs : Tape 64) :
     (feed true n s xs).1.a.length ≤ b.length := by
@@ -346,7 +345,7 @@ private theorem project (sz : Sized true n b.length s) (w : Data) (t : S) :
     rw [pack_split ha]
     have eq : b.length = (pack a b).toList.length := by simp [pack_size ha]
     rw [eq, List.take_left, Array.toArray_toList]
-  simp [visible, target, reply, take _ cap]
+  simp [visible, takeRows, target, reply, take _ cap]
 
 private def program : Cmd := .seq loop (done "Sample" [v%1])
 
@@ -359,7 +358,7 @@ private theorem run (p : Params n b) {s : Stage} {w : Data} {t : S}
       ok.idx, BitVec.ult_iff_lt, BitVec.lt_def]
   by_cases lt : s.i < n
   · obtain ⟨u,read,out⟩ := ticket true p.fit lt ok
-    rcases out with ⟨off,eq⟩ | ⟨r,hr,post,rank,short,eq⟩
+    rcases out with ⟨off,_,eq⟩ | ⟨r,hr,post,rank,short,eq⟩
     · have off' : Code.more.holds u = false := by simp [Test.holds,off]
       exact ⟨u, .seq (.step (guard.mpr lt) (.seq read (inert _ off)) (.stop off'))
         (inert _ off),by rw [eq, project sz]⟩

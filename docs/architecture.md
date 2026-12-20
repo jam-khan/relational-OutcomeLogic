@@ -13,6 +13,8 @@ A sampler reads words from a tape. Its caller may supply a specific tape for rep
 
 An unlimited supply is an idealized source. To use a finite provider, justify resumption, refill progress and the distribution of any state shared between calls. A timing improvement requires a separate [measurement](evaluation/README.md).
 
+When a replacement changes the buffer layout, use [Schedule.Call and Schedule.Chain](../Kuno/Schedule.lean). Each call supplies an entry, an initialized store and a view of its result. A chain fixes the random supply and maximum number of caller data words. Consecutive steps must share the entire intermediate call. A downstream computation may use the common public reply. The [subset selector](samplers/subsets.md#choosing-with-a-memory-budget) uses this interface to change which part of the array holds the answer.
+
 ## Choose an import
 
 | Import | Use it to |
@@ -39,7 +41,7 @@ Start with [Programs](../Kuno/Samplers/Programs.lean) to run the shared entry po
 | Bounded integers | [Rejection](../Kuno/Samplers/Rejection.lean) proves the counting and retry laws. [Integers](../Kuno/Samplers/Integers.lean) applies them to modulo replacement and rank division. |
 | Reusing randomness | [Recycling](../Kuno/Samplers/Recycling.lean) conditions on the full public history. [Packing](../Kuno/Samplers/Packing.lean) covers a pair of 32-bit outputs and its SIMD experiment. |
 | Permutations | [Shuffle](../Kuno/Samplers/Shuffle.lean) goes from one swap through the checkpoint loop to uniform permutations and compiled execution. |
-| Sampling without replacement | [Subset](../Kuno/Samplers/Subset.lean) relates reservoir sampling to Floyd. [Bitmap](../Kuno/Samplers/Bitmap.lean) proves the private membership table implements the same public behavior. |
+| Sampling without replacement | [Subset](../Kuno/Samplers/Subset.lean) relates reservoir sampling to Floyd. [Bitmap](../Kuno/Samplers/Bitmap.lean) replaces a linear scan. [Selection](../Kuno/Samplers/Selection.lean) proves a partial shuffle via the complementary reservoir and checks the choice and schedule against the caller’s budget. |
 | Weighted choice | [Weighted](../Kuno/Samplers/Weighted.lean) compares cumulative and inverse tables. [Alias](../Kuno/Samplers/Alias.lean) proves the integer alias construction and lookup. |
 | Speculative decoding | [Recovery](../Kuno/Samplers/Recovery.lean) compares independent, delayed and ranked recovery. It shares [cumulative search](../Kuno/Samplers/Cumulative.lean) with weighted choice. |
 

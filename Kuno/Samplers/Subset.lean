@@ -291,7 +291,7 @@ private theorem path (fit : s.i + 1 < M) (pr : Product n b s t x xs u) (first : 
         (by simpa [State.perform, Op.eval] using Exec.op .skip u)
 
 def Found (f : Bool) (n : Nat) (b : Data) (s : Stage) (t z : S) : Prop :=
-  (z.active = false ∧ z.result = target f n b s t) ∨
+  (z.active = false ∧ z.store.mem = #v[pack s.a b] ∧ z.result = target f n b s t) ∨
     ∃ r, r < s.i + 1 ∧ Ready n b s z ∧ z.store.slot[2].toNat = r ∧
       z.tape.length < t.tape.length ∧ target f n b (update f s r) z = target f n b s t
 
@@ -306,9 +306,9 @@ theorem ticket (f : Bool) (fit : n < M) (lt : s.i < n) (ok : Ready n b s t) :
     intro first _
     have off : (advance t).active = false := by
       simp [advance, State.read, State.perform, State.active, he, ok.live]
-    refine ⟨_, .seq (.seq (.read ..) (.op ..)) (inert _ off), .inl ⟨off, ?_⟩⟩
-    simp [State.read, State.perform, State.active, he, ok.live, ok.mem, asWord ok.idx,
-      State.result, Expr.eval, target, feed, reply, lt]
+    refine ⟨_, .seq (.seq (.read ..) (.op ..)) (inert _ off), .inl ⟨off, ?_, ?_⟩⟩ <;>
+      simp [State.read, State.perform, State.active, he, ok.live, ok.mem, asWord ok.idx,
+        State.result, Expr.eval, target, feed, reply, lt]
   | cons x xs ih =>
     intro first hc
     obtain ⟨prod,keep⟩ := advanced size ok he
@@ -321,7 +321,7 @@ theorem ticket (f : Bool) (fit : n < M) (lt : s.i < n) (ok : Ready n b s t) :
       obtain ⟨z,ex,hz⟩ := ih pr.toReady pr.tape false (fun _ => cut bad)
       refine ⟨z, .seq (.seq (.read ..) (.op ..)) (run z (by simpa [rest,bad] using ex)), ?_⟩
       rcases hz with endp | ⟨r, hr, live, code, short, eq⟩
-      · exact .inl ⟨endp.1, endp.2.trans same.symm⟩
+      · exact .inl ⟨endp.1, endp.2.1, endp.2.2.trans same.symm⟩
       · exact .inr ⟨r,hr,live,code,by rw [he]; rw [pr.tape] at short; simp; omega,
           eq.trans same.symm⟩
     · rw [ite_eq_right bad] at same
@@ -356,7 +356,7 @@ theorem pack_set {a : List ℕ} (h : j < a.length) (b : Data) (x : ℕ) :
   simp only [Array.toList_setIfInBounds, pack, List.toList_toArray, List.map_set, List.length_set]
   rw [List.set_append_left _ _ (by simpa)]
 
-private theorem pack_get {a : List ℕ} (h : j < a.length) (b : Data) :
+theorem pack_get {a : List ℕ} (h : j < a.length) (b : Data) :
     (pack a b)[j]? = some (word a[j]) := by
   simp [pack, List.getElem?_append_left (show j < (a.map word).length by simpa), h]
 
@@ -488,7 +488,7 @@ theorem floyd_commit (ok : Ready n b s t) (h : Sized true n b.length s)
 
 /-! ## Finite-tape execution -/
 
-private theorem writeAt (ok : Ready n b s t) (e : Expr 64 sig) (idx : (e.eval t.store).toNat = j)
+theorem writeAt (ok : Ready n b s t) (e : Expr 64 sig) (idx : (e.eval t.store).toNat = j)
     (lt : j < (pack s.a b).size) {a : List ℕ}
     (mem : (pack s.a b).setIfInBounds j (word s.i) = pack a b) :
     ∃ z, Exec (.op (.store i%0 e v%1)) t z ∧ Ready n b ⟨s.i,a⟩ z ∧
@@ -573,7 +573,7 @@ private theorem loop (le : b.length ≤ n) (fit : n < M) {s : Stage} {t : S}
       ok.idx, BitVec.ult_iff_lt, BitVec.lt_def]
   by_cases lt : s.i < n
   · obtain ⟨u,read,out⟩ := ticket f fit lt ok
-    rcases out with ⟨off,eq⟩ | ⟨r,hr,post,rank,short,eq⟩
+    rcases out with ⟨off,_,eq⟩ | ⟨r,hr,post,rank,short,eq⟩
     · have off' : Code.more.holds u = false := by simp [Test.holds,off]
       exact ⟨u, .seq (.step (guard.mpr lt) (.seq read (inert _ off)) (.stop off'))
         (inert _ off), eq⟩
@@ -1086,6 +1086,10 @@ open RelOL RelOL.Prob Logic Lang
 noncomputable section
 
 abbrev Exit := Control 64 × Finset ℕ
+
+/-- Keep the status, cursor and first k words of the data array. -/
+def takeRows (k : ℕ) (out : Result 64) : Result 64 :=
+  { out with memory := #[((out.memory[0]?.getD #[]).toList.take k).toArray] }
 
 def observe (r : Result 64) : Exit :=
   (r.control, ((r.memory[0]?.getD #[]).toList.map BitVec.toNat).toFinset)
