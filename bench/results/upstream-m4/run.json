@@ -1,0 +1,35 @@
+{
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "numpy": "2.0.2",
+  "gsl": "https://ftp.gnu.org/gnu/gsl/gsl-2.8.tar.gz",
+  "gsl_sha256": "6a99eeed15632c6354895b1dd542ed5a855c0f15d9ad1326c6fe2b2c9e423190",
+  "clang": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "rustc": "rustc 1.94.0 (4a4ef493e 2026-03-02)",
+  "rand_unbiased": true,
+  "schedules": {
+    "cached_bound": "sched_p914_live3_scratch",
+    "weighted": "sched_p914_draw_scratch",
+    "inverse": "sched_p914_draw_scratch",
+    "mul_shuffle": "sched_p914_all_scratch",
+    "reservoir": "sched_p913_r4_plain_scratch",
+    "urn": "sched_p913_r6_scratch"
+  },
+  "hashes": {
+    "libgsl.a": "01297186e9f0a38174085256195942888f4ea2b786816fa4e5e52cb6de37a959",
+    "libgslcblas.a": "6eda12ddca5afab47b671e5483f362b63eaffc0dccb3813ae109e457e1cc766d",
+    "libnpyrandom.a": "3e95bf19043b93c8e028ef7adda81c8f0d9a9410a800e2c53707f8f439b4321f",
+    "libnpymath.a": "75202e14390ccc325cdfd8a5ba8a425a173e37acba0b61fd181045a48e591cce",
+    "selected.S": "2ed01e70711fe534adfc62393be2c2e109c8de33bb4afbd1eb239841827ccfb5",
+    "arm64.o": "befb639c169e23e2d395be9c8a3334e117324998da5541b55dbd1c55a102afe8",
+    "kuno-upstream": "7b8ed53ed6897cf7a39bf20d7d5a08b35aae430e381677c8050e197c8ef87282",
+    "Cargo.lock": "88bee418b3423a449522f970580200024384cd000c22b7bacc8a5cf2c2d3c573",
+    "Cargo.toml": "5f6bafac5dfa882875316aeddff30ca47b5b7caa533c647721344be30e24cc7d",
+    "main.rs": "4b97e1842b7ac5b581b2519665a1f2c3dca19cd5898b0732f48031238e4aec06",
+    "ffi.rs": "67cb5f03520e66b3f6c2f7ea375a886ea40a4393d9f8eb2c8a287b1d52ad832a",
+    "api.rs": "e89168ba693e112e284a8ee0b77296f703cbee1086ad698cad3da14144961a4c",
+    "upstream.py": "af0b004dab78799739c2705e26d4c4b93e433288ab9192d676fb92d8ca4db3d5"
+  },
+  "rounds": 120,
+  "warmup": 4,
+  "seed": 1213
+}

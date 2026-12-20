@@ -2,6 +2,8 @@
 
 [Five Kuno entries](../Kuno/Lang/Production.lean) compile to x86-64 through the [same compiler](kuno-compiler.md). The first four have executable library references. The fifth has a Lean proof for an exact integer version of a speculative decoding step.
 
+The [upstream benchmarks](kuno-upstream.md) compare optimized Kuno with the released C and Rust samplers in GSL, NumPy, rand and rand_distr.
+
 ## A rejection changes the next draw
 
 Suppose the draft always proposes token A and the target assigns weights `[2, 1, 1]` to A, B and C. Draw a uniform decision ticket `u` in `[0, 4)`. Accept A for 0 and 1. On rejection there are only two possible values left.
