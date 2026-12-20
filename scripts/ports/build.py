@@ -78,7 +78,7 @@ def build(epochs, subsets):
     if epochs:
         obj = BUILD / "epochs/selected.o"
         if not obj.exists():
-            raise SystemExit("Run python3 bench/epochs.py --check before --epochs.")
+            raise SystemExit("Run python3 bench/performance/epochs.py --check before --epochs.")
         run("clang", *cc, "-std=c11", "-I", BUILD, "-DKUNO_EPOCH_COMPARE", "-c",
             ROOT / "clients/epoch.c", "-o", "comparison.o")
         run(*ld, "-static", "--image-base=0x200000", "-e", "epoch_init", "comparison.o",
@@ -86,7 +86,7 @@ def build(epochs, subsets):
     if subsets:
         obj = BUILD / "subsets/selected.o"
         if not obj.exists():
-            raise SystemExit("Run python3 bench/subsets.py --check before --subsets.")
+            raise SystemExit("Run python3 bench/performance/subsets.py --check before --subsets.")
         run(*ld, "-static", "--image-base=0x200000", "-e", "kuno_gen_floyd",
             obj, "-o", "subsets.elf")
 

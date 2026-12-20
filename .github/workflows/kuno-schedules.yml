@@ -19,14 +19,14 @@ jobs:
           out=.lake/build/native-schedules
           mkdir -p "$out"
           lscpu > "$out/cpu.txt"
-          python3 bench/schedules.py --phase98 > "$out/schedules.json"
+          python3 bench/performance/schedules.py --phase98 > "$out/schedules.json"
           cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
           echo "Pinned CPU $cpu" >> "$out/cpu.txt"
-          taskset -c "$cpu" python3 bench/optimize.py --native-x64 --rounds 32 \
+          taskset -c "$cpu" python3 bench/performance/optimize.py --native-x64 --rounds 32 \
             --control phase97 --seed 98100 \
             --schedules "$out/schedules.json" --output "$out"
-          python3 bench/report.py "$out"
-          python3 bench/optimize.py --apply "$out/selection.json" --output "$out/replay"
+          python3 bench/performance/report.py "$out"
+          python3 bench/performance/optimize.py --apply "$out/selection.json" --output "$out/replay"
           cmp "$out/selected.o" "$out/replay/selected.o"
           taskset -c "$cpu" .lake/build/kuno-vector-bench > "$out/vector.csv"
       - uses: actions/upload-artifact@v4

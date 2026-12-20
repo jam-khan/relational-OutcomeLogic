@@ -1,0 +1,56 @@
+# How Kuno checks an optimization
+
+A sampler reads words from a tape. Its caller may supply a specific tape for replay, a finite buffer of independent words, or an unlimited independent source. This choice determines which transformations are legal.
+
+## Follow one replacement
+
+[Word packing](../Kuno/Samplers/Packing.lean) replaces two reads with one. Suppose the first program returns the low halves of two words. Transposing the middle two halves of the input pair is a bijection. The replacement can now return the two halves of the first word. The caller sees the same distribution of pairs and the implementation consumes one fewer word.
+
+1. **Specify the call.** The [contract](contracts.md) specifies legal initial stores, supplies and the visible part of each exit. For packing, a buffer must contain at least two words. Replay and public cursors can distinguish the entries.
+2. **Prove the law.** Establish `Contract.Equivalent` directly, through a coupling, or through `Proves.sound`. A separate `Improves` result certifies expected word savings. [Choosing a proof method](proofs.md) explains when a private state invariant is necessary.
+3. **Choose a schedule.** [Schedule edits](scheduling.md) change the implementation of the chosen sampler. The proof relates executions on a fixed tape. The scratch convention permits changes to dead, private frame cells.
+4. **Compile.** [The compiler](compiler.md) produces a Kraken program and proves that a valid call decodes to the source result. The guarantee covers the checkpoint or return, cursor and visible buffers. The formal theorem ends at the Kraken semantics. Differential tests also exercise the printed and assembled code.
+
+An unlimited supply is an idealized source. To use a finite provider, justify resumption, refill progress and the distribution of any state shared between calls. A timing improvement requires a separate [measurement](evaluation/README.md).
+
+## Choose an import
+
+| Import | Use it to |
+|---|---|
+| [`Kuno.Lang.Syntax`](../Kuno/Lang/Syntax.lean) | Define entries and check slot initialization, buffer permissions and exit shapes. |
+| [`Kuno.Lang.Execution`](../Kuno/Lang/Execution.lean) | Run a program on a tape or prove a big-step execution and its effects. |
+| [`Kuno.Lang.Distributions`](../Kuno/Lang/Distributions.lean) | Interpret reads, relate finite input to refill and specify what a client observes. |
+| [`Kuno.Rewrite`](../Kuno/Rewrite.lean) | Compose equivalences, transform tickets and bound the expected number of words. |
+| [`Kuno.Logic`](../Kuno/Logic.lean) | Use relational rules to prove an equivalence or a saving. |
+| [`Kuno.Completeness`](../Kuno/Completeness.lean) | Read the completeness arguments for commands and observation contracts. |
+| [`Kuno.Compiler`](../Kuno/Compiler.lean) | Compile to Kraken and recover the exact source result for each tape. |
+| [`Kuno.Schedule`](../Kuno/Schedule.lean) | Check edits, allocate registers and compose a rewrite with a schedule. |
+| [`Kuno.Samplers`](../Kuno/Samplers.lean) | Load the sampler case studies. Import one file below for a particular algorithm. |
+| [`Kuno`](../Kuno.lean) | Load the whole library, including the handwritten x86-64 contracts. |
+
+The language and per-tape compiler are independent of the case studies. The proof interfaces work without Kraken. The [import checker](../scripts/check-structure.py) checks those boundaries on every build of the test suite.
+
+## Find a sampler
+
+Start with [Programs](../Kuno/Samplers/Programs.lean) to run the shared entry points. The definitions live in the `Kuno.Lang.Programs` namespace. Read [Primitives](../Kuno/Samplers/Primitives.lean) for the corresponding mathematical operations on a single word or a list of words. The algorithm files collect the invariants, execution proofs and distributional guarantees.
+
+| Algorithm | Where to read |
+|---|---|
+| Bounded integers | [Rejection](../Kuno/Samplers/Rejection.lean) proves the counting and retry laws. [Integers](../Kuno/Samplers/Integers.lean) applies them to modulo replacement and rank division. |
+| Reusing randomness | [Recycling](../Kuno/Samplers/Recycling.lean) conditions on the full public history. [Packing](../Kuno/Samplers/Packing.lean) covers a pair of 32-bit outputs and its SIMD experiment. |
+| Permutations | [Shuffle](../Kuno/Samplers/Shuffle.lean) goes from one swap through the checkpoint loop to uniform permutations and compiled execution. |
+| Sampling without replacement | [Subset](../Kuno/Samplers/Subset.lean) relates reservoir sampling to Floyd. [Bitmap](../Kuno/Samplers/Bitmap.lean) proves the private membership table implements the same public behavior. |
+| Weighted choice | [Weighted](../Kuno/Samplers/Weighted.lean) compares cumulative and inverse tables. [Alias](../Kuno/Samplers/Alias.lean) proves the integer alias construction and lookup. |
+| Speculative decoding | [Recovery](../Kuno/Samplers/Recovery.lean) compares independent, delayed and ranked recovery. It shares [cumulative search](../Kuno/Samplers/Cumulative.lean) with weighted choice. |
+
+## Other entry points
+
+- [Core](../Kuno/Core) contains weights, relations, the calculus, probability and retry costs. These definitions retain their `RelOL` names. The standalone pRelOL development remains on `main` at `694a0c3`.
+- [Emit](../Kuno/Compiler/Emit.lean) generates assembly. The [compiler guide](compiler.md) maps each lowering step to its proof. The independent [handwritten kernels](../Kuno/X64/Kernels.lean) have their own [contracts](../Kuno/X64/Contracts.lean).
+- [Tests](../tests) check declarations, proofs and generated code. [Evaluation](evaluation/README.md) covers the benchmark tools, client programs and archived measurements.
+
+## Updating old imports
+
+Theorem and namespace names are unchanged. Import `Kuno.Samplers.Shuffle` for the former shuffle program, step, loop and compiled files. The former `Kuno.Logic.Bounded` rules are in `Kuno.Rewrite` for retry laws and `Kuno.Logic` for `Draws.divide` and `Draws.bounded`. Use `Kuno.Samplers.Packing` to access `Kuno.Schedule.Pack`.
+
+For the compiler tests, build `CompilerTests` and run [`tests/CompilerGate.lean`](../tests/CompilerGate.lean). Performance tools live in [`bench/performance`](../bench/performance) and the proof-study runner is [`bench/proofs/run.py`](../bench/proofs/run.py).

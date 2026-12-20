@@ -168,4 +168,13 @@ theorem Entry.exits (e : Entry w g) : e.body.exits true := by
   simp only [Stmt.valid, Bool.and_eq_true, beq_iff_eq] at h
   exact check_exits h.2 (fun _ => rfl)
 
+namespace Slots
+
+/-- A statically checked index into the entry's frame or buffer vector. -/
+scoped macro:max "i%" n:num : term => `(⟨$n, by exact of_decide_eq_true rfl⟩)
+
+/-- Read the numbered slot as a word expression. -/
+scoped macro:max "v%" n:num : term => `(Expr.slot i%$n)
+
+end Slots
 end Kuno.Lang

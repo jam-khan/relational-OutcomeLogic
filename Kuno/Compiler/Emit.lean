@@ -1,8 +1,10 @@
-import Kuno.Compiler.Facts
+import Kuno.Compiler.Bounds
 import Kraken.X64.Syntax
 
+/-! # Generating Kraken x86-64 programs -/
+
 /-!
-# Kuno to Kraken x86-64
+## Frame layout and register choices
 
 The caller supplies a writable word frame, a tape pointer and a word count.
 R8 retains the count, R9 is the cursor. Expressions produce RAX. Binary
@@ -151,7 +153,8 @@ def Plan.baseline : Plan :=
   { outer := slow, loops := slow }
 def Plan.fast : Plan := {}
 
-private def slotHint (g : Shape) (index : Option Nat) : Option (Slot g) := do
+/-- Ignore a schedule hint when the named slot lies outside this frame. -/
+def slotHint (g : Shape) (index : Option Nat) : Option (Slot g) := do
   let i ← index
   if h : i < g.slots then some ⟨i, h⟩ else none
 
@@ -300,6 +303,8 @@ def Pins.address (pin : Pins g) (a : Buffer g) : Reg64 :=
 
 def Pins.limit (pin : Pins g) (a : Buffer g) : Reg64 :=
   if pin.hasLength a then pin.lenReg else pin.base
+
+/-! ## Expressions and tests -/
 
 def lengthRead (pin : Pins g) (r : Reg64) (a : Buffer g) :=
   if pin.hasLength a then one (.mov (reg r) (arg pin.lenReg)) else get r (lenPos a)
@@ -489,6 +494,12 @@ def test (pin : Pins g) (opt : Passes) (fall : Bool) (l y n : String) :
   | .both p q => test pin opt opt.fallthrough (l ++ "p") (l ++ "q") n p ++
       mark (l ++ "q") ++ test pin opt fall (l ++ "q") y n q
 
+/-!
+## Memory operations, draws and retries
+
+Checked memory operations, state updates, word reads and fused retry kernels.
+-/
+
 def check (l : String) (r : Reg64) (b : Operand .W64) (cc : CondCode) (fail : Program) :=
   one (.cmp (reg r) b) ++ one (.jcc cc l) ++ fail ++ mark l
 
@@ -674,6 +685,8 @@ def retryCode (pin : Pins g) (opt : Passes) (l : String) : Stmt 64 g → Stmt 64
       some (mark (l ++ "retry") ++ pull ++ one (.cmp (reg .rax) src) ++ one (.jcc .c (l ++ "retry")))
     else none
   | _, _ => none
+
+/-! ## Control flow and entry points -/
 
 /-- An arm ending in a return cannot reach its join. -/
 def terminal : Stmt 64 g → Bool

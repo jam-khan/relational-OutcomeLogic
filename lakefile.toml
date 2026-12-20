@@ -1,16 +1,11 @@
-name = "RelationalOutcomeLogic"
+name = "Kuno"
 version = "0.1.0"
-keywords = ["math"]
-defaultTargets = ["RelationalOutcomeLogic", "Kuno"]
-# Preserve pRelOL’s existing transitive imports for downstream proofs.
+keywords = ["probability", "verification", "compilers"]
+defaultTargets = ["Kuno"]
 allowNonModules = true
 
 [leanOptions]
-pp.unicode.fun = true # pretty-prints `fun a ↦ b`
-# Off because the assertion brackets are overloaded (a program-guard form and a
-# term form). Lean tries both alternatives, and the discarded term one would
-# auto-bind program variables as implicits: `⌜p = 1⌝` left a phantom `{p : x}`
-# on the theorem. Mathlib style anyway.
+pp.unicode.fun = true
 autoImplicit = false
 relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
@@ -28,12 +23,15 @@ git = "https://github.com/AeneasVerif/kraken.git"
 rev = "afdb3e72e82fbf1dc66fe94c8f14125519a0d5ef"
 
 [[lean_lib]]
-name = "RelationalOutcomeLogic"
-
-[[lean_lib]]
 name = "Kuno"
 
 # Optional proof comparison. Kuno itself does not import the prototype.
 [[lean_lib]]
 name = "ProofStudy"
-srcDir = "bench"
+srcDir = "bench/proofs"
+
+[[lean_lib]]
+name = "CompilerTests"
+srcDir = "tests"
+# CompilerTests uses #guard for executable regression examples.
+leanOptions = {maxHeartbeats = 8000000, maxRecDepth = 4000, linter.hashCommand = false}

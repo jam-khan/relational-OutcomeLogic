@@ -1,91 +1,82 @@
 #!/usr/bin/env python3
-"""Check source imports, layer boundaries, and coverage by the root Lean module."""
+"""Check that the public imports cover the source tree and keep the proof layers separate."""
 
 from pathlib import Path
 import re
 import sys
 
-
-ROOT = Path(__file__).resolve().parent.parent
-PREFIX = "RelationalOutcomeLogic"
-LIBRARIES = (PREFIX, "Kuno")
-IMPORT = re.compile(r"^[ \t]*(?:(?:public|meta)[ \t]+)*import[ \t]+([^\n]+)", re.MULTILINE)
+ROOT = Path(__file__).resolve().parents[1]
+IMPORT = re.compile(r"^(?:(?:public|meta) )?import (.*)$", re.MULTILINE)
 
 
-def check_structure() -> list[str]:
-    sources = [path for lib in LIBRARIES
-               for path in [ROOT / f"{lib}.lean", *(ROOT / lib).rglob("*.lean")]]
-    modules = {".".join(p.relative_to(ROOT).with_suffix("").parts): p for p in sources}
-    graph: dict[str, list[str]] = {}
-    errors: list[str] = []
+def check_structure():
+    files = [ROOT / "Kuno.lean", *(ROOT / "Kuno").rglob("*.lean")]
+    graph = {}
+    errors = []
+    for path in files:
+        module = ".".join(path.relative_to(ROOT).with_suffix("").parts)
+        graph[module] = [name for line in IMPORT.findall(path.read_text())
+                         for name in line.split("--", 1)[0].split()]
 
-    for module, path in sorted(modules.items()):
-        # Imports in this repository are single-line commands in the source header.
-        imports = IMPORT.findall(path.read_text())
-        dependencies = [name for line in imports for name in line.split("--", 1)[0].split()
-                        if name.partition(".")[0] in LIBRARIES]
-        graph[module] = dependencies
-        root, _, rest = module.partition(".")
-        layer = rest.partition(".")[0] or None
-        if layer == "Bridges":
-            errors.append(f"{module}: the Bridges layer was removed. Use the model or Subsumption.")
-        for dependency in dependencies:
-            if dependency not in modules:
-                errors.append(f"{module}: imported source does not exist: {dependency}")
+    # The language and per-tape compiler must work without any case study.
+    limits = {
+        "Kuno.Core": ("Kuno.Core",),
+        "Kuno.Lang": ("Kuno.Core", "Kuno.Lang"),
+        "Kuno.Compiler": ("Kuno.Lang", "Kuno.Compiler"),
+    }
+
+    def belongs(name, layers):
+        return any(name == root or name.startswith(root + ".") for root in layers)
+
+    for module, dependencies in graph.items():
+        for dep in dependencies:
+            if dep.startswith(("ProofStudy", "CompilerTests")):
+                errors.append(f"{module} imports test code from {dep}")
+            if dep.partition(".")[0] != "Kuno":
                 continue
-            dep_root, _, dep_rest = dependency.partition(".")
-            if root == PREFIX and dep_root != PREFIX:
-                errors.append(f"{module}: pRelOL depends on application {dependency}")
-            if dep_root != PREFIX:
+            if dep not in graph:
+                errors.append(f"{module} imports missing source {dep}")
+            for layer, allowed in limits.items():
+                if belongs(module, (layer,)) and not belongs(dep, allowed):
+                    errors.append(f"{module} imports a higher layer via {dep}")
+
+    def reachable(root):
+        seen = set()
+        todo = [root]
+        while todo:
+            name = todo.pop()
+            if name in seen:
                 continue
-            target = dep_rest.partition(".")[0] or None
-            if layer and layer != "Examples" and target in {None, "Examples"}:
-                errors.append(f"{module}: library code imports example {dependency}")
-            if layer == "Algebra" and target != "Algebra":
-                errors.append(f"{module}: algebra depends on higher layer {dependency}")
-            if layer == "Generic" and target not in {"Algebra", "Generic"}:
-                errors.append(f"{module}: generic logic depends on concrete layer {dependency}")
-            if layer in {"Set", "Prob"} and target not in {"Algebra", "Generic", layer}:
-                errors.append(f"{module}: model layer depends on {dependency}")
+            seen.add(name)
+            todo.extend(graph.get(name, []))
+        return seen
 
-    visited: set[str] = set()
-    active: list[str] = []
-
-    def visit(module: str) -> None:
-        if module in active:
-            cycle = active[active.index(module):] + [module]
-            errors.append("import cycle: " + " -> ".join(cycle))
-            return
-        if module in visited or module not in graph:
-            return
-        visited.add(module)
-        active.append(module)
-        for dependency in graph[module]:
-            visit(dependency)
-        active.pop()
-
-    # A library module reached only through a case study would be invisible
-    # to users of the library-only import.
-    visit(PREFIX + ".Logic")
-    for module in sorted(modules.keys() - visited):
-        if module.startswith(PREFIX + ".") and module.split(".")[1] != "Examples":
-            errors.append(f"{module}: missing from {PREFIX}.Logic")
-    visited.clear()
-    for lib in LIBRARIES:
-        visit(lib)
-    missing = sorted(modules.keys() - visited)
-    for module in missing:
-        errors.append(f"{module}: not imported by the root; build and axiom gate would miss it")
-    for module in missing:
-        visit(module)
-
+    for module in sorted(graph.keys() - reachable("Kuno")):
+        errors.append(f"{module} omitted from the root build and axiom checks")
+    # Check transitive imports too. These interfaces serve independent clients.
+    backend = ("Kuno.Compiler", "Kuno.X64", "Kraken")
+    excluded = {
+        "Kuno.Core.Calculus": ("Kuno.Core.Probability", "Kuno.Core.Retry"),
+        "Kuno.Lang.Distributions": backend,
+        "Kuno.Rewrite": (*backend, "Kuno.Logic", "Kuno.Completeness"),
+        "Kuno.Logic": (*backend, "Kuno.Completeness"),
+        "Kuno.Compiler": ("Kuno.Core", "Kuno.Samplers", "Kuno.Logic"),
+        "Kuno.Samplers.Programs": (*backend, "Kuno.Core"),
+        "Kuno.X64.Kernels": ("Kuno.Compiler", "Kuno.Core"),
+    }
+    for root, forbidden in excluded.items():
+        if root not in graph:
+            errors.append(f"missing entry point {root}")
+        for name in sorted(reachable(root)):
+            if belongs(name, forbidden):
+                errors.append(f"{root} loads {name}")
     if not errors:
-        print(f"structure gate: {len(modules)} modules, all sources present and reachable; layers checked")
+        print(f"structure gate: {len(graph)} Kuno modules reachable, layers checked")
     return errors
 
 
 if __name__ == "__main__":
-    problems = check_structure()
-    for problem in problems:
-        print("FAIL: " + problem, file=sys.stderr)
-    sys.exit(bool(problems))
+    failures = check_structure()
+    for message in failures:
+        print(message, file=sys.stderr)
+    sys.exit(bool(failures))

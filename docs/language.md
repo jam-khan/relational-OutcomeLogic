@@ -1,0 +1,278 @@
+# Sampling from a finite buffer
+
+A Kuno program is a deterministic word program with one operation that requests fresh input. Its [Lean syntax](../Kuno/Lang/Syntax.lean) supports a library of [executable samplers](../Kuno/Samplers/Programs.lean). A structural interpretation into pRelOL gives each program a distribution under either finite or fresh input. The [correspondence theorem](../Kuno/Lang/Distributions.lean) relates these distributions at every buffer size.
+
+The examples below use pseudocode for readability. Try the actual Lean entries with `lake env lean --stdin` after `lake build Kuno`.
+
+```lean
+import Kuno.Samplers.Programs
+open Kuno.Lang.Programs
+
+#guard (separate 4).run 64 [3,3] [2,2] == some ⟨.done "Pair" [0,0], #[], 2⟩
+#guard (fused 4).run 64 [3,3] [2,2] == some ⟨.need "PairStart" [], #[], 2⟩
+#guard (rank 4).run 64 [3,3] [1] == (fused 4).run 64 [3,3] [1]
+```
+
+The [compiler](compiler.md) lowers 64-bit entries to Kraken and proves that a caller can recover the same result from the returned registers and memory. The [three hand-written x86-64 proofs](samplers/bounded.md) remain independent cross-checks.
+
+## Two bounded draws
+
+Suppose a client wants two independent integers below positive bounds `a` and `b`. Their product fits in one word. Here are three ways to implement the same request. The word cursor is tracked automatically. A failed read returns a checkpoint with the indicated data.
+
+```text
+separate(a, b)
+    x ← below(a) or need First()
+    y ← below(b) or need Second(x)
+    return Pair(x, y)
+
+rank(a, b)
+    z ← below(a * b) or need PairStart()
+    (x, y) := divRem(z, b)
+    return Pair(x, y)
+
+fused(a, b)
+    t := threshold(a * b)
+    repeat
+        u ← word or need PairStart()
+        (x, r) := mulWide(u, a)
+        (y, s) := mulWide(r, b)
+    until s ≥ t
+    return Pair(x, y)
+```
+
+**The first transformation depends on the client.** With unlimited independent refill and only the pair visible, `separate` and `rank` have the same joint distribution. The latter uses fewer words in expectation. For a fixed buffer, even the direction of the performance trade-off depends on capacity.
+
+| Four-bit words, both bounds 3 | Separate draws | Batched draw |
+|---|---:|---:|
+| Expected words with hidden refill | 32/15 | 16/9 |
+| Probability of exhausting one word | 16/16 | 7/16 |
+| Probability of exhausting two words | 31/256 | 49/256 |
+
+With one word, only the batch can succeed. With two words the batch fails **more often**. On `[2, 2]`, `separate` returns `Pair(0, 0)` and `rank` needs more input. The higher failure probability persists at every capacity of at least two words. See [batch_contract, four_bit and four_bit_worse](../Kuno/Samplers/Rejection.lean).
+
+**The second transformation works on each tape.** For radix $M = 2^w$, write $ua = Mx + r$ and $rb = My + s$, with $r,s < M$. Then
+
+$$
+u(ab) = M(xb+y)+s.
+$$
+
+Since $y < b$, the rank splits back into exactly the pair $(x,y)$. Both trials test the same low word $s$. They retry at the same time and can use the same checkpoint. This is the arithmetic content of [batch_trial](../Kuno/Samplers/Primitives.lean). [Pair.rank_fused](../Kuno/Samplers/Integers.lean) lifts it to both programs for every tape. The proof covers all retries, the checkpoint, memory and the final cursor. The same file derives equality under both input policies.
+
+The checkpoint `Second(x)` preserves a committed choice. Its [second](../Kuno/Samplers/Programs.lean) restart entry takes the saved `x` and draws only `y`. Restarting both draws would break agreement with uninterrupted execution. A caller that abandons the request on exhaustion can discard the checkpoint.
+
+## Source language
+
+An entry declares its word arguments, named buffers, result tags and checkpoint tags. Each tag has a fixed number of word fields. The entry also has a mathematical precondition on its arguments and memory. The precondition is a proof obligation on callers. It cannot run arbitrary Lean code during execution.
+
+### Values and storage
+
+| Entity | Meaning |
+|---|---|
+| Word | Unsigned $w$-bit integer. Fix $w > 0$ at elaboration. Use 64 for x86-64 and small widths for exhaustive examples. |
+| Predicate | Boolean comparison or connective, used only in control flow. |
+| Scalars | Arguments and local words in a finite frame. Arguments are copied into slots. Every read requires a definitely assigned slot. |
+| Buffer | Fixed-length array of words with read-only or read-write permission. Length fits in a word. Distinct buffers and the input tape occupy disjoint regions in the first version. |
+| Input tape | Read-only sequence of words with one forward cursor. Only a request for the next word can inspect it. |
+| Persistent state | Explicit arguments, returned fields or owned buffers passed between calls. Local variables disappear at exit. |
+
+### Core grammar
+
+Here `x,y` name slots, `A` names a buffer, `d` is a static shift distance and `es` is a list of expressions. Indentation groups commands. Comparisons are unsigned.
+
+```text
+e  ::= literal | x | len(A) | e + e | e - e | e & e | e >> d
+p  ::= e = e | e < e | ¬p | p ∧ p
+
+c  ::= skip | x := e | c ; c
+     | if p then c else c | while p do c
+     | (x, y) := mulWide(e, e) | (x, y) := divRem(e, e)
+     | x := ctz(e)
+     | x := load(A, e) | store(A, e, e)
+     | x ← word or need K(es)
+     | return R(es)
+```
+
+- Expressions are pure. Addition and subtraction wrap modulo $M$. The mask is bitwise and the shift is logical with $0 \le d < w$. The Lean constructor accepts a `BitVec w`. Explicit conversion from a natural number wraps modulo the radix. Other comparisons are abbreviations.
+- `mulWide(u,v)` returns the high and low words of the exact product, in that order. `divRem(u,v)` returns the unsigned quotient and remainder of a single-word dividend. Evaluate both operands before updating two distinct destinations. A destination may also be an operand.
+- Division by zero, `ctz(0)` and indexing outside a buffer cause a fault. A store requires write permission. Source indexing is in words. The backend must establish that byte addresses fit, refer to the correct cells and respect the frame.
+- A well-formed entry has declared tags with the right arities and cannot fall through. Check permissions, shift distances, definite assignment and exit shapes statically. Prove the absence of data-dependent faults under the entry precondition.
+
+### Library notation
+
+The examples use fresh local names and inline expansion. Capture arguments once before using a template. A product `a * b` in surface code selects the low result of `mulWide`. A proof that uses it as a mathematical product must establish $ab < M$. A remainder `%` selects the second result of `divRem`. A repeat loop runs its body once and then repeats while the test is false. An exit always leaves the whole entry.
+
+```text
+threshold(n) = (0 - n) % n                     for 0 < n < M
+
+x ← below(n) or need K(args)  expands to
+    t := threshold(n)
+    repeat
+        u ← word or need K(args)
+        (h, l) := mulWide(u, n)
+    until l ≥ t
+    x := h
+```
+
+The subtraction wraps, so the threshold is $M \bmod n$. The caller can supply a precomputed threshold with that equality as a precondition, as in [kuno_mul](../Kuno/X64/Kernels.lean). Each rejected trial has already consumed its word. The first accepted trial writes the result. The checkpoint may reference live caller slots such as the first draw in `separate`.
+
+There is a useful boundary between mathematical and machine bounds. [batch_contract](../Kuno/Samplers/Rejection.lean) allows $ab=M$. In that case the rank is just the next word. Computing `below(a * b)` would wrap its argument to zero and fault, so Section 1 assumes $ab<M$.
+
+The only fresh input operation is `word`. A bit reader keeps a word and a count in ordinary slots. A table sampler may receive its ticket as an argument and make **zero** requests. This distinction prevents a proof from silently treating an existing ticket as a new independent draw.
+
+## What a call means
+
+### Execution on a tape
+
+Let $s$ hold the input arguments and buffers. Start with cursor zero on a finite tape $t$. Write
+
+$$
+\langle P,s,t\rangle \Downarrow (o,H',i)
+$$
+
+when the call exits with outcome $o$, final buffer contents $H'$ and exactly $i$ words consumed. The caller retains the suffix `drop i t`. A program cannot inspect the tape length, rewind it or read a word twice through the tape interface. It can copy a word it has already read.
+
+| Event | Effect |
+|---|---|
+| `word` with input available | Copy the next word to the destination and increment the cursor once. |
+| `word` on empty input | Evaluate the checkpoint fields in the current frame and exit with `Need(K, fields)`. Keep previous writes. Leave the destination and cursor unchanged. |
+| `return R(es)` | Exit with `Done(R, fields)`. A rejected reservoir interval can be a normal result with a useful offset. |
+| Invalid operation | Exit with `Fault(reason)`. A valid compiled call must rule this out. |
+| Divergence | There is no finite derivation. A test interpreter may report a step limit separately. |
+
+Sequencing and loops propagate every exit immediately. A caller may stop at `Need`. A **resumable** interface needs a restart entry for each checkpoint. That entry gets the original immutable parameters, the checkpoint fields, the current buffers and the new chunk. There is no implicit saved stack.
+
+**Required resumption law.** Run on `xs`. If it finishes, leave `ys` unread. If it requests input, call its restart entry on `ys`, adding the two cursor counts. The resulting outcome, memory and total cursor must match a single run on `xs ++ ys`, including when the second chunk also runs out. This compares final results after hiding the intermediate refill event. A client observing that event can also see intermediate progress. [scan_append](../Kuno/Samplers/Primitives.lean) is the existing single-draw case.
+
+### Input policies and observations
+
+For $k$ independent uniform words, give every tape the same weight. For a complete exit record $r$ define
+
+$$
+D_k(P,s)(r) = M^{-k}\,\#\{t \in W^k \mid \langle P,s,t\rangle \Downarrow r\},
+\qquad W=\{0,\ldots,M-1\}.
+$$
+
+This is a subprobability distribution. `Need` and `Fault` carry actual mass. Discarding exhausted runs and normalizing the successes would change the experiment. A supplied ticket or reservoir requires its own input law, possibly conditional on earlier results.
+
+| Contract | What a correct replacement must preserve |
+|---|---|
+| Replay | For each tape, the same specified exit, consumed prefix and buffer effects. |
+| Fixed buffer | For each allowed capacity, the joint law of visible results, requests, public cursor and public memory. Include checkpoint data when the caller can inspect it. |
+| Hidden fresh refill | The joint law of visible results and state over calls. The provider privately supplies independent words whenever a read is reached. |
+
+The [finite_exact theorem](../Kuno/Lang/Distributions.lean) keeps the cursor as part of the record. For any record $r$ other than a request, including a fault, let $i$ be its cursor and let $F$ denote the fresh law. Then
+
+$$
+D_k(P,s)(r) = \begin{cases}
+  F(P,s)(r) & i \le k, \\
+  0 & i > k.
+\end{cases}
+$$
+
+The proof averages a continuation over the unread suffix. A live read on a nonempty buffer removes one independent word. At the boundary the finite run requests input and a fresh run would exceed the budget. Discarding just those requests gives the same weights on both sides. The argument composes through sequencing and every finite unrolling of a loop, then passes to the supremum.
+
+`completed_mono` proves that these restricted laws increase with capacity. `fresh_eq_iSup` identifies their supremum with the fresh law from any initial store that is not already requesting input. Divergence is allowed. To claim an exact sampler one must still prove total mass one, fault freedom and the target output law. A chunked implementation additionally needs the resumption law and a provider that makes progress.
+
+[The observation contract](contracts.md) formalizes this replacement criterion for calls with independent random supplies. A client may randomize, stop early or choose the next store and capacity from its public history. `Contract.equivalent_iff_transcript` proves that equality of the projected laws on every permitted input is equivalent to equality of those history laws at every finite call bound.
+
+A wrapper must enforce the projection. A client that reuses the unread suffix or carries private random state needs a separate argument about that state conditional on the visible history. The cursor is part of the full result even when a wrapper hides it and reports word consumption separately.
+
+## Recycling and shuffling
+
+### Recycle a private uniform integer
+
+Assume $0 \le u < m < M$ and $0 < n < M$. This entry reads no words.
+
+```text
+split(u, m, n)
+    (q, r) := divRem(m, n)
+    cut := m - r
+    if u < cut then
+        (v, x) := divRem(u, n)
+        return Hit(x, v, q)
+    else
+        return Tail(u - cut, r)
+```
+
+In `Hit(x,v,q)`, publish the sample `x` and keep `v` in a range of size `q`. In `Tail(v,r)`, keep `v` in a range of size `r`. At $m=14,n=4$, inputs 11 and 13 give `Hit(3,2,3)` and `Tail(1,2)` respectively. Even $m<n$ is valid and always takes the tail. A branch with width zero is unreachable.
+
+The proof obligation for reuse is that, for each reachable visible history $h$, the private value is uniform on $[0,\mathrm{size}(h))$. The bound for the next call may depend on $h$. [UniformState.step](../Kuno/Samplers/Recycling.lean) already proves this for the mathematical split. If the wrapper hides the branch as well, it must justify merging histories whose widths may differ. A refill that forms $Bm$ or $Bu+d$ also needs a width proof or an explicit multiword representation.
+
+### Shuffle a mutable prefix
+
+Assume `k ≤ len(A)`. Each successful draw finalizes one position. The swap expands to two loads followed by two stores and works when the indices coincide.
+
+```text
+shuffle(A, k)
+    while k > 1 do
+        j ← below(k) or need Prefix(k)
+        k := k - 1
+        swap(A, k, j)
+    return Complete(k)
+```
+
+Resume `Prefix(k)` by calling `shuffle(A,k)` on the current array. The following trace uses four-bit words.
+
+| Chunk | Exit | Array at exit | Words consumed in call |
+|---|---|---|---|
+| `[1]` starting at `[A,B,C]` | `Need(Prefix, 2)` | `[C,B,A]` | 1 |
+| `[0]` on restart | `Done(Complete, 1)` | `[B,C,A]` | 1 |
+| `[1,0]` from the original state | `Done(Complete, 1)` | `[B,C,A]` | 2 |
+
+The checkpoint needs only the active length because no write occurs between starting an index draw and accepting it. Moving a swap before acceptance would require a new argument about the intermediate array.
+
+## Source examples
+
+All ten kernels are [checked source entries](../Kuno/Samplers/Programs.lean). Their argument lists omit tape and memory pointers. Pass the tape and arrays separately to `Entry.run`. Arithmetic preconditions such as a positive bound or a correctly precomputed threshold remain caller obligations.
+
+| Kernel | How to express it | Boundary case to preserve |
+|---|---|---|
+| `kuno_mod` | Read until `u ≥ threshold(n)`, then return `u % n`. | Every rejected word advances the cursor. An empty chunk requests another word. |
+| `kuno_mul` | Inline `below` with the supplied threshold. | Even bound 1 consumes a word in this implementation. |
+| `kuno_batch` | Use `fused` with the supplied product threshold. | Retry the whole pair. Both positive bounds must be below $2^{32}$ for the packed ABI. |
+| `kuno_geo` | Count whole zero words, then add `ctz(u)` for the first nonzero word. | Track the count across refills. The bit count must fit and avoid the exhaustion sentinel. |
+| `kuno_recycle` | Run `split` on a supplied value and width. | The tail returns reusable state even though no sample was produced. |
+| `kuno_cdf` | Walk weights, subtracting each skipped width from the ticket. | Skip zero weights. A miss returns the excess ticket, including for an empty table. |
+| `kuno_search` | Search nondecreasing cumulative weights for the first value strictly above the ticket. | Subtract the preceding prefix sum or zero. Prove midpoint arithmetic safe and match the linear miss case. |
+| `kuno_alias` | Mask the supplied word to select a column. Compare its upper 32 bits to the cutoff. Store each table row in two adjacent words. | Check power-of-two size, at most $2^{32}$ columns, cutoff up to $2^{32}$ inclusive and valid aliases. Return the original column too. |
+| `kuno_dice` | Shift a supplied word low bit first. Double the interval width and update the rank using the extracted bit. | Bound 1 uses zero bits. Restrict the bound to $2^{63}$ or less. After 64 unsuccessful bits return `Spent(64)`. This entry requests no fresh words. |
+| `kuno_shuffle` | Inline `below` and `swap` in a loop. | Preserve committed writes and the unfinished length when a read fails. |
+
+## Lean implementation and proof map
+
+| File | Main entry points |
+|---|---|
+| [Syntax](../Kuno/Lang/Syntax.lean) | `Shape` fixes argument and slot counts, permissions and tag arities. `Entry` contains a `Stmt` and evidence of `Stmt.valid`. |
+| [Execution](../Kuno/Lang/Execution.lean) | `Exec` is the inductive relation. `exec_iff_runSteps`, `Exec.eventually`, `Exec.deterministic` and `Exec.consumes` connect it to evaluation and the consumed prefix. |
+| [Interpretation](../Kuno/Lang/Distributions.lean) | `interpret` produces a normalized pRelOL command. `Exec.tape_sem` gives a point weight at the final state. `tape_sem_iff` and `tape_diverges` give the converse and the divergent case. |
+| [Input laws](../Kuno/Lang/Distributions.lean) | `finiteLaw_of_exec` lifts a total operational specification to an iid tape law. `finite_completed`, `finite_exact` and `fresh_eq_iSup` relate that law to fresh sampling. |
+| [Observation contracts](../Kuno/Lang/Distributions.lean) | `Supply.law` covers replay, finite and fresh input. `fresh_of_finite` transfers projected laws to fresh sampling. `Contract.equivalent_iff_transcript` covers adaptive clients. |
+| [Pair proof](../Kuno/Samplers/Integers.lean) | `Pair.scan_spec`, `Pair.rank_fused`, `Pair.finite_rank_fused` and `Pair.fresh_rank_fused` verify a source rewrite. |
+
+Slots and buffer indices are finite. The checker validates lists of result and checkpoint fields against their declared arities. A call initializes vectors of slots and buffers, the cursor and the unread tape. `Entry.run` returns `none` for invalid input shape or insufficient evaluation depth. Use `start` and `runSteps` separately to distinguish them. Input exhaustion, faults and ordinary returns all produce an explicit result.
+
+For example, the `separate` entry has two argument slots, no buffers, one result tag `Pair` of arity two and checkpoint tags `First` and `Second` of arities zero and one. A `Second()` exit fails the arity check. A `Second(x)` exit before the first assignment to `x` fails the definite assignment check. Whether saving `x` is *sufficient* to restart is a semantic question.
+
+**Connect to pRelOL by structural interpretation.** [Generic.Cmd](../Kuno/Core/Calculus.lean) accepts arbitrary Lean functions as actions and propositions as guards. Kuno needs inspectable expressions to generate instructions. The translation lives in the language layer and the probability core has no sampler dependencies.
+
+| Construct | Interpretation |
+|---|---|
+| Assignment, arithmetic, memory and exits | Deterministic `assign` on the execution state. An exit changes control status. |
+| Sequence, branch, loop | Use `seq`, `ite` and `while`. Stopped states pass through unchanged. A loop continues only while the state is running and its guard holds. |
+| Finite input | Start with an explicit tape. A read is deterministic. Use [iid](../Kuno/Core/Probability.lean) outside the program when averaging over tapes. |
+| Independent fresh input | At each live read use [`Cmd.draw` with `uniform`](../Kuno/Core/Probability.lean) and increment the cursor. Keep [retry reasoning](../Kuno/Core/Retry.lean) in the proof library. |
+
+### Boundary with Kraken
+
+The [generated convention](compiler.md) returns a status in RAX and a cursor in RDX. It writes every result or checkpoint field to a caller-supplied frame. [compile_decode](../Kuno/Compiler.lean) recovers the source result, including arrays, for each terminating call under the machine preconditions. [Compiler.rank_fused](../Kuno/Schedule.lean) applies that theorem to both versions of the batching example.
+
+The [hand translations](../Kuno/X64/Contracts.lean) have smaller, specialized interfaces. For example, the recycler returns a sentinel or a sample in RAX and the residual in RDX. Its caller reconstructs the new width. The differential tests compare these shared observations separately from the full decoded result.
+
+## Reproduce the checks
+
+Run `./scripts/check.sh` from the repository root. After a successful build, use `lake env lean --run tests/LanguageGate.lean` for the source checks alone.
+
+- [LanguageGate](../tests/LanguageGate.lean) checks all 273 four-bit tapes of lengths zero through two at bounds 3 and 3. It compares with [scan](../Kuno/Samplers/Primitives.lean), recovers the exhaustion counts in Section 1 and tests every split point for both separate draws and shuffling.
+- The same script checks 1,800 reservoir inputs and the 14 adaptive two-decision outcomes from [fourteen](../Kuno/Samplers/Recycling.lean). It exercises invalid syntax, buffer and arithmetic faults, empty tables, zero weights, bit exhaustion and early return.
+- [X64Gate](../tests/X64Gate.lean) checks the source interpreter and Kraken against the same independent mathematical answers for 154 tape calls and 2,316 reservoir calls. It also checks machine stack and memory behavior.
+- [CompilerGate](../tests/CompilerGate.lean) checks 15 generated entries against the interpreter and hand routines, five [library sampling paths](samplers/library-ports.md) against the interpreter, six [hand optimizations](evaluation/kernels.md) against their references, and additional arithmetic, control-flow and memory edge cases. See [the compiler checks](compiler.md) for reproduction and the boundary of the proof.

@@ -1,0 +1,193 @@
+import Kuno
+
+/-! Check both interfaces and audit the dependencies of sampler proofs. -/
+
+open RelOL
+open RelOL.Generic (Derives)
+open scoped ENNReal
+
+example {α β : Type} {P Q : Prob.RAssn α β} {c : Prob.Cmd α} {d : Prob.Cmd β} :
+    Derives P c d Q ↔ Generic.quad P (Generic.sem c) (Generic.sem d) Q :=
+  Generic.derives_iff_quad
+
+section SamplerChecks
+
+open Kuno.Lang Kuno.Logic Kuno.Schedule.Pack
+
+-- Composition keeps the observation fixed, including for a randomized client.
+example {β γ : Type} {w : ℕ} {g : Shape} {I : Contract w g β}
+    {a b c : Stmt w g} (ab : I.Equivalent a b) (cb : I.Equivalent c b)
+    (s : Store w g) (u : Supply w) (ok : I.allowed s u) (k : β → Weight γ) :
+    Weight.bind (u.law a s) (fun r => k (I.observe r)) =
+      Weight.bind (u.law c s) (fun r => k (I.observe r)) :=
+  (ab.trans cb.symm).bind s u ok k
+
+-- A closed caller can repeat the replacement. Exposing the cursor breaks it.
+example (client : contract.Client) (n : ℕ) :
+    contract.transcript original.body client n [] = contract.transcript packed.body client n [] :=
+  equivalent.transcript client n
+
+example : ¬ (Contract.mk contract.allowed id).Equivalent original.body packed.body := by
+  intro law
+  have ok : contract.allowed initial (.finite 2) := ⟨rfl, le_rfl⟩
+  apply full_ne (.finite 2) ok
+  simpa only [Prob.pushforward, id_eq, Weight.bind_pure] using law initial (.finite 2) ok
+
+-- Hiding the cursor cannot authorize a one-word buffer.
+example : ¬ Claim initial (.finite 1) original.body packed.body
+    (fun x y => x.closed = y.closed) := by
+  intro proof
+  have eq := Prob.coupled_eq_iff.mp
+    (proof.sound.pushforward Result.closed Result.closed (fun _ _ h => h))
+  exact (finite_closed_iff 1).mp eq rfl
+
+-- Public and private bits are each fair, but the history reveals the residual.
+private noncomputable def copiedBit : Weight (Bool × ℕ) :=
+  fun p => if p.2 = p.1.toNat then 1 / 2 else 0
+
+example : Weight.bind copiedBit (Kuno.redraw (fun _ => 2)) ≠ copiedBit := by
+  intro eq
+  obtain ⟨_, row⟩ := Kuno.redraw_eq_iff.mp eq
+  have zero := row false 0
+  have one := row false 1
+  norm_num [copiedBit] at zero one
+  have contradiction := zero.trans one.symm
+  norm_num at contradiction
+
+open Kuno.Lang.Programs.Weighted
+
+-- Pass a ticket equality directly to the compiler result, including exhaustion.
+open RelOL.Prob in
+example {a : Table} {m d : ℕ} (h : Blocks a m d) (sync : 2 ^ 64 % (m * d) = 2 ^ 64 % m)
+    (k : ℕ) :
+    pushforward (observe ∘ answer a (m * d) (fun i => label a d (i / d))) (iid (Kuno.uniform (2 ^ 64)) k) =
+      pushforward (observe ∘ answer (compact a m d) m (label a d)) (iid (Kuno.uniform (2 ^ 64)) k) := by
+  let : Nonempty (Fin d) := ⟨⟨0, h.factor⟩⟩
+  exact (compiled_of_law h.source h.target
+    (ticket_eq (C := Fin d) finProdFinEquiv.symm (fun _ => rfl)) sync).2 k
+
+#guard compact #[2,2,8] 6 2 == #[0,2,2,2,3,3]
+
+-- Dividing these weights by two preserves observable exhaustion at every capacity.
+example : Blocks #[2,2,8] 6 2 := by
+  constructor <;> try decide
+  intro i j hi hj
+  have check : ∀ a b : Fin 3, a.val ≤ b.val →
+      BitVec.toNat (#[2,2,8] : Table)[a.val] ≤ BitVec.toNat (#[2,2,8] : Table)[b.val] := by decide
+  exact check ⟨i,hi⟩ ⟨j,hj⟩
+
+-- Shrinking the threshold from four to zero invalidates that same finite promise.
+#guard (12 : ℕ) / 3 == 4 && 2^64 % 12 != 2^64 % 4
+
+-- When the proposal is public, x = 0 and output = 3 is a distinguishing event.
+open Kuno.Speculative RelOL.Prob
+private def draft4 (x : ℕ) := if x < 2 then 1 else 0
+private def target4 (x : ℕ) := if x < 2 then 0 else 1
+private theorem balanced4 :
+    ∑ i ∈ Finset.range 4, draft4 i = ∑ i ∈ Finset.range 4, target4 i := by decide
+
+example : ¬ Draws
+    (fun t : Ticket draft4 target4 4 => (t.1, report balanced4 t))
+    (fun d : Decision draft4 4 => (d.1, rankedReport balanced4 d)) := by
+  intro proof
+  let t : Ticket draft4 target4 4 := ⟨0, ⟨0, by decide⟩, ⟨1, by decide⟩⟩
+  have reached : (0, 3) ∈ Weight.support
+      (pushforward (fun x : Ticket draft4 target4 4 => (x.1, report balanced4 x))
+        (flat (Ticket draft4 target4 4))) := by
+    rw [pushforward, Weight.mem_support_bind_iff]
+    refine ⟨t, ?_, ?_⟩
+    · exact ENNReal.inv_ne_zero.mpr (ENNReal.natCast_ne_top _)
+    · have h : (t.1, report balanced4 t) = (0, 3) := by decide +revert
+      simp [h]
+  rw [proof.sound, pushforward, Weight.mem_support_bind_iff] at reached
+  obtain ⟨d, _, out⟩ := reached
+  have impossible : ∀ d : Decision draft4 4,
+      (d.1, rankedReport balanced4 d) ≠ (0, 3) := by decide
+  simp [Ne.symm (impossible d)] at out
+
+end SamplerChecks
+
+open Lean
+
+-- Traverse types and proofs, including private helpers. Semantic clients may
+-- use soundness. A direct derivation must be independent of that interpretation.
+private def dependencies (env : Environment) (proof : Name) (direct : Bool) :
+    CoreM NameSet := do
+  let semantic := [``Generic.sem, ``Generic.loopSem, ``Generic.loopIter, ``Derives.sound]
+  let mut todo := [proof]
+  let mut seen : NameSet := {}
+  while let name :: rest := todo do
+    todo := rest
+    if seen.contains name then continue
+    seen := seen.insert name
+    let some i := env.getModuleIdxFor? name | continue
+    let m := env.header.moduleNames[i.toNat]!
+    unless (`Kuno).isPrefixOf m do continue
+    if m == `Kuno.Completeness || (direct && semantic.contains name) then
+      throwError "{proof} depends on {name} via {m}"
+    let some ci := env.find? name | continue
+    todo := ci.getUsedConstantsAsSet.toList ++ todo
+  return seen
+
+run_cmd Elab.Command.liftCoreM do
+  let env ← getEnv
+  let some (.inductInfo core) := env.find? ``Derives | throwError "missing calculus"
+  let primitives := [``Derives.adapt, ``Derives.symm, ``Derives.seq, ``Derives.splitFam,
+    ``Derives.pair, ``Derives.skip, ``Derives.act, ``Derives.choice, ``Derives.branch,
+    ``Derives.while_fam, ``Derives.fuel]
+  unless core.ctors == primitives do throwError "unexpected primitive rules: {core.ctors}"
+  -- Discover new command proofs from their conclusions, including private helpers.
+  -- Completeness constructs exact semantic postconditions by design.
+  let mut rules := 0
+  for (n, ci) in env.constants.toList do
+    unless ci matches .thmInfo _ do continue
+    let result := ci.type.getForallBody
+    unless result.isAppOf ``Derives || result.isAppOf ``Generic.Executes do continue
+    let some i := env.getModuleIdxFor? n | continue
+    let m := env.header.moduleNames[i.toNat]!
+    unless (`Kuno.Core).isPrefixOf m do continue
+    rules := rules + 1
+    discard <| dependencies env n true
+
+  -- The law interface must also work without constructing a pRelOL derivation.
+  for proof in [``Kuno.Logic.reindex, ``Kuno.Logic.ticket_eq,
+      ``Kuno.Lang.Contract.Equivalent.bind, ``Kuno.Lang.Contract.Equivalent.ofCoupling,
+      ``Kuno.Lang.Contract.Equivalent.transcript, ``Kuno.Schedule.Rule.ofEquivalent,
+      ``Kuno.Logic.Improves.ofCoupling, ``Kuno.Logic.Improves.trans,
+      ``Kuno.Schedule.rankDivision, ``Kuno.Speculative.delay,
+      ``Kuno.Lang.Programs.Weighted.compiled_of_law,
+      ``Kuno.Lang.Programs.Weighted.fresh_equivalent_of_law] do
+    if (← dependencies env proof false).contains ``Derives then
+      throwError "{proof} requires a pRelOL derivation"
+  -- Check that the actual sampler derivations use the local rules and never
+  -- appeal to semantics, soundness or the relative completeness theorem.
+  let samplers := [
+    (``Kuno.Schedule.Pack.proof, [``Kuno.Logic.inputs_pair, ``Kuno.Logic.Align.fuse]),
+    (``Kuno.Logic.ModMul.proof, [``Kuno.Logic.Align.retry, ``Prob.coupled_observe_iff]),
+    (``Kuno.Subset.floydTickets, [``Kuno.Logic.fuseTickets]),
+    (``Kuno.Subset.slotTickets, [``Kuno.Logic.fuseTickets]),
+    (``Kuno.Shuffle.tickets, [``Kuno.Logic.fuseTickets]),
+    (``Kuno.Speculative.rankedProof, [``Kuno.Logic.fuseTickets, ``Kuno.Speculative.trade]),
+    (``Kuno.Lang.Programs.Weighted.Blocks.tickets, [``Kuno.Logic.Draws.divide, ``Kuno.Logic.compress]),
+    (``Kuno.Logic.reuse_after_split, [``Kuno.redraw_eq_iff, ``Kuno.UniformState.step])]
+  for (proof, required) in samplers do
+    let used ← dependencies env proof true
+    for rule in required do
+      unless used.contains rule do throwError "{proof} no longer uses {rule}"
+  for proof in [``Kuno.Subset.compiled, ``Kuno.Subset.Bits.compiled,
+      ``Kuno.Subset.replacement, ``Kuno.Subset.Bits.client] do
+    let used ← dependencies env proof false
+    for rule in [``Kuno.Subset.floydTickets, ``Kuno.Subset.slotTickets,
+        ``Kuno.Subset.complementTickets] do
+      unless used.contains rule do throwError "{proof} lost {rule}"
+  for proof in [``Kuno.Shuffle.compiled, ``Kuno.Shuffle.fresh] do
+    unless (← dependencies env proof false).contains ``Kuno.Shuffle.tickets do
+      throwError "{proof} lost its paired index derivation"
+  for proof in [``Kuno.Alias.compiled, ``Kuno.Alias.alternatives, ``Kuno.Alias.cumulative_law,
+      ``Kuno.Speculative.recovery_compiled,
+      ``Kuno.Speculative.ranked_compiled, ``Kuno.Lang.Programs.Weighted.Blocks.compiled,
+      ``Kuno.Lang.Programs.Weighted.Blocks.fresh] do
+    unless (← dependencies env proof false).contains ``Kuno.Logic.fuseTickets do
+      throwError "{proof} lost its probabilistic derivation"
+  logInfo m!"derivation gate: {primitives.length} primitives, {rules} library proofs, \
+    and {samplers.length} Kuno rewrites checked"
