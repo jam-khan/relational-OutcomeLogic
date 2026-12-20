@@ -2,7 +2,7 @@
 
 A sampler optimization can change the output on one tape and preserve the distribution even when a caller counts every word. The proof must explain which random inputs correspond, why the observable exits match and whether the optimized code consumes less randomness.
 
-Use `import Kuno.Logic` for the source rules and metatheory. Use `import Kuno` for scheduling and the machine proofs as well.
+Use `import Kuno.Rewrite` for the [public contract and composition rules](kuno-proof-interface.md). `import Kuno.Logic` adds the pRelOL source rules and metatheory. `import Kuno` includes scheduling and machine proofs.
 
 ## Example 1. Replace remainder with multiply-high
 
@@ -52,7 +52,7 @@ The intermediate relation $S$ must describe enough of both states for the suffix
 | [`inputs_iid`, `inputs_pair`](../Kuno/Logic/Draw.lean) | Lift a trial coupling to a buffer, or permute just its first two words. |
 | [`Align.branch`, `Align.loop`, `Align.retry`](../Kuno/Logic/Rules.lean) | Synchronize guards. For retry, restore the invariant on rejection and establish the exit relation on every other path. |
 | [`Claim.of_align`](../Kuno/Logic/Judgment.lean) | Supply the input coupling, align the statements and establish the relation on exit records. |
-| [`Rule.ofProof`](../Kuno/Schedule/Law.lean) | Export the finite fragment to the scheduler with the same input restrictions. |
+| [`Rule.ofEquivalent`, `Rule.ofProof`](../Kuno/Schedule/Law.lean) | Export the finite fragment of an observed equality or pRelOL proof to the scheduler with the same input restrictions. |
 
 [`Proves.sound`](../Kuno/Logic/Judgment.lean) turns these derivations into equality of observable subdistributions. [`proves_iff_transcript`](../Kuno/Logic/Completeness.lean) also gives the converse for every bounded adaptive client admitted by the contract. The converse uses [conditional sampling](../RelationalOutcomeLogic/Prob/Observation.lean) and pRelOL’s relative completeness for unrestricted assertions. It says nothing about automatic proof search or completeness of the smaller set of convenient rules in the table.
 
@@ -60,7 +60,7 @@ The intermediate relation $S$ must describe enough of both states for the suffix
 
 [`Pack.derivation`](../Kuno/Schedule/Pack.lean) proves joint equality of the returned pair and memory with cursors two and one respectively. It admits fresh draws and independent buffers of at least two words. A one-word buffer exposes a different checkpoint. A caller must be unable to inspect the cursor or reuse the remaining tape.
 
-[`Improves.of_claim`](../Kuno/Logic/Judgment.lean) converts a cursor inequality in a coupling into an expected saving. It requires a normalized source law with finite expected word consumption. The target inherits both properties. Consecutive improvements under the same contract add their savings.
+[`Improves.ofCoupling`](../Kuno/Rewrite.lean) converts a cursor inequality in a coupling into an expected saving. [`Improves.of_claim`](../Kuno/Logic/Judgment.lean) supplies the coupling from a pRelOL proof. Both require a normalized source law with finite expected word consumption. The target inherits both properties. Consecutive improvements under the same contract add their savings.
 
 For finite buffers, [`Artifact.compiledImprovement`](../Kuno/Schedule/Law.lean) transfers the same bound to the cursor in the decoded machine answer. [`Pack.compiled_saving`](../Kuno/Schedule/Pack.lean) applies it to the packed pair. The wrapper must keep that cursor private. The bound counts words consumed, so it does not predict execution time or the cost of filling a buffer in advance.
 

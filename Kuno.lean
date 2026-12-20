@@ -26,8 +26,9 @@ import Kuno.X64.Vector
 `Kuno.Lang.Programs.Weighted.Blocks.compiled` certifies compressed inverse
 tables for finite buffers, while `Blocks.fresh` also handles changed thresholds.
 
-`Kuno.Logic.proves_iff_transcript` connects pRelOL proofs to bounded adaptive
-clients. `Kuno.Schedule.modMultiply_compiled` transfers the rejection-loop
+`Kuno.Rewrite` supplies composition of observed laws for bounded adaptive clients.
+`Kuno.Logic.proves_iff_transcript` connects pRelOL proofs to the same clients.
+`Kuno.Schedule.modMultiply_compiled` transfers the rejection-loop
 rewrite to decoded machine answers, and
 `Kuno.Schedule.Pack.improves` certifies one word saved per permitted call.
 

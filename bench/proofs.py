@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure kernel rechecking after all three Lean proofs have passed the audit."""
+"""Measure kernel rechecking after the Lean proof comparisons have passed the audit."""
 
 import argparse
 import csv
@@ -17,7 +17,15 @@ METHODS = ("Direct", "Relational", "Equational")
 CASES = ("shuffle", "subset", "weighted", "ranked")
 HELPERS = (("uniformImage", "marginal"), ("continueDraw",),
            ("Rewrite.sound", "Rewrite.erase", "Rewrite.bind"))
-PROOF_COUNT = 47
+PROOF_COUNT = {"tickets": 47, "reservoir": 13}
+RESERVOIR_GROUPS = {
+    "Direct.cases": ("Direct.correct",),
+    "Relational.cases": ("Relational.derivation", "Relational.correct"),
+    "Relational.combined": ("Relational.derivation", "Relational.correct", "Relational.while_lifted"),
+    "shared.steps": ("seed_support", "guard", "grow", "split"),
+    "shared.exits": ("progress", "visible", "total"),
+    "shared.negative": ("Counterexample.marginals", "Counterexample.joint"),
+}
 
 
 def inputs():
@@ -31,9 +39,10 @@ def inputs():
     return digest.hexdigest()
 
 
-def measure(rounds):
+def measure(study, rounds):
     subprocess.run(["lake", "build", "ProofStudy"], cwd=ROOT, check=True)
-    env = dict(os.environ, KUNO_PROOF_ROUNDS=str(rounds))
+    env = dict(os.environ, KUNO_PROOF_ROUNDS=str(rounds),
+               KUNO_RESERVOIR="1" if study == "reservoir" else "0")
     run = subprocess.run(["lake", "env", "lean", "-j1", "bench/CheckProofs.lean"], cwd=ROOT,
                          env=env, text=True, stdout=subprocess.PIPE)
     if run.returncode:
@@ -53,14 +62,15 @@ def measure(rounds):
             if int(x) != len(samples) + 1:
                 raise ValueError(f"wrong round for {name}")
             samples.append(int(y))
-    return dict(rounds=rounds, lean=subprocess.check_output(
+    return dict(study=study, rounds=rounds, lean=subprocess.check_output(
         ["lake", "env", "lean", "--version"], cwd=ROOT, text=True).strip(),
         system=platform.system(), arch=platform.machine(), source_sha256=inputs(), proofs=proofs)
 
 
 def summary(run):
     proofs = run["proofs"]
-    if len(proofs) != PROOF_COUNT or run["rounds"] < 1:
+    study = run.get("study", "tickets")
+    if len(proofs) != PROOF_COUNT[study] or run["rounds"] < 1:
         raise ValueError("expected one timing series per audited declaration")
     for name, row in proofs.items():
         if len(row["ns"]) != run["rounds"] or min(row["lines"], row["nodes"], *row["ns"]) <= 0:
@@ -76,6 +86,10 @@ def summary(run):
     yield ("declaration_or_group", "lines", "nodes", "median_ms", "p25_ms", "p75_ms")
     for name in proofs:
         yield (name, *aggregate([name]))
+    if study == "reservoir":
+        for label, names in RESERVOIR_GROUPS.items():
+            yield (label, *aggregate(["Kuno.Study.Reservoir." + n for n in names]))
+        return
     for method, helpers in zip(METHODS, HELPERS):
         prefix = f"Kuno.Study.{method}."
         for group, items in (("cases", CASES), ("helpers", helpers), ("combined", CASES + helpers)):
@@ -90,11 +104,17 @@ def main():
     mode.add_argument("--check", action="store_true", help="audit and check one replay per proof")
     mode.add_argument("--output", type=Path, help="directory for raw rounds and summary")
     mode.add_argument("--report", type=Path, help="verify and summarize a recorded directory")
+    parser.add_argument("--reservoir", action="store_true", help="measure the stateful loop proofs")
     args = parser.parse_args()
+    study = "reservoir" if args.reservoir else "tickets"
     if args.report:
         run = json.loads((args.report / "run.json").read_text())
+        if args.reservoir and run.get("study") != "reservoir":
+            parser.error("--reservoir requires a reservoir study report")
     else:
-        run = measure(1 if args.check else PROOF_COUNT)
+        # Three complete rotations for the smaller stateful comparison.
+        rounds = PROOF_COUNT[study] * (3 if args.reservoir else 1)
+        run = measure(study, 1 if args.check else rounds)
     rows = list(summary(run))
     if args.check:
         print(f"Checked {len(run['proofs'])} kernel replays")

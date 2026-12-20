@@ -6,7 +6,7 @@ The most useful result concerns the **caller**. Ranked recovery can change the j
 
 ## What was held fixed
 
-A ticket is a uniform choice from a finite set. Each method proves the same distribution identities for tickets. The [common proof](../bench/ProofStudy/Contracts.lean) connects them to the actual loops, refill policy and decoded Kraken results. Each method exports `compiled : Contracts`. The production library still uses pRelOL.
+A ticket is a uniform choice from a finite set. Each method proves the same distribution identities for tickets. The [common proof](../bench/ProofStudy/Contracts.lean) connects them to the actual loops, refill policy and decoded Kraken results. Each method exports `compiled : Contracts`. At the start of this study all four production proofs used pRelOL.
 
 | Rewrite | What the caller gets | What the proof author still supplies |
 |---|---|---|
@@ -64,6 +64,6 @@ python3 bench/proofs.py --output .lake/build/proof-study
 
 The [audit](../bench/CheckProofs.lean) checks the contracts, standard axioms and proof dependencies. It rejects reuse of a sibling proof or the production ticket answers. Direct Lean and the prototype must avoid pRelOL derivations. The relational proofs must reach both ticket fusion and soundness. The [repository checks](../scripts/check.sh) run the audit and one replay per theorem.
 
-The [recorded run](../bench/results/proof-study/run.json) used Lean 4.37.0 on Darwin arm64. After one warmup, the [runner](../bench/proofs.py) checks 47 theorem declarations over 47 rounds, rotating the starting declaration each round. Each check adds a freshly named copy to the same immutable kernel environment and discards the extension. A group time is the median of per-round sums. The CSV includes quartiles. Lines span the theorem declaration through its proof. Nodes count allocated Lean expressions in the proof value, respecting sharing within each declaration.
+The [recorded run](../bench/results/proof-study/run.json) used Lean 4.37.0 on Darwin arm64. The archive is frozen at `df37765`. Phase 17b changed the library and runner, so reporting this older run on the current checkout flags the different source fingerprint. After one warmup, the [runner](../bench/proofs.py) checks 47 theorem declarations over 47 rounds, rotating the starting declaration each round. Each check adds a freshly named copy to the same immutable kernel environment and discards the extension. A group time is the median of per-round sums. The CSV includes quartiles. Lines span the theorem declaration through its proof. Nodes count allocated Lean expressions in the proof value, respecting sharing within each declaration.
 
-Kernel replay excludes imports, elaboration, tactic search and checking already imported dependencies. It gives no measurement of author time, agent tokens or sampler performance. All four rewrites factor through finite tickets. They give little evidence about the relative cost of discovering a coupling or relating two stateful loops directly. The [interface decision](kuno-roadmap.md#17b--decide-what-to-keep) remains open.
+Kernel replay excludes imports, elaboration, tactic search and checking already imported dependencies. It gives no measurement of author time, agent tokens or sampler performance. All four rewrites factor through finite tickets. They give little evidence about the relative cost of discovering a coupling or relating two stateful loops directly. [Phase 17b](kuno-proof-interface.md) adds an adaptive recycling loop and records the interface decision.

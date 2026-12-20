@@ -105,14 +105,14 @@ theorem derivation (s : Store 64 shape) (u : Supply 64) (ok : contract.allowed s
 theorem proof : Proves contract original.body packed.body :=
   fun s u ok => (derivation s u ok).post fun _ _ h => h.1
 
+theorem equivalent : contract.Equivalent original.body packed.body := proof.sound
+
 def closedRule : Rule original Result.closed (fun s k => s = initial ∧ 2 ≤ k) :=
-  Rule.ofProof original packed proof
+  Rule.ofEquivalent original packed equivalent
 
 /-- The original control-only API follows by forgetting the empty memory. -/
 def rule : Rule original Result.control (fun s k => s = initial ∧ 2 ≤ k) :=
   closedRule.map Prod.fst
-
-theorem equivalent : contract.Equivalent original.body packed.body := proof.sound
 
 /-- The fresh-input conclusion does not require the two cursors to agree. -/
 theorem fresh :

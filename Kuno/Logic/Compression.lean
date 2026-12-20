@@ -15,44 +15,7 @@ open Generic (Derives)
 open scoped ENNReal
 noncomputable section
 
-/-- Uniform weight on a finite ticket space, including dependent pairs. -/
-def flat (A : Type) [Fintype A] : Weight A := fun _ => (Fintype.card A : ℝ≥0∞)⁻¹
-
 variable {A B C X Y : Type} [Fintype A] [Fintype B]
-
-/-- Expose independent uniform coordinates under a continuation. -/
-theorem flat_product (f : A × B → Weight X) :
-    Weight.bind (flat (A × B)) f =
-    Weight.bind (flat A) (fun a => Weight.bind (flat B) (fun b => f (a,b))) := by
-  funext x
-  simp only [Weight.bind_apply, tsum_fintype, Fintype.sum_prod_type, flat, Fintype.card_prod,
-    Nat.cast_mul, ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _))
-      (Or.inl (ENNReal.natCast_ne_top _)), Finset.mul_sum, mul_assoc]
-
-theorem flat_prob [Nonempty A] : Weight.IsProbability (flat A) := by
-  simp only [Weight.IsProbability, Weight.mass_eq_tsum, tsum_fintype, flat,
-    Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-  exact ENNReal.mul_inv_cancel (by exact_mod_cast Fintype.card_ne_zero) (by simp)
-
-theorem flat_fst [Fintype C] [Nonempty C] :
-    pushforward (Prod.fst : B × C → B) (flat (B × C)) = flat B := by
-  classical
-  funext b
-  rw [pushforward, Weight.bind_apply, tsum_fintype, Fintype.sum_prod_type]
-  simp [flat, Weight.pure_apply, Fintype.card_prod, ENNReal.mul_inv, mul_left_comm,
-    ENNReal.mul_inv_cancel (by exact_mod_cast Fintype.card_ne_zero : (Fintype.card C : ℝ≥0∞) ≠ 0)
-      (by simp)]
-
-/-- A proof-only coordinate can be projected away after matching the two
-uniform inputs. A zero-sized coordinate could erase all probability mass. -/
-theorem compress [Finite C] [Nonempty C] (e : A ≃ B × C) {R : A → B → Prop}
-    (step : ∀ a, R a (e a).1) : Coupled R (flat A) (flat B) := by
-  let := Fintype.ofFinite C
-  have pair : Coupled (fun a z => R a z.1) (flat A) (flat (B × C)) :=
-    coupled_bijection e (fun _ => by simp only [flat, Fintype.card_congr e]) (fun a _ => step a)
-  have h := pair.pushforward id Prod.fst (S := R) (fun _ _ h => h)
-  rw [flat_fst] at h
-  simpa only [pushforward, id_eq, Weight.bind_pure] using h
 
 /-- State-dependent draw fusion with a local obligation on the public outputs. -/
 theorem fuseTickets [Finite C] [Nonempty C] {R S : X → Y → Prop} {f : X → A → X} {g : Y → B → Y}

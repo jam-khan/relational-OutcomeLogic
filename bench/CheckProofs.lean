@@ -1,7 +1,7 @@
 import ProofStudy
 import Lean.Util.NumObjs
 
-/-! Audit the three implementations before optionally timing their kernel checks.
+/-! Audit the ticket and stateful proofs before optionally timing their kernel checks.
 Every replay starts from the same immutable environment and discards its extension. -/
 
 open Lean Kuno Kuno.Study
@@ -24,6 +24,24 @@ private def dependencies (env : Environment) (root : Name) : NameSet := Id.run d
     let some ci := env.find? n | continue
     todo := ci.getUsedConstantsAsSet.toList ++ todo
   return seen
+
+open Reservoir in
+private def auditReservoir (env : Environment) : CoreM Unit := do
+  for n in [``Reservoir.Direct.correct, ``Reservoir.Relational.correct] do
+    let some (.thmInfo th) := env.find? n | throwError "missing theorem {n}"
+    unless th.type.isConstOf ``Goal do throwError "wrong reservoir goal for {n}"
+    let seen := dependencies env n
+    let direct := n == ``Reservoir.Direct.correct
+    let forbidden := if direct then [``RelOL.Generic.Derives] else
+      [``Reservoir.Direct.correct, ``RelOL.Algebra.Weighted.bind_loopSem_reconstruction,
+       `RelOL.Generic.Derives.complete]
+    let required := if direct then [``RelOL.Algebra.Weighted.bind_loopSem_reconstruction] else
+      [``RelOL.Generic.Derives.lifted_act, ``RelOL.Generic.Derives.seq,
+       ``RelOL.Generic.Derives.while_closed, ``RelOL.Generic.Derives.sound]
+    for dep in forbidden do
+      if seen.contains dep then throwError "{n} used {dep}"
+    for dep in ``Reservoir.grow :: ``Reservoir.split :: ``Reservoir.guard :: required do
+      unless seen.contains dep do throwError "{n} missing {dep}"
 
 private def audit (env : Environment) : CoreM Unit := do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
@@ -59,6 +77,7 @@ private def audit (env : Environment) : CoreM Unit := do
         else [``RelOL.Prob.pushforward_equiv]
       for dep in required do
         unless seen.contains dep do throwError "{n} missing {dep}"
+  auditReservoir env
   logInfo "Proof study gate passed (contracts, dependencies and axioms)"
 
 private def replay (env : Kernel.Environment) (th : TheoremVal) (round : Nat) : IO Nat := do
@@ -80,6 +99,12 @@ private def measureStudy (env : Environment) (rounds : Nat) : CoreM Unit := do
     ``Subset.slotRelabel, ``Subset.SetLaws.retain, ``Subset.SetLaws.ideal_uniform, ``Subset.Laws.limit,
     ``Lang.Programs.Weighted.Blocks.source, ``Lang.Programs.Weighted.Blocks.target,
     ``Speculative.match_reply, ``Speculative.ranked_implementations]
+  if (← IO.getEnv "KUNO_RESERVOIR") == some "1" then
+    names := #[``Reservoir.Direct.correct, ``Reservoir.Relational.derivation,
+      ``Reservoir.Relational.correct, ``Reservoir.Relational.while_lifted,
+      ``Reservoir.seed_support, ``Reservoir.guard, ``Reservoir.grow, ``Reservoir.split,
+      ``Reservoir.progress, ``Reservoir.visible, ``Reservoir.total,
+      ``Reservoir.Counterexample.marginals, ``Reservoir.Counterexample.joint]
   let mut proofs := #[]
   let kernel := env.toKernelEnv
   for n in names do

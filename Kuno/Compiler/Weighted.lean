@@ -30,8 +30,9 @@ theorem implementation (ok : Valid fast a n f) (xs : Tape 64) :
 
 /-- Apply any ticket rewrite that keeps the rejection mass. Ordered inverse
 tables, compressed runs and permutations are all special cases. -/
-theorem compiled (src : Valid false a n f) (dst : Valid true b m g)
-    (tickets : Draws (fun i : Fin n => f i) (fun j : Fin m => g j))
+theorem compiled_of_law (src : Valid false a n f) (dst : Valid true b m g)
+    (law : pushforward (fun i : Fin n => f i) (flat _) =
+      pushforward (fun j : Fin m => g j) (flat _))
     (sync : 2 ^ 64 % n = 2 ^ 64 % m) :
     (∀ xs, Implements weighted { store := input a n, tape := xs } (answer a n f xs) ∧
       Implements Tuned.inverse { store := input b m, tape := xs } (answer b m g xs)) ∧
@@ -39,9 +40,19 @@ theorem compiled (src : Valid false a n f) (dst : Valid true b m g)
       pushforward (observe ∘ answer b m g) (iid (uniform (2 ^ 64)) k) := by
   refine ⟨fun xs => ⟨implementation src xs, implementation dst xs⟩, fun k => ?_⟩
   have eq := congrArg (pushforward (fun r : Answer => (tag r.1, r.2)))
-    (tickets.bounded src.pos dst.pos src.fit.le dst.fit.le sync 0 k)
+    (bounded_of_law law src.pos dst.pos src.fit.le dst.fit.le sync 0 k)
   rw [pushforward_pushforward, pushforward_pushforward] at eq
   exact eq
+
+/-- Specialization to a pRelOL certificate for the accepted tickets. -/
+theorem compiled (src : Valid false a n f) (dst : Valid true b m g)
+    (tickets : Draws (fun i : Fin n => f i) (fun j : Fin m => g j))
+    (sync : 2 ^ 64 % n = 2 ^ 64 % m) :
+    (∀ xs, Implements weighted { store := input a n, tape := xs } (answer a n f xs) ∧
+      Implements Tuned.inverse { store := input b m, tape := xs } (answer b m g xs)) ∧
+    ∀ k, pushforward (observe ∘ answer a n f) (iid (uniform (2 ^ 64)) k) =
+      pushforward (observe ∘ answer b m g) (iid (uniform (2 ^ 64)) k) :=
+  compiled_of_law src dst tickets.sound sync
 
 private theorem need_one (hn : 0 < n) (a : Table) (f : ℕ → ℕ) :
     pushforward (fun r => r.1.needs)
@@ -102,13 +113,21 @@ theorem fresh (ok : Valid fast a n f) :
 
 /-- No equality of rejection rates is needed when both the cursor and the
 private table are hidden and independent refill is available. -/
+theorem fresh_equivalent_of_law (src : Valid false a n f) (dst : Valid true b m g)
+    (law : pushforward (fun i : Fin n => f i) (flat _) =
+      pushforward (fun j : Fin m => g j) (flat _)) :
+    pushforward Result.control (freshLaw weighted.body (input a n)) =
+      pushforward Result.control (freshLaw Tuned.inverse.body (input b m)) := by
+  have eq := congrArg (pushforward (fun i => tag (some i))) law
+  rw [pushforward_pushforward, pushforward_pushforward] at eq
+  exact (fresh src).trans (eq.trans (fresh dst).symm)
+
+/-- Specialization to a pRelOL certificate for the accepted tickets. -/
 theorem fresh_equivalent (src : Valid false a n f) (dst : Valid true b m g)
     (tickets : Draws (fun i : Fin n => f i) (fun j : Fin m => g j)) :
     pushforward Result.control (freshLaw weighted.body (input a n)) =
-      pushforward Result.control (freshLaw Tuned.inverse.body (input b m)) := by
-  have eq := congrArg (pushforward (fun i => tag (some i))) tickets.sound
-  rw [pushforward_pushforward, pushforward_pushforward] at eq
-  exact (fresh src).trans (eq.trans (fresh dst).symm)
+      pushforward Result.control (freshLaw Tuned.inverse.body (input b m)) :=
+  fresh_equivalent_of_law src dst tickets.sound
 
 /-- The expected number of words is exact for the source program. Normalization
 is a separate conclusion so no divergence can masquerade as an improvement. -/

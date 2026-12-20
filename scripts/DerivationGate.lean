@@ -340,6 +340,25 @@ section SamplerChecks
 
 open Kuno.Lang Kuno.Logic Kuno.Schedule.Pack
 
+-- Composition keeps the observation fixed, including for a randomized client.
+example {β γ : Type} {w : ℕ} {g : Shape} {I : Contract w g β}
+    {a b c : Stmt w g} (ab : I.Equivalent a b) (cb : I.Equivalent c b)
+    (s : Store w g) (u : Supply w) (ok : I.allowed s u) (k : β → Weight γ) :
+    Weight.bind (u.law a s) (fun r => k (I.observe r)) =
+      Weight.bind (u.law c s) (fun r => k (I.observe r)) :=
+  (ab.trans cb.symm).bind s u ok k
+
+-- A closed caller can repeat the replacement. Exposing the cursor breaks it.
+example (client : contract.Client) (n : ℕ) :
+    contract.transcript original.body client n [] = contract.transcript packed.body client n [] :=
+  equivalent.transcript client n
+
+example : ¬ (Contract.mk contract.allowed id).Equivalent original.body packed.body := by
+  intro law
+  have ok : contract.allowed initial (.finite 2) := ⟨rfl, le_rfl⟩
+  apply full_ne (.finite 2) ok
+  simpa only [Prob.pushforward, id_eq, Weight.bind_pure] using law initial (.finite 2) ok
+
 -- Hiding the cursor cannot authorize a one-word buffer.
 example : ¬ Claim initial (.finite 1) original.body packed.body
     (fun x y => x.closed = y.closed) := by
@@ -362,6 +381,16 @@ example : Weight.bind copiedBit (Kuno.redraw (fun _ => 2)) ≠ copiedBit := by
   norm_num at contradiction
 
 open Kuno.Lang.Programs.Weighted
+
+-- Pass a ticket equality directly to the compiler result, including exhaustion.
+open RelOL.Prob in
+example {a : Table} {m d : ℕ} (h : Blocks a m d) (sync : 2 ^ 64 % (m * d) = 2 ^ 64 % m)
+    (k : ℕ) :
+    pushforward (observe ∘ answer a (m * d) (fun i => label a d (i / d))) (iid (Kuno.uniform (2 ^ 64)) k) =
+      pushforward (observe ∘ answer (compact a m d) m (label a d)) (iid (Kuno.uniform (2 ^ 64)) k) := by
+  let : Nonempty (Fin d) := ⟨⟨0, h.factor⟩⟩
+  exact (compiled_of_law h.source h.target
+    (ticket_eq (C := Fin d) finProdFinEquiv.symm (fun _ => rfl)) sync).2 k
 
 #guard compact #[2,2,8] 6 2 == #[0,2,2,2,3,3]
 
@@ -467,6 +496,16 @@ run_cmd Elab.Command.liftCoreM do
   for (proof, rule) in studies do
     unless (← dependencies env proof false).contains rule do
       throwError "{proof} no longer uses {rule}"
+  -- The law interface must also work without constructing a pRelOL derivation.
+  for proof in [``Kuno.Logic.reindex, ``Kuno.Logic.ticket_eq,
+      ``Kuno.Lang.Contract.Equivalent.bind, ``Kuno.Lang.Contract.Equivalent.ofCoupling,
+      ``Kuno.Lang.Contract.Equivalent.transcript, ``Kuno.Schedule.Rule.ofEquivalent,
+      ``Kuno.Logic.Improves.ofCoupling, ``Kuno.Logic.Improves.trans,
+      ``Kuno.Schedule.rankDivision, ``Kuno.Speculative.delay,
+      ``Kuno.Lang.Programs.Weighted.compiled_of_law,
+      ``Kuno.Lang.Programs.Weighted.fresh_equivalent_of_law] do
+    if (← dependencies env proof false).contains ``Derives then
+      throwError "{proof} requires a pRelOL derivation"
   -- Check that the actual sampler derivations use the local rules and never
   -- appeal to semantics, soundness or the relative completeness theorem.
   let samplers := [

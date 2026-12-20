@@ -49,7 +49,9 @@ private theorem trial_map (hn : 0 < n) (le : n ≤ M) (f : ℕ → X) :
 
 /-- A replacement of the accepted ticket lifts to arbitrary finite retry
 loops if the remainders agree. No alignment of the actual words is needed. -/
-theorem Draws.bounded (proof : Draws (fun i : Fin n => f i) (fun j : Fin m => g j))
+theorem bounded_of_law
+    (law : pushforward (fun i : Fin n => f i) (flat _) =
+      pushforward (fun j : Fin m => g j) (flat _))
     (hn : 0 < n) (hm : 0 < m) (ln : n ≤ M) (lm : m ≤ M)
     (same : M % n = M % m) (i k : ℕ) :
     pushforward (scanned n f i) (iid (uniform M) k) =
@@ -61,7 +63,7 @@ theorem Draws.bounded (proof : Draws (fun i : Fin n => f i) (fun j : Fin m => g 
     (fun x : Fin M => (trial M n x.val).map f)
     (fun y : Fin M => (trial M m y.val).map g)
     (ne_top_of_le_ne_top ENNReal.one_ne_top (uniform_prob pos).isSubprob)).mpr
-      (by rw [trial_map hn ln, trial_map hm lm, equal, proof.sound])
+      (by rw [trial_map hn ln, trial_map hm lm, equal, law])
   apply coupled_eq_iff.mp
   apply (coupled_iid step k).pushforward
   intro xs ys h
@@ -72,6 +74,14 @@ theorem Draws.bounded (proof : Draws (fun i : Fin n => f i) (fun j : Fin m => g 
       simp only [a, b, Option.map, reduceCtorEq, Option.some.injEq] at pair
     · simpa only [scanned, scan, a, b] using ih (i + 1)
     · simp [scanned, scan, a, b, pair]
+
+/-- The accepted-ticket law can also come from a command derivation. -/
+theorem Draws.bounded (proof : Draws (fun i : Fin n => f i) (fun j : Fin m => g j))
+    (hn : 0 < n) (hm : 0 < m) (ln : n ≤ M) (lm : m ≤ M)
+    (same : M % n = M % m) (i k : ℕ) :
+    pushforward (scanned n f i) (iid (uniform M) k) =
+      pushforward (scanned m g i) (iid (uniform M) k) :=
+  bounded_of_law proof.sound hn hm ln lm same i k
 
 /-- Run the continuation only when the ticket is available. -/
 def onHit (f : ℕ → X) : Option ℕ → Weight X

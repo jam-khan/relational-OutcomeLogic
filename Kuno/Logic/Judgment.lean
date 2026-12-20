@@ -13,7 +13,7 @@ open Generic (Derives couple exactly)
 open scoped ENNReal
 
 variable {w : ℕ} {g : Shape} {β : Type}
-  {a b c : Stmt w g} {s : Store w g} {u : Supply w}
+  {a b : Stmt w g} {s : Store w g} {u : Supply w}
   {Q : Result w → Result w → Prop} {I : Contract w g β}
 
 def policy : Supply w → Policy
@@ -75,56 +75,21 @@ theorem Claim.sound (proof : Claim s u a b Q) : Coupled Q (u.law a s) (u.law b s
   have h := Derives.sound proof _ _ (Generic.exactly_self _ _)
   exact Coupled.pushforward h State.result State.result (fun _ _ rel => rel)
 
-theorem Proves.sound (proof : Proves I a b) : I.Equivalent a b := fun s u ok =>
-  coupled_eq_iff.mp ((proof s u ok).sound.pushforward I.observe I.observe fun _ _ e => e)
+theorem Proves.sound (proof : Proves I a b) : I.Equivalent a b :=
+  Contract.Equivalent.ofCoupling fun s u ok => (proof s u ok).sound
 
 theorem Proves.transcript (proof : Proves I a b) (client : I.Client) (n : ℕ) :
     I.transcript a client n [] = I.transcript b client n [] :=
-  (I.equivalent_iff_transcript _ _).mp proof.sound client n
+  proof.sound.transcript client n
 
-/-- A lower bound on words saved per call. Finite, normalized source costs
-exclude claims based on missing mass or infinite expected consumption. -/
-structure Improves (I : Contract w g β) (a b : Stmt w g) (saving : ℝ≥0∞) : Prop where
-  same : I.Equivalent a b
-  total : ∀ s u, I.allowed s u → Weight.IsProbability (u.law a s)
-  finite : ∀ s u, I.allowed s u → exitWords (u.law a s) ≠ ∞
-  bound : ∀ s u, I.allowed s u → exitWords (u.law b s) + saving ≤ exitWords (u.law a s)
-
-/-- A pathwise cursor bound in a coupling suffices for expected savings.
-The paired runs need not receive identical random words. -/
+/-- A pRelOL proof of the pathwise bound supplies a coupling of exits. -/
 theorem Improves.of_claim {saving : ℝ≥0∞}
     (proof : ∀ s u, I.allowed s u → Claim s u a b (fun x y =>
       I.observe x = I.observe y ∧ (y.cursor : ℝ≥0∞) + saving ≤ x.cursor))
     (total : ∀ s u, I.allowed s u → Weight.IsProbability (u.law a s))
     (finite : ∀ s u, I.allowed s u → exitWords (u.law a s) ≠ ∞) :
-    Improves I a b saving := by
-  refine ⟨Proves.sound (fun s u ok => (proof s u ok).post fun _ _ h => h.1), total, finite, ?_⟩
-  intro s u ok
-  have pair := (proof s u ok).sound
-  have one : Weight.mass (u.law b s) = 1 := pair.mass_eq.symm.trans (total s u ok)
-  have cost := pair.swap.expectation_le (fun y => (y.cursor : ℝ≥0∞) + saving)
-    (fun x => x.cursor) (fun _ _ h => h.2)
-  rw [Weight.expectation_add_cost, Weight.expectation_const, one, one_mul] at cost
-  exact cost
-
-variable {m n : ℝ≥0∞}
-
-/-- The target inherits normalization and finite expected cost. -/
-theorem Improves.target (h : Improves I a b m) (ok : I.allowed s u) :
-    Weight.IsProbability (u.law b s) ∧ exitWords (u.law b s) ≠ ∞ := by
-  have mass := congrArg Weight.mass (h.same s u ok)
-  rw [mass_pushforward, mass_pushforward] at mass
-  exact ⟨mass.symm.trans (h.total s u ok),
-    ne_top_of_le_ne_top (h.finite s u ok) (le_self_add.trans (h.bound s u ok))⟩
-
-/-- Consecutive optimizations under the same interface add their savings. -/
-theorem Improves.trans (first : Improves I a b m) (second : Improves I b c n) :
-    Improves I a c (m + n) := by
-  refine ⟨fun s u ok => (first.same s u ok).trans (second.same s u ok),
-    first.total, first.finite, ?_⟩
-  intro s u ok
-  rw [add_comm m n, ← add_assoc]
-  exact (add_le_add (second.bound s u ok) le_rfl).trans (first.bound s u ok)
+    Improves I a b saving :=
+  Improves.ofCoupling (fun s u ok => (proof s u ok).sound) total finite
 
 end
 end Kuno.Logic

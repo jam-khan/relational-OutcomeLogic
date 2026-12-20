@@ -78,13 +78,18 @@ structure Rule (source : Entry 64 g) (observe : Result 64 → β)
 
 variable {obs : Result 64 → β} {allowed : Store 64 g → ℕ → Prop}
 
-/-- Export the finite fragment of a pRelOL proof, with its exact input
-conditions, to the existing scheduling and machine-correctness theorems. -/
-def Rule.ofProof (source target : Entry 64 g) {I : Contract 64 g β}
-    (proof : Logic.Proves I source.body target.body) :
+/-- Export the finite part of an observation contract with its input conditions. -/
+def Rule.ofEquivalent (source target : Entry 64 g) {I : Contract 64 g β}
+    (law : I.Equivalent source.body target.body) :
     Rule source I.observe (fun s k => I.allowed s (.finite k)) where
   target := target
-  law s k ok := proof.sound s (.finite k) ok
+  law s k ok := law s (.finite k) ok
+
+/-- A pRelOL derivation supplies the same input to the scheduler. -/
+def Rule.ofProof (source target : Entry 64 g) {I : Contract 64 g β}
+    (proof : Logic.Proves I source.body target.body) :
+    Rule source I.observe (fun s k => I.allowed s (.finite k)) :=
+  Rule.ofEquivalent source target proof.sound
 
 /-- View the result through a further public projection. -/
 def Rule.map {γ : Type} (r : Rule f obs allowed) (view : β → γ) :
@@ -174,8 +179,8 @@ theorem modMultiply_compiled (a : Artifact (Programs.mul 64))
   simpa only [pushforward, id_eq, Function.comp_apply, Weight.bind_pure] using (cert k).1
 
 /-- This particular division elimination even preserves the observable cursor. -/
-def rankDivision : Rule (rank 64) id (fun s _ => Pair.Valid s) where
-  target := fused 64
-  law := fun s k h => by rw [Pair.finite_rank_fused s h k]
+def rankDivision : Rule (rank 64) id (fun s _ => Pair.Valid s) :=
+  Rule.ofEquivalent (rank 64) (fused 64) (I := ⟨fun s _ => Pair.Valid s, id⟩)
+    fun s u ok => congrArg (pushforward id) (Pair.law_rank_fused s ok u)
 
 end Kuno.Schedule

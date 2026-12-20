@@ -40,13 +40,8 @@ private theorem split (d : Decision q n) :
 theorem delay :
     Weight.bind (flat (Fin (total q n))) (fun r => delayedStep bal (draftRanks q n r)) =
       pushforward (independent bal) (flat (Ticket q p n)) := by
-  have pair : Draws (independent bal) (fun z => independent bal ((asPair q p n).symm z)) :=
-    Draws.of_equiv ((asPair q p n).trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
-  have first : Draws (draftRanks q n) id :=
-    Draws.of_equiv ((draftRanks q n).trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
-  have same := congrArg (fun μ => Weight.bind μ (delayedStep bal)) first.sound
-  simp only [bind_pushforward, id_eq] at same
-  rw [same, pair.sound, pushforward, flat_product]
+  rw [reindex (draftRanks q n) (delayedStep bal), pushforward,
+    ← reindex (asPair q p n).symm (fun t => Weight.pure (independent bal t)), flat_product]
   exact congrArg (Weight.bind _) (funext fun d => (split bal d).symm)
 
 /-- Both one-draw transforms preserve the joint law of acceptance and token.
@@ -57,12 +52,10 @@ theorem recovery :
     let packed := pushforward (independent bal ∘ packedRank q p n) (flat _)
     let reuse := pushforward (ranked bal ∘ draftRanks q n) (flat _)
     delayed = packed ∧ delayed = reuse := by
-  have pack : Draws (independent bal ∘ packedRank q p n) (independent bal) :=
-    Draws.of_equiv ((packedRank q p n).trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
-  have reuse : Draws (ranked bal ∘ draftRanks q n) (ranked bal) :=
-    Draws.of_equiv ((draftRanks q n).trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
-  exact ⟨(delay bal).trans pack.sound.symm,
-    (delay bal).trans ((rankedProof bal).sound.trans reuse.sound.symm)⟩
+  have pack := reindex (packedRank q p n) (fun t => Weight.pure (independent bal t))
+  have reuse := reindex (draftRanks q n) (fun d => Weight.pure (ranked bal d))
+  exact ⟨(delay bal).trans pack.symm,
+    (delay bal).trans ((rankedProof bal).sound.trans reuse.symm)⟩
 
 end
 end Kuno.Speculative

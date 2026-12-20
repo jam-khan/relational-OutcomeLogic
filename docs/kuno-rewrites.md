@@ -12,7 +12,7 @@ $$
 \forall a \in A,\quad f(a) = g(\pi_1(e(a))).
 $$
 
-The replacement samples only $B$. The discarded coordinate exists in the proof. [`fuseTickets`](../Kuno/Logic/Compression.lean) derives the state-dependent rule from pRelOL coupling and bijection rules. `Draws.of_equiv` specializes it to public replies. [`Draws.divide`](../Kuno/Logic/Bounded.lean) uses quotient and remainder as the two coordinates. `Draws.bounded` couples whole finite rejection loops, including retries, when rejection probabilities match.
+The replacement samples only $B$. The discarded coordinate exists in the proof. [`ticket_eq`](../Kuno/Rewrite.lean) gives the distribution equality directly. [`fuseTickets`](../Kuno/Logic/Compression.lean) derives the state-dependent rule from pRelOL coupling and bijection rules. `Draws.of_equiv` specializes it to public replies. [`Draws.divide`](../Kuno/Logic/Bounded.lean) uses quotient and remainder as the two coordinates. `bounded_of_law` and `Draws.bounded` lift either argument to finite rejection loops, including retries, when rejection probabilities match.
 
 ## Speculative decoding with several rejecting proposals
 
@@ -33,7 +33,7 @@ Return the first row whose inclusive cumulative target surplus exceeds $r$. Equa
 
 [`ranked_compiled`](../Kuno/Compiler/Ranked.lean) proves that the original scan and the [ranked implementation](../Kuno/Lang/Tuned.lean) preserve the joint law of **acceptance flag and returned token**. On a positive total $T$, the token has probability $p_y/T$. Each compiled call preserves its own arrays and returns cursor zero because the caller supplies the tickets. The theorem covers equal totals and valid 64-bit tables with length and total surplus below $2^{64}$, under the [Kraken call assumptions](kuno-compiler.md).
 
-**The proposal and decision must be private.** In the example the event “proposal 0, output 3” has probability $1/4$ under independent recovery and zero under ranking. [Lean checks this counterexample](../scripts/DerivationGate.lean). A caller that fixes the proposal, exposes it in a trace or reuses it for later decisions needs a different contract. The two extra arrays take 16 bytes per row. They contain inclusive recovery weights and exclusive rejection offsets.
+**The general contract keeps the proposal and decision private.** In the example the event “proposal 0, output 3” has probability $1/4$ under independent recovery and zero under ranking. [Lean checks this counterexample](../scripts/DerivationGate.lean). A caller that fixes the proposal, exposes it in a trace or reuses it for later decisions needs a different contract. [Phase 17a](kuno-proof-study.md) proves that the proposal can be revealed safely when at most one proposal value can reject. The two extra arrays take 16 bytes per row. They contain inclusive recovery weights and exclusive rejection offsets.
 
 ## Weighted sampling with a common factor
 

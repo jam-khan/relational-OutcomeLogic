@@ -199,11 +199,7 @@ structure Laws : Prop where
 
 theorem ticketLaws : Laws where
   split := splitRank
-  extend := by
-    intro i f
-    have law : Draws (insertEquiv (n := i)) id :=
-      Draws.of_equiv (insertEquiv.trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
-    exact relabel law f
+  extend := reindex insertEquiv
 
 /-- Two swaps are executed in sequence. The first swap's writes are visible
 to the second, even when the new indices are equal. -/

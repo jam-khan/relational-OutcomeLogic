@@ -1,6 +1,7 @@
 import ProofStudy.Direct
 import ProofStudy.Relational
 import ProofStudy.Equational
+import ProofStudy.Reservoir
 
 /-! All three implementations export the same decoded contracts and the
 same theorem for public proposals. Run the independent audit and kernel

@@ -1,6 +1,5 @@
-import Kuno.Lang.Observation
+import Kuno.Rewrite
 import RelationalOutcomeLogic.Generic.Execution
-import RelationalOutcomeLogic.Prob.Observation
 
 /-!
 # Relational proof rules for Kuno statements

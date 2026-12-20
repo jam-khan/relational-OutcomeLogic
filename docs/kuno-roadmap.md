@@ -2,7 +2,7 @@
 
 **Can a verified change in how a sampler uses randomness make a real caller faster?** For each case, specify what the caller observes, prove the replacement preserves that law, compile it to Kraken x86-64 and measure it against a released implementation.
 
-**Phase 17a is complete. Next is Phase 17b.** Use the [proof comparison](kuno-proof-study.md) to decide how much pRelOL to expose. Physical x86-64 measurements remain in Phase 20.
+**Phase 17b is complete. Next is Phase 17c.** Combine [checked distributional rewrites](kuno-proof-interface.md) with exact schedules and test an adaptive subset sampler. Physical x86-64 measurements remain in Phase 20.
 
 ## Starting point
 
@@ -42,7 +42,7 @@ The [Phase 17a study](kuno-proof-study.md) checks all 12 proofs under matching o
 
 ### 17b — Decide what to keep
 
-Choose the smallest interface that supports composition and exposes invalid rewrites. Allow direct distribution proofs and couplings where each helps. Decide from the comparison whether pRelOL should be the public interface, an internal proof tool or optional. Document the evidence before migrating existing proofs.
+The [stateful comparison and decision](kuno-proof-interface.md) make observed distribution equality the public contract. On a recycling loop, direct Lean took eight lines using an existing semantic theorem. The pRelOL proof took five lines plus a new 24-line derived rule. Both need the same conditional uniformity argument. [Kuno.Rewrite](../Kuno/Rewrite.lean) supports composition, couplings and expected savings. A pRelOL proof can export the same contract.
 
 ### 17c — Combine rewrites and schedules
 

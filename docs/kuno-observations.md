@@ -61,7 +61,7 @@ example (a : Artifact packed) (client : contract.Client) (n : Nat) :
 
 ## Scope
 
-Calls start at cursor zero. Random supplies are independent between calls. Public state can be fed back through the next store. A shared unread suffix or persistent private reservoir requires an additional argument about its distribution given the history. [Recycling](../Kuno/Recycle.lean) gives an example of such an invariant. Fresh draws specify an ideal source. A concrete chunked implementation needs a resumption proof and a provider that makes progress.
+Calls start at cursor zero. Random supplies are independent between calls. Public state can be fed back through the next store. A shared unread suffix or persistent private reservoir requires an additional argument about its distribution given the history. The [adaptive recycling proof](kuno-proof-interface.md) uses [conditional uniformity](../Kuno/Recycle.lean) to carry private randomness across requests. Fresh draws specify an ideal source. A concrete chunked implementation needs a resumption proof and a provider that makes progress.
 
 Equality alone does not establish a target distribution, fault freedom or almost-sure termination. `exitWords` charges recorded exits, including requests and faults. Prove total mass one before interpreting it as the expected word consumption of a complete call.
 
