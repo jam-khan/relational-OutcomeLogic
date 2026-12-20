@@ -47,7 +47,8 @@ private def keep (p : Perm (Fin n)) : Perm (Fin (n + 1)) :=
 private def extend (z : Perm (Fin n) × Fin (n + 1)) : Perm (Fin (n + 1)) :=
   (Equiv.swap (Fin.last n) z.2).trans (keep z.1)
 
-private def insert : Perm (Fin n) × Fin (n + 1) ≃ Perm (Fin (n + 1)) :=
+/-- A permutation of a prefix and the slot chosen by the next swap. -/
+def insertEquiv : Perm (Fin n) × Fin (n + 1) ≃ Perm (Fin (n + 1)) :=
   Equiv.ofBijective extend (by
     rw [Fintype.bijective_iff_injective_and_card]
     refine ⟨?_, by simp [Fintype.card_perm, Nat.factorial_succ, Nat.mul_comm]⟩
@@ -102,7 +103,7 @@ private theorem swap_at (a : Rows) (j k : Fin (n + 1)) (h : n < a.size) :
     split_ifs <;> first | rfl | omega
 
 theorem swap_arrange (a : Rows) (p : Perm (Fin n)) (j : Fin (n + 1)) (h : n < a.size) :
-    swap (arrange a p) n j = arrange a (insert (p,j)) := by
+    swap (arrange a p) n j = arrange a (insertEquiv (p,j)) := by
   apply Array.ext_getElem?
   intro i
   by_cases hi : i < n+1
@@ -186,9 +187,28 @@ private theorem single (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : 
   rw [no] at eq
   exact eq
 
+/-- These are the only two distribution identities needed by the refill
+and permutation inductions. Neither continuation has to be deterministic. -/
+structure Laws : Prop where
+  split : ∀ {a b : ℕ} (f : ℕ → ℕ → Weight Rows),
+    Weight.bind (flat (Fin (a*b))) (fun r => f (r.val / b) (r.val % b)) =
+    Weight.bind (flat (Fin a)) (fun j => Weight.bind (flat (Fin b)) (fun k => f j k))
+  extend : ∀ {i : ℕ} (f : Perm (Fin (i+1)) → Weight Rows),
+    Weight.bind (flat (Perm (Fin i) × Fin (i+1))) (fun z => f (insertEquiv z)) =
+    Weight.bind (flat (Perm (Fin (i+1)))) f
+
+theorem ticketLaws : Laws where
+  split := splitRank
+  extend := by
+    intro i f
+    have law : Draws (insertEquiv (n := i)) id :=
+      Draws.of_equiv (insertEquiv.trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
+    exact relabel law f
+
 /-- Two swaps are executed in sequence. The first swap's writes are visible
 to the second, even when the new indices are equal. -/
-theorem one_swap (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : a.size < M) :
+theorem Laws.one_swap (laws : Laws) (d : Bool) (a : Rows) (i : ℕ)
+    (lt : i < a.size) (fit : a.size < M) :
     finish d ⟨i,a⟩ = Weight.bind (flat (Fin (i+1))) fun j => finish d ⟨i+1, swap a i j⟩ := by
   cases h : d && paired i a.size with
   | false => exact single d a i lt fit h
@@ -197,7 +217,7 @@ theorem one_swap (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : a.size
     dsimp only at eq
     rw [h] at eq
     let f := fun j k => finish d ⟨i+2, swap (swap a i j) (i+1) k⟩
-    refine eq.trans ((splitRank (a := i+1) (b := i+2) f).trans ?_)
+    refine eq.trans ((laws.split (a := i+1) (b := i+2) f).trans ?_)
     apply congrArg (Weight.bind _)
     funext j
     have yes := (Bool.and_eq_true _ _ |>.mp h).2
@@ -208,6 +228,11 @@ theorem one_swap (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : a.size
     have odd : (a.size-(i+1)) % 2 ≠ 0 := by omega
     simp [paired, odd]
 
+/-- The pRelOL ticket proof gives the one-swap recurrence in both modes. -/
+theorem one_swap (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : a.size < M) :
+    finish d ⟨i,a⟩ = Weight.bind (flat (Fin (i+1))) fun j => finish d ⟨i+1, swap a i j⟩ :=
+  ticketLaws.one_swap d a i lt fit
+
 /-- Every permutation of positions has weight 1/n!, before projecting to
 the payloads at those positions. -/
 def uniformRows (a : Rows) : Weight Rows :=
@@ -216,15 +241,14 @@ def uniformRows (a : Rows) : Weight Rows :=
 private def average (d : Bool) (a : Rows) (i : ℕ) : Weight Rows :=
   Weight.bind (flat (Perm (Fin i))) fun p => finish d ⟨i,arrange a p⟩
 
-private theorem grow (d : Bool) (a : Rows) (i : ℕ) (lt : i < a.size) (fit : a.size < M) :
+private theorem grow (laws : Laws) (d : Bool) (a : Rows) (i : ℕ)
+    (lt : i < a.size) (fit : a.size < M) :
     average d a i = average d a (i+1) := by
   unfold average
-  have law : Draws (insert (n := i)) id :=
-    Draws.of_equiv (insert.trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
-  rw [← relabel law (fun p => finish d ⟨i+1,arrange a p⟩), flat_product]
+  rw [← laws.extend (i := i) (fun p => finish d ⟨i+1,arrange a p⟩), flat_product]
   apply congrArg (Weight.bind _)
   funext p
-  rw [one_swap _ _ _ (by simpa) (by simpa)]
+  rw [laws.one_swap _ _ _ (by simpa) (by simpa)]
   simp only [swap_arrange a p _ lt]
 
 private theorem initial (d : Bool) (a : Rows) (n : ℕ) (small : n ≤ 1) :
@@ -246,7 +270,7 @@ theorem uniformRows_probability (a : Rows) : Weight.IsProbability (uniformRows a
   rw [Weight.IsProbability, uniformRows, mass_pushforward]
   exact flat_prob
 
-theorem uniform_finish (d : Bool) (a : Rows) (fit : a.size < M) :
+theorem Laws.uniform_finish (laws : Laws) (d : Bool) (a : Rows) (fit : a.size < M) :
     finish d ⟨1,a⟩ = uniformRows a := by
   have last : average d a a.size = uniformRows a := by
     unfold average uniformRows pushforward
@@ -258,10 +282,14 @@ theorem uniform_finish (d : Bool) (a : Rows) (fit : a.size < M) :
         average d a 1 = average d a i := by
       induction i, hi using Nat.le_induction with
       | base => rfl
-      | succ i _ ih => exact (ih (by omega)).trans (grow d a i le fit)
+      | succ i _ ih => exact (ih (by omega)).trans (grow laws d a i le fit)
     exact (initial d a 1 le_rfl).symm.trans ((growTo a.size pos le_rfl).trans last)
   rw [← last, initial _ _ _ (by omega), terminal _ (s := ⟨1,a⟩) (by dsimp; omega),
     terminal _ (s := ⟨a.size,a⟩) le_rfl]
+
+theorem uniform_finish (d : Bool) (a : Rows) (fit : a.size < M) :
+    finish d ⟨1,a⟩ = uniformRows a :=
+  ticketLaws.uniform_finish d a fit
 
 theorem pairing (a : Rows) (fit : a.size < M) :
     finish false ⟨1,a⟩ = finish true ⟨1,a⟩ :=

@@ -32,3 +32,8 @@ name = "RelationalOutcomeLogic"
 
 [[lean_lib]]
 name = "Kuno"
+
+# Optional proof comparison. Kuno itself does not import the prototype.
+[[lean_lib]]
+name = "ProofStudy"
+srcDir = "bench"

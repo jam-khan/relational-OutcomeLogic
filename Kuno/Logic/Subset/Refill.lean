@@ -83,18 +83,19 @@ private theorem final (fit : n < M) (ok : Valid s) (sz : Sized f n b.length s) (
   simp [finish, closed (le_of_eq eq.symm), completed, eq, complete, observe, reply, pack,
     len, same]
 
-private theorem realize {s : Stage} (fit : n < M) (ok : Valid s) (sz : Sized f n b.length s) :
+private theorem realize (laws : Laws) {s : Stage} (fit : n < M) (ok : Valid s)
+    (sz : Sized f n b.length s) :
     finish f n b s = pushforward (complete n) (ideal f s.i (n-s.i) s.a.toFinset) := by
   by_cases lt : s.i < n
   · have rem : n - s.i = n - (s.i+1) + 1 := by omega
     rw [draw fit lt, rem, ideal, pushforward_bind]
     let h := fun a => pushforward (complete n) (ideal f (s.i+1) (n-(s.i+1)) a)
-    have matchRow := congrArg (fun μ => Weight.bind μ h) (updateTickets ok f).sound
+    have matchRow := congrArg (fun μ => Weight.bind μ h) (laws.rows ok f)
     simp only [bind_pushforward] at matchRow
     refine Eq.trans ?_ matchRow
     apply congrArg (Weight.bind _)
     funext j
-    exact realize fit (ok.next f j.isLt) (sz.next lt j)
+    exact realize laws fit (ok.next f j.isLt) (sz.next lt j)
   · have eq := le_antisymm sz.le (not_lt.mp lt)
     rw [final fit ok sz eq, eq, Nat.sub_self, ideal, pushforward_pure]
 termination_by n - s.i
@@ -102,11 +103,11 @@ decreasing_by simp [update]; omega
 
 /-- Average the exact finite answers, discarding requests only at the
 limit. There is no conditioning on success on a short tape. -/
-theorem limit (f : Bool) (fit : n < M) (le : b.length ≤ n) :
+theorem Laws.limit (laws : Laws) (f : Bool) (fit : n < M) (le : b.length ≤ n) :
     (⨆ k, Weight.bind (pushforward (answer f n b) (iid (uniform M) k))
       (fun r => delivered (observe r))) = pushforward (complete n) (uniformSet n b.length) := by
-  have law := realize fit (init_valid f n b.length) (init_sized f le) (b := b)
-  rw [← ideal_uniform f le, ← law, finish]
+  have law := realize laws fit (init_valid f n b.length) (init_sized f le) (b := b)
+  rw [← laws.ideal_uniform f le, ← law, finish]
   apply iSup_congr
   intro k
   rw [bind_pushforward, segment]
@@ -114,6 +115,12 @@ theorem limit (f : Bool) (fit : n < M) (le : b.length ≤ n) :
   funext xs
   simp only [answer, delivered, observe, reply, completed]
   split <;> simp [Control.needs]
+
+/-- The completed set is uniform under independent refill. -/
+theorem limit (f : Bool) (fit : n < M) (le : b.length ≤ n) :
+    (⨆ k, Weight.bind (pushforward (answer f n b) (iid (uniform M) k))
+      (fun r => delivered (observe r))) = pushforward (complete n) (uniformSet n b.length) :=
+  ticketLaws.limit f fit le
 
 end
 end Kuno.Subset

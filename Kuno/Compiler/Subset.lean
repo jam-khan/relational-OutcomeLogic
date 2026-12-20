@@ -54,7 +54,8 @@ def Returns {entry : Entry 64 sig} (artifact : Artifact entry) (n : ℕ) (b : Da
         (fun _ m => Final e t m true ∧ decode e m = some r)
         (by simp [Artifact.scratchCode, compileWith, Kraken.Program.labels, mark])
 
-private theorem machine {entry : Entry 64 sig} (a : Artifact entry) {xs : Tape 64} {r : Result 64}
+/-- Lift an exact source execution to its scheduled, decoded return on this tape. -/
+theorem machine {entry : Entry 64 sig} (a : Artifact entry) {xs : Tape 64} {r : Result 64}
     (h : ∃ t, Exec entry.body { store := input n b, tape := xs } t ∧ t.result = r) :
     Returns a n b xs r := by
   obtain ⟨t,run,eq⟩ := h

@@ -146,7 +146,8 @@ def independent (t : Ticket q p n) : Bool × Fin n :=
 def ranked (d : Decision q n) : Bool × Fin n :=
   (decide (d.2.val < p d.1), rankedReport bal d)
 
-private theorem match_reply (t : Ticket q p n) :
+/-- The exchange preserves acceptance and the reported token pointwise. -/
+theorem match_reply (t : Ticket q p n) :
     independent bal t = ranked bal (trade bal t).1 := by
   let z := asPair q p n t
   change _ = ranked bal (exchange bal z).1

@@ -72,9 +72,9 @@ theorem Valid.next (ok : Valid s) (f : Bool) {x : ℕ} (h : x < s.i + 1) :
 
 /-- Slot j can be coupled to its current label. An out-of-range slot
 corresponds to an unselected label and leaves the reservoir alone. -/
-theorem slotTickets (ok : Valid s) :
-    Draws (fun x : Fin (s.i + 1) => (update false s x).a.toFinset)
-      (fun x : Fin (s.i + 1) => replaceOne s.i s.a.toFinset x) := by
+theorem slotRelabel (ok : Valid s) :
+    ∃ p : Equiv.Perm (Fin (s.i + 1)), ∀ x : Fin (s.i + 1),
+      (update false s x).a.toFinset = replaceOne s.i s.a.toFinset (p x) := by
   have sub : s.a.toFinset ⊆ range s.i := by
     intro x h
     exact mem_range.mpr (ok.small x (List.mem_toFinset.mp h))
@@ -86,7 +86,7 @@ theorem slotTickets (ok : Valid s) :
   obtain ⟨p,hp⟩ := Equiv.Perm.exists_extending_pair slot label
     (fun _ _ h => Fin.ext (congrArg (@Fin.val (s.i+1)) h))
     (fun _ _ h => ok.unique.get_inj_iff.mp (congrArg Fin.val h))
-  apply Draws.of_equiv (p.trans (Equiv.prodPUnit _).symm)
+  refine ⟨p, ?_⟩
   intro x
   change (s.a.set x s.i).toFinset = replaceOne s.i s.a.toFinset (p x)
   by_cases lt : x.val < s.a.length
@@ -99,6 +99,20 @@ theorem slotTickets (ok : Valid s) :
       have eq := p.injective ((hp j).trans (Fin.ext hj))
       exact lt (eq ▸ j.isLt : x.val < s.a.length)
     rw [List.set_eq_of_length_le (not_lt.mp lt), replaceOne, ite_eq_right (by simpa)]
+
+/-- Couple a physical slot with a label before observing the new set. -/
+theorem slotTickets (ok : Valid s) :
+    Draws (fun x : Fin (s.i + 1) => (update false s x).a.toFinset)
+      (fun x : Fin (s.i + 1) => replaceOne s.i s.a.toFinset x) := by
+  obtain ⟨p, hp⟩ := slotRelabel ok
+  exact Draws.of_equiv (p.trans (Equiv.prodPUnit _).symm) hp
+
+theorem append_set (s : Stage) (x : Fin (s.i + 1)) :
+    (update true s x).a.toFinset = addOne s.i s.a.toFinset x := by
+  change (s.a ++ [_]).toFinset = addOne s.i s.a.toFinset x
+  ext y
+  simp [addOne, or_comm]
+
 def choose (f : Bool) := if f then addOne else replaceOne
 
 theorem updateTickets (ok : Valid s) (f : Bool) :
@@ -107,10 +121,15 @@ theorem updateTickets (ok : Valid s) (f : Bool) :
   cases f
   · exact slotTickets ok
   · apply Draws.of_equiv (Equiv.prodPUnit (Fin (s.i + 1))).symm
-    intro x
-    change (s.a ++ [_]).toFinset = addOne s.i s.a.toFinset x
-    ext y
-    simp [addOne, or_comm]
+    exact append_set s
+
+/-- Connect the list implementation to the two set recurrences. -/
+structure Laws : Prop extends SetLaws (Finset ℕ) where
+  rows : ∀ {s : Stage}, Valid s → ∀ f : Bool,
+    pushforward (fun x : Fin (s.i + 1) => (update f s x).a.toFinset) (flat _) =
+    pushforward (fun x : Fin (s.i + 1) => choose f s.i s.a.toFinset x) (flat _)
+
+theorem ticketLaws : Laws := ⟨setLaws, fun ok f => (updateTickets ok f).sound⟩
 
 /-- Remaining steps on the set observation. The argument i is the number
 of positions eligible before the next draw. -/
@@ -118,7 +137,7 @@ def ideal (f : Bool) : ℕ → ℕ → Finset ℕ → Weight (Finset ℕ)
   | _, 0, t => Weight.pure t
   | i, r+1, t => Weight.bind (flat (Fin (i+1))) fun x => ideal f (i+1) r (choose f i t x)
 
-theorem propagate (f : Bool) (i k r : ℕ) (le : k ≤ i) :
+theorem SetLaws.propagate (laws : SetLaws (Finset ℕ)) (f : Bool) (i k r : ℕ) (le : k ≤ i) :
     Weight.bind (uniformSet i k) (ideal f i r) =
       uniformSet (i+r) (if f then k+r else k) := by
   induction r generalizing i k with
@@ -126,10 +145,16 @@ theorem propagate (f : Bool) (i k r : ℕ) (le : k ≤ i) :
     simp only [show ideal f i 0 = Weight.pure from rfl, Weight.bind_pure, Nat.add_zero, ite_self]
   | succ r ih =>
     cases f
-    · simp only [ideal, choose, Bool.false_eq_true, ite_false, retain le, ih (i+1) k (by omega)]
+    · simp only [ideal, choose, Bool.false_eq_true, ite_false, laws.retain le,
+        ih (i+1) k (by omega)]
       rw [show i+1+r = i+(r+1) by omega]
-    · simp only [ideal, choose, ite_true, grow, ih (i+1) (k+1) (by omega)]
+    · simp only [ideal, choose, ite_true, laws.grow, ih (i+1) (k+1) (by omega)]
       rw [show i+1+r = i+(r+1) by omega, show k+1+r = k+(r+1) by omega]
+
+theorem propagate (f : Bool) (i k r : ℕ) (le : k ≤ i) :
+    Weight.bind (uniformSet i k) (ideal f i r) =
+      uniformSet (i+r) (if f then k+r else k) :=
+  setLaws.propagate f i k r le
 
 theorem empty (n : ℕ) : uniformSet n 0 = Weight.pure ∅ := by
   let : Nonempty (Space n 0) := ⟨⟨∅, by simp⟩⟩
@@ -137,24 +162,34 @@ theorem empty (n : ℕ) : uniformSet n 0 = Weight.pure ∅ := by
   simp only [uniformSet, pushforward, eq]
   exact Weight.bind_const_of_isProbability _ flat_prob _
 
-theorem full (n : ℕ) : uniformSet n n = Weight.pure (range n) := by
-  have h := complementLaw (Nat.zero_le n)
+theorem SetLaws.full (laws : SetLaws (Finset ℕ)) (n : ℕ) :
+    uniformSet n n = Weight.pure (range n) := by
+  have h := laws.complement (Nat.zero_le n)
   rw [empty, pushforward_pure, Nat.sub_zero, excluded, sdiff_empty] at h
   exact h.symm
 
+theorem full (n : ℕ) : uniformSet n n = Weight.pure (range n) :=
+  (setLaws (X := Finset ℕ)).full n
+
 /-- Different numbers of draws and different initial arrays yield the
 same law for every valid sample size. -/
-theorem ideal_uniform (f : Bool) {n k : ℕ} (le : k ≤ n) :
+theorem SetLaws.ideal_uniform (laws : SetLaws (Finset ℕ)) (f : Bool) {n k : ℕ} (le : k ≤ n) :
     let s := initial f n k
     ideal f s.i (n-s.i) s.a.toFinset = uniformSet n k := by
   cases f
-  · have h := propagate false k k (n-k) le_rfl
-    rw [full, Weight.pure_bind, Nat.add_sub_of_le le] at h
+  · have h := laws.propagate false k k (n-k) le_rfl
+    rw [laws.full, Weight.pure_bind, Nat.add_sub_of_le le] at h
     have hr : (List.range k).toFinset = range k := by ext; simp
     simpa [initial, hr] using h
-  · have h := propagate true (n-k) 0 k (Nat.zero_le _)
+  · have h := laws.propagate true (n-k) 0 k (Nat.zero_le _)
     rw [empty, Weight.pure_bind, Nat.sub_add_cancel le] at h
     simpa [initial, Nat.sub_sub_self le] using h
+
+/-- Both initializations and loop lengths yield the same uniform set. -/
+theorem ideal_uniform (f : Bool) {n k : ℕ} (le : k ≤ n) :
+    let s := initial f n k
+    ideal f s.i (n-s.i) s.a.toFinset = uniformSet n k :=
+  setLaws.ideal_uniform f le
 
 /-- Order is observable. A reservoir can output [2,1] with probability
 one third. Neither of the two Floyd tickets can put 2 in the first slot. -/

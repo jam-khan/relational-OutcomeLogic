@@ -146,6 +146,25 @@ theorem ranked_exec (tables : Tables m n q p)
 def reply (memory : Array (Array (Word 64))) (r : Bool × Fin n) : Result 64 :=
   ⟨.done (if r.1 then "Accepted" else "Recovered") [.ofNat 64 r.2], memory, 0⟩
 
+/-- Exact per-input machine results, independent of the ticket distribution. -/
+theorem ranked_implementations (tables : Tables m n q p)
+    (bal : ∑ i ∈ Finset.range n, q i = ∑ i ∈ Finset.range n, p i)
+    (fit : excess p q n < 2 ^ 64) :
+    (∀ t : Ticket q p n, Implements speculative (input m t.1 t.2.1 t.2.2)
+      (reply m.toArray (independent bal t))) ∧
+    (∀ d : Decision q n, Implements rankedSpec (rankedInput m q p n d.1 d.2)
+      (reply (rankedTables m q p n).toArray (ranked bal d))) := by
+  constructor
+  · intro t
+    have fits : width q p n ≤ 2 ^ 64 := by unfold width; omega
+    simpa [independent, reply, report, answer] using
+      compiled tables bal fits t.1.isLt t.2.1.isLt t.2.2.isLt
+  · intro d
+    obtain ⟨t, run, out⟩ := ranked_exec tables bal fit d
+    have machine := implements_of_exec rankedSpec (by unfold TagsFit; decide) run
+    rw [out] at machine
+    simpa [ranked, reply] using machine
+
 /-- Two compiled implementations with different ticket interfaces. The
 prepared tables and rejected proposals are private. The public results agree
 jointly, and the optimized token alone follows the target histogram. -/
@@ -160,15 +179,7 @@ theorem ranked_compiled (tables : Tables m n q p)
       pushforward (ranked bal) (flat (Decision q n)) ∧
     pushforward (rankedReport bal) (flat (Decision q n)) =
       fun y : Fin n => (p y : ℝ≥0∞) / ↑(∑ i ∈ Finset.range n, p i) := by
-  refine ⟨?_, ?_, (rankedProof bal).sound, rankedLaw bal⟩
-  · intro t
-    have fits : width q p n ≤ 2 ^ 64 := by unfold width; omega
-    simpa [independent, reply, report, answer] using
-      compiled tables bal fits t.1.isLt t.2.1.isLt t.2.2.isLt
-  · intro d
-    obtain ⟨t, run, out⟩ := ranked_exec tables bal fit d
-    have machine := implements_of_exec rankedSpec (by unfold TagsFit; decide) run
-    rw [out] at machine
-    simpa [ranked, reply] using machine
+  obtain ⟨src, dst⟩ := ranked_implementations tables bal fit
+  exact ⟨src, dst, (rankedProof bal).sound, rankedLaw bal⟩
 
 end Kuno.Speculative

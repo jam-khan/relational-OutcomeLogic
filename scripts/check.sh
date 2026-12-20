@@ -13,6 +13,7 @@ if grep -rn --include='*.lean' -E '\bsorry\b|\badmit\b' \
 fi
 lake env lean scripts/AxiomGate.lean
 lake env lean scripts/DerivationGate.lean
+python3 bench/proofs.py --check
 lake env lean scripts/DocGate.lean
 lake env lean --run scripts/LanguageGate.lean
 lake env lean --run scripts/KunoGate.lean
@@ -74,5 +75,6 @@ if command -v clang >/dev/null 2>&1; then
 fi
 python3 bench/cross.py --report bench/results/stage-x64
 python3 bench/choices.py --report bench/results/choices-m4
+python3 bench/proofs.py --report bench/results/proof-study
 python3 scripts/check-index.py
 echo "OK: build, axioms, derivations, tactics, source and generated x86-64 execution, documentation and theorem index checked"

@@ -2,7 +2,7 @@
 
 **Can a verified change in how a sampler uses randomness make a real caller faster?** For each case, specify what the caller observes, prove the replacement preserves that law, compile it to Kraken x86-64 and measure it against a released implementation.
 
-**Stage 1 is complete. Next is Phase 17a.** Compare proof interfaces on the same four rewrites before deciding how much pRelOL to expose. Keep physical x86-64 measurements in Phase 20. The results below are development evidence.
+**Phase 17a is complete. Next is Phase 17b.** Use the [proof comparison](kuno-proof-study.md) to decide how much pRelOL to expose. Physical x86-64 measurements remain in Phase 20.
 
 ## Starting point
 
@@ -38,7 +38,7 @@ The [upstream comparison](kuno-cross.md) covers 61 executed paths across seven i
 
 ### 17a — Compare proof approaches
 
-Prove the same four rewrites using direct Lean distribution proofs, the existing pRelOL rules and a small prototype of equational rewrite rules. Cover paired shuffle, reservoir to Floyd, weighted compression and ranked recovery. Hold the observation contract and machine guarantee fixed. Record reusable lemmas, remaining manual obligations, proof size and checking time. Then change what the caller can observe and compare the effort to adapt the proof or produce a counterexample.
+The [Phase 17a study](kuno-proof-study.md) checks all 12 proofs under matching observation and machine contracts. The four local arguments total 39 lines in direct Lean, 36 with pRelOL and 38 with the equational prototype. All three methods rule out four stronger promises. For ranked recovery, each can expose the proposal if at most one proposal value can reject.
 
 ### 17b — Decide what to keep
 

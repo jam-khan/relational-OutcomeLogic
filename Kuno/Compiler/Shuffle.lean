@@ -68,6 +68,19 @@ theorem machine {duo fast : Bool} (artifact : Artifact (kernel duo fast)) (fit :
   rw [← eq]
   exact fun name _ _ init => artifact.scratch_correct name tags init run
 
+/-- Connecting decoded checkpoints to the refill process is independent
+of the argument for the final permutation distribution. -/
+theorem limit (duo : Bool) (a : Rows) :
+    (⨆ k, Weight.bind (pushforward (outcome duo ⟨1,a⟩) (iid (uniform M) k)) delivered) =
+      finish duo ⟨1,a⟩ := by
+  apply iSup_congr
+  intro k
+  rw [bind_pushforward, segment]
+  apply congrArg (Weight.bind _)
+  funext xs
+  simp only [outcome, delivered, reply, completed]
+  split <;> simp [Control.needs]
+
 /-- Each decoded return implements the finite-tape specification. The
 completed answers on increasingly long independent tapes give a uniform
 permutation of the original positions. -/
@@ -76,13 +89,6 @@ theorem compiled {duo fast : Bool} (artifact : Artifact (kernel duo fast)) (fit 
     (⨆ k, Weight.bind (pushforward (outcome duo ⟨1,a⟩) (iid (uniform M) k)) delivered) =
       uniformRows a := by
   refine ⟨machine artifact fit (by change 1 < M; decide), ?_⟩
-  rw [← uniform_finish duo a fit]
-  apply iSup_congr
-  intro k
-  rw [bind_pushforward, segment]
-  apply congrArg (Weight.bind _)
-  funext xs
-  simp only [outcome, delivered, reply, completed]
-  split <;> simp [Control.needs]
+  exact (limit duo a).trans (uniform_finish duo a fit)
 
 end Kuno.Shuffle

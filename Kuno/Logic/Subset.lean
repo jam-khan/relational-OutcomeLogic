@@ -115,16 +115,19 @@ private def markEquiv (i k : ℕ) : Space i k × Fin (i + 1) ≃ Marked i k wher
     · by_cases eq : x.val = i <;> simp [addOne, h, eq, x.property]
     · simp [addOne, h, x.property]
 
+/-- Keep the marked member as a finite coordinate of fixed size. -/
+def floydEquiv (i k : ℕ) : Space i k × Fin (i + 1) ≃ Space (i+1) (k+1) × Fin (k+1) :=
+  (markEquiv i k).trans
+    ((Equiv.sigmaCongrRight (β₁ := fun t : Space (i+1) (k+1) => ↥t.val)
+      (fun t => (t.val.orderIsoOfFin (valid t).2).toEquiv.symm)).trans
+        (Equiv.sigmaEquivProd _ _))
+
 /-- Floyd's joint input is a uniform subset and an independent ticket.
 The discarded coordinate picks a member of the new subset. -/
 theorem floydTickets (i k : ℕ) :
     Draws (fun z : Space i k × Fin (i + 1) => addOne i z.1 z.2)
       (fun t : Space (i+1) (k+1) => t.val) := by
-  let split : Marked i k ≃ Space (i+1) (k+1) × Fin (k+1) :=
-    (Equiv.sigmaCongrRight (β₁ := fun t : Space (i+1) (k+1) => ↥t.val)
-      (fun t => (t.val.orderIsoOfFin (valid t).2).toEquiv.symm)).trans
-        (Equiv.sigmaEquivProd _ _)
-  exact Draws.of_equiv ((markEquiv i k).trans split) (fun _ => rfl)
+  exact Draws.of_equiv (floydEquiv i k) (fun _ => rfl)
 
 def excluded (i : ℕ) (s : Finset ℕ) := range i \ s
 
@@ -139,13 +142,15 @@ private def flip {m : ℕ} (h : i - k = m) (s : Space i k) : Space i m :=
     by rw [excluded, card_sdiff_of_subset (valid s).1, card_range, (valid s).2, h]⟩⟩
 
 /-- Complementing is a bijection even at either endpoint. -/
+def complementEquiv (le : k ≤ i) : Space i k ≃ Space i (i-k) :=
+  ⟨flip rfl, flip (by omega), fun s => Subtype.ext (excluded_twice (valid s).1),
+    fun t => Subtype.ext (excluded_twice (valid t).1)⟩
+
+/-- Complementing the uniform ticket preserves the distribution on the dual space. -/
 theorem complementTickets (le : k ≤ i) :
     Draws (fun s : Space i k => excluded i s.val)
       (fun t : Space i (i-k) => t.val) := by
-  let e : Space i k ≃ Space i (i-k) :=
-    ⟨flip rfl, flip (by omega), fun s => Subtype.ext (excluded_twice (valid s).1),
-      fun t => Subtype.ext (excluded_twice (valid t).1)⟩
-  exact Draws.of_equiv (e.trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
+  exact Draws.of_equiv ((complementEquiv le).trans (Equiv.prodPUnit _).symm) (fun _ => rfl)
 
 theorem complementLaw (le : k ≤ i) :
     pushforward (excluded i) (uniformSet i k) = uniformSet i (i-k) := by
@@ -170,22 +175,40 @@ theorem grow (i k : ℕ) (f : Finset ℕ → Weight X) :
   have h := congrArg (fun μ => Weight.bind μ f) (floydTickets i k).sound
   simpa only [uniformSet, bind_pushforward, flat_product] using h
 
+/-- Distribution identities used by both recurrences. -/
+structure SetLaws (X : Type) : Prop where
+  grow : ∀ (i k : ℕ) (f : Finset ℕ → Weight X),
+    Weight.bind (uniformSet i k) (fun s =>
+      Weight.bind (flat (Fin (i + 1))) fun x => f (addOne i s x)) =
+    Weight.bind (uniformSet (i+1) (k+1)) f
+  complement : ∀ {i k : ℕ}, k ≤ i →
+    pushforward (excluded i) (uniformSet i k) = uniformSet i (i-k)
+
+theorem setLaws : SetLaws X := ⟨grow, complementLaw⟩
+
 /-- A reservoir replaces a chosen member precisely when the dual Floyd
 step adds that member to the omitted set. -/
-theorem retain (le : k ≤ i) (f : Finset ℕ → Weight X) :
+theorem SetLaws.retain (laws : SetLaws X) (le : k ≤ i) (f : Finset ℕ → Weight X) :
     Weight.bind (uniformSet i k) (fun s =>
       Weight.bind (flat (Fin (i + 1))) fun x => f (replaceOne i s x)) =
     Weight.bind (uniformSet (i+1) k) f := by
-  have before := complementLaw (show i-k ≤ i by omega)
-  have after := complementLaw (show i-k+1 ≤ i+1 by omega)
+  have before := laws.complement (show i-k ≤ i by omega)
+  have after := laws.complement (show i-k+1 ≤ i+1 by omega)
   rw [show i - (i-k) = k by omega] at before
   rw [show i+1 - (i-k+1) = k by omega] at after
   rw [← before, ← after, bind_pushforward, bind_pushforward,
-    ← grow i (i-k) (fun t => f (excluded (i+1) t)), uniformSet, bind_pushforward,
+    ← laws.grow i (i-k) (fun t => f (excluded (i+1) t)), uniformSet, bind_pushforward,
     bind_pushforward]
   apply congrArg (Weight.bind _)
   funext s
   simp only [complementary]
+
+/-- One reservoir step preserves uniformity under a continuation on sets. -/
+theorem retain (le : k ≤ i) (f : Finset ℕ → Weight X) :
+    Weight.bind (uniformSet i k) (fun s =>
+      Weight.bind (flat (Fin (i + 1))) fun x => f (replaceOne i s x)) =
+    Weight.bind (uniformSet (i+1) k) f :=
+  setLaws.retain le f
 
 end
 end Kuno.Subset
