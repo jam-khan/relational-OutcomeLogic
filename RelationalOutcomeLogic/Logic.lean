@@ -1,6 +1,7 @@
 import RelationalOutcomeLogic.Set.Metatheory
 import RelationalOutcomeLogic.Prob.CertificateSearch
 import RelationalOutcomeLogic.Prob.Retry
+import RelationalOutcomeLogic.Prob.Observation
 import RelationalOutcomeLogic.Expressivity
 import RelationalOutcomeLogic.Tactics
 

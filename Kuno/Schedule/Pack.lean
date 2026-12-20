@@ -1,11 +1,12 @@
 import Kuno.Schedule.Law
+import Kuno.Logic.Draw
 
 /-! Packing two independent 32-bit samples into one 64-bit draw. The caller
 must supply at least two words and allow a change to the consumption count. -/
 
 namespace Kuno.Schedule.Pack
 
-open Lang RelOL RelOL.Prob
+open Lang Logic RelOL RelOL.Prob
 open scoped ENNReal
 
 def shape : Shape :=
@@ -74,45 +75,44 @@ private theorem match_halves (p : U × U) (xs : Tape 64) :
 
 noncomputable section
 
-private def joint : Weight (U × U) :=
-  fun p => uniform (2^64) p.1 * uniform (2^64) p.2
+/-- The caller may choose a new finite capacity or fresh draws after each reply. -/
+def contract := Contract.buffered Result.closed (fun s k => s = initial ∧ 2 ≤ k)
 
-private theorem heads {β : Type} (f : Tape 64 → β) (k : ℕ) :
-    pushforward f (iid (uniform (2^64)) (k + 2)) =
-      Weight.bind joint fun p =>
-        pushforward (fun xs => f (p.1 :: p.2 :: xs)) (iid (uniform (2^64)) k) := by
-  rw [iid, iid, pushforward_bind]
-  simp only [pushforward_pushforward, pushforward_bind]
-  funext b
-  simp only [Weight.bind_apply, joint, tsum_fintype, Fintype.sum_prod_type, Finset.mul_sum,
-    mul_assoc]
+/-- Both executions return the same visible result with different exact costs. -/
+theorem derivation (s : Store 64 shape) (u : Supply 64) (ok : contract.allowed s u) :
+    Claim s u original.body packed.body
+      (fun r t => r.closed = t.closed ∧ r.cursor = 2 ∧ t.cursor = 1) := by
+  cases u with
+  | replay => exact False.elim ok
+  | finite k =>
+    obtain ⟨rfl, hk⟩ := ok
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hk
+    rw [Nat.add_comm 2 n]
+    apply Claim.of_updates (u := .finite (n + 2))
+      (Update.seq (Update.read x _ _) (Update.seq (Update.read y _ _) (Update.op _)))
+      (Update.seq (Update.read x _ _) (Update.op _))
+    exact inputs_pair swap fun p xs => ⟨match_halves p xs, rfl, rfl⟩
+  | fresh =>
+    obtain ⟨_, k, valid⟩ := ok
+    obtain ⟨rfl, _⟩ := valid k le_rfl
+    apply Claim.of_fresh
+    apply Align.fuse swap (Update.op _) (Update.op _)
+    · rintro _ _ ⟨rfl, rfl⟩
+      exact ⟨rfl, rfl⟩
+    · rintro _ _ ⟨rfl, rfl⟩ p
+      exact ⟨match_halves p [], rfl, rfl⟩
 
-/-- A pRelOL bijection over the first two words transports the output law.
-The tail is arbitrary and identical under the coupling. -/
-def closedRule : Rule original Result.closed (fun s k => s = initial ∧ 2 ≤ k) where
-  target := packed
-  law := by
-    rintro _ k ⟨rfl, h⟩
-    obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le h
-    rw [Nat.add_comm 2 n, finiteLaw_of_exec _ _ _ _ ref_exec,
-      finiteLaw_of_exec _ _ _ _ packed_exec, pushforward_pushforward,
-      pushforward_pushforward, heads, heads]
-    have perm : pushforward swap joint = joint := pushforward_equiv swap (fun _ => rfl)
-    conv => rhs; rw [← perm, bind_pushforward]
-    apply Weight.bind_congr_on_support
-    intro p _
-    exact congrArg (fun f => pushforward f (iid (uniform (2^64)) n))
-      (funext (match_halves p))
+theorem proof : Proves contract original.body packed.body :=
+  fun s u ok => (derivation s u ok).post fun _ _ h => h.1
+
+def closedRule : Rule original Result.closed (fun s k => s = initial ∧ 2 ≤ k) :=
+  Rule.ofProof original packed proof
 
 /-- The original control-only API follows by forgetting the empty memory. -/
 def rule : Rule original Result.control (fun s k => s = initial ∧ 2 ≤ k) :=
   closedRule.map Prod.fst
 
-/-- The caller may choose a new finite capacity or fresh draws after each reply. -/
-def contract := Contract.buffered Result.closed (fun s k => s = initial ∧ 2 ≤ k)
-
-theorem equivalent : contract.Equivalent original.body packed.body :=
-  closedRule.equivalent (fun y => y.1.needs) (fun _ => rfl)
+theorem equivalent : contract.Equivalent original.body packed.body := proof.sound
 
 /-- The fresh-input conclusion does not require the two cursors to agree. -/
 theorem fresh :
@@ -197,6 +197,28 @@ theorem word_saving (u : Supply 64) (ok : contract.allowed initial u) :
     rw [(finite_usage k).2, min_eq_right (by omega), decide_eq_false (by omega)]) u ok
   simpa using And.intro left right
 
+/-- The pRelOL coupling certifies a one-word improvement on every admitted call. -/
+theorem improves : Improves contract original.body packed.body 1 := by
+  have fixed (s u) (ok : contract.allowed s u) : s = initial := by
+    cases u with
+    | replay => exact False.elim ok
+    | finite => exact ok.1
+    | fresh =>
+      obtain ⟨_, k, valid⟩ := ok
+      exact (valid k le_rfl).1
+  apply Improves.of_claim
+  · intro s u ok
+    apply (derivation s u ok).post
+    rintro r t ⟨eq, hr, ht⟩
+    exact ⟨eq, by rw [hr, ht]; norm_num⟩
+  · intro s u ok
+    obtain rfl := fixed s u ok
+    exact (word_saving u ok).1.1
+  · intro s u ok
+    obtain rfl := fixed s u ok
+    rw [(word_saving u ok).1.2]
+    norm_num
+
 /-- The same workloads are distinguishable when the cursor is exposed. -/
 theorem full_ne (u : Supply 64) (ok : contract.allowed initial u) :
     u.law original.body initial ≠ u.law packed.body initial := by
@@ -216,14 +238,24 @@ theorem replay_ne :
   intro eq
   simpa [Weight.pure_apply, ne] using congrFun eq (refOut [0, 1]).closed
 
+/-- The compiled pair keeps the joint public result and saves one random word. -/
+theorem compiled_saving (a : Artifact packed) (k : ℕ) (hk : 2 ≤ k) :
+    let answers := pushforward out (iid (uniform (2 ^ 64)) k)
+    pushforward Result.closed (finiteLaw original.body initial k) =
+      pushforward Result.closed answers ∧
+    exitWords answers + 1 ≤ exitWords (finiteLaw original.body initial k) ∧
+    ∀ xs, Compiler.Implements a.entry { store := initial, tape := xs } (out xs) :=
+  a.compiledImprovement improves initial k ⟨rfl, hk⟩
+    (by unfold Compiler.TagsFit; decide) out packed_exec
+
 theorem compiled (a : Artifact packed) (k : ℕ) (hk : 2 ≤ k) :
     pushforward Result.control (finiteLaw original.body initial k) =
         pushforward (Result.control ∘ out) (iid (uniform (2 ^ 64)) k) ∧
     ∀ xs, Compiler.Implements a.entry { store := initial, tape := xs } (out xs) := by
-  apply (rule.schedule a).compiled initial k ⟨rfl, hk⟩ (by unfold Compiler.TagsFit; decide) out
-  intro xs
-  obtain ⟨t, h, eq⟩ := packed_exec xs
-  exact ⟨t, (a.same _ _).mp h, eq⟩
+  obtain ⟨law, _, runs⟩ := compiled_saving a k hk
+  have eq := congrArg (pushforward Prod.fst) law
+  rw [pushforward_pushforward, pushforward_pushforward, pushforward_pushforward] at eq
+  exact ⟨eq, runs⟩
 
 end
 

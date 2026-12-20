@@ -38,6 +38,8 @@ $$
 
 Clients can randomize, stop early or choose later inputs and capacities using earlier replies. The forward proof follows each decision in the history. For the converse a client can make just the distinguishing call.
 
+[Phase 11](kuno-logic.md) derives these contracts from pRelOL proofs and tracks expected word savings.
+
 ## Using a verified schedule
 
 The example lifts the packing proof through **any** exact schedule on the packed entry, then applies the adaptive-client theorem.

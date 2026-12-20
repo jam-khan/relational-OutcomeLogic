@@ -1,4 +1,6 @@
 import RelationalOutcomeLogic
+import Kuno.Schedule.Pack
+import Kuno.Logic.Kernels
 
 /-!
 Check both model instances, exercise the public tactics, and inspect proof
@@ -329,6 +331,33 @@ example : (Program.choice (.act fun _ => half) .skip).run true true = 3/2 := by 
 
 end FiniteChecks
 
+section SamplerChecks
+
+open Kuno.Lang Kuno.Logic Kuno.Schedule.Pack
+
+-- Hiding the cursor cannot authorize a one-word buffer.
+example : ¬ Claim initial (.finite 1) original.body packed.body
+    (fun x y => x.closed = y.closed) := by
+  intro proof
+  have eq := Prob.coupled_eq_iff.mp
+    (proof.sound.pushforward Result.closed Result.closed (fun _ _ h => h))
+  exact (finite_closed_iff 1).mp eq rfl
+
+-- Public and private bits are each fair, but the history reveals the residual.
+private noncomputable def copiedBit : Weight (Bool × ℕ) :=
+  fun p => if p.2 = p.1.toNat then 1 / 2 else 0
+
+example : Weight.bind copiedBit (Kuno.redraw (fun _ => 2)) ≠ copiedBit := by
+  intro eq
+  obtain ⟨_, row⟩ := Kuno.redraw_eq_iff.mp eq
+  have zero := row false 0
+  have one := row false 1
+  norm_num [copiedBit] at zero one
+  have contradiction := zero.trans one.symm
+  norm_num at contradiction
+
+end SamplerChecks
+
 open Lean
 
 -- Traverse types and proofs, including private helpers. Semantic clients may
@@ -344,8 +373,8 @@ private def dependencies (env : Environment) (proof : Name) (direct : Bool) :
     seen := seen.insert name
     let some i := env.getModuleIdxFor? name | continue
     let m := env.header.moduleNames[i.toNat]!
-    unless (`RelationalOutcomeLogic).isPrefixOf m do continue
-    if m == `RelationalOutcomeLogic.Generic.Completeness ||
+    unless (`RelationalOutcomeLogic).isPrefixOf m || (`Kuno).isPrefixOf m do continue
+    if m == `RelationalOutcomeLogic.Generic.Completeness || m == `Kuno.Logic.Completeness ||
         (direct && semantic.contains name) then
       throwError "{proof} depends on {name} via {m}"
     let some ci := env.find? name | continue
@@ -392,5 +421,15 @@ run_cmd Elab.Command.liftCoreM do
   for (proof, rule) in studies do
     unless (← dependencies env proof false).contains rule do
       throwError "{proof} no longer uses {rule}"
+  -- Check that the actual sampler derivations use the local rules and never
+  -- appeal to semantics, soundness or the relative completeness theorem.
+  let samplers := [
+    (``Kuno.Schedule.Pack.proof, [``Kuno.Logic.inputs_pair, ``Kuno.Logic.Align.fuse]),
+    (``Kuno.Logic.ModMul.proof, [``Kuno.Logic.Align.retry, ``Prob.coupled_observe_iff]),
+    (``Kuno.Logic.reuse_after_split, [``Kuno.redraw_eq_iff, ``Kuno.UniformState.step])]
+  for (proof, required) in samplers do
+    let used ← dependencies env proof true
+    for rule in required do
+      unless used.contains rule do throwError "{proof} no longer uses {rule}"
   logInfo m!"derivation gate: {primitives.length} primitives, {rules} library proofs, \
-    {examples} example proofs and {studies.length} case studies checked"
+    {examples} example proofs, {studies.length} case studies and {samplers.length} Kuno rewrites checked"

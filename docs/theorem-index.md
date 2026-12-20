@@ -261,7 +261,10 @@ The structural and command rules are the generic ones, exported into `RelOL`.
   `RelOL.Prob.bind_fiberLaw`, `RelOL.Prob.excess`, `RelOL.Prob.common_add_excess`,
   `RelOL.Prob.approxCouple_eq_iff`,
   `RelOL.Prob.approxCouple_condition_iff`
+- [Coupling by observations](../RelationalOutcomeLogic/Prob/Observation.lean)
+  `RelOL.Prob.fiberLaw_spec`, `RelOL.Prob.coupled_observe_iff`, `RelOL.Prob.coupled_iid`
 - [Cost](../RelationalOutcomeLogic/Prob/Cost.lean)
+  `RelOL.Prob.expectation_const_mul_cost`,
   `RelOL.Prob.costSem`, `RelOL.Prob.costSem_eq_running_add_terminal`,
   `RelOL.Prob.costSem_le_of_potential`, `RelOL.Prob.expectation_loopSem_add_potential`,
   `RelOL.Prob.loopSem_probability_of_costSem_ne_top`,

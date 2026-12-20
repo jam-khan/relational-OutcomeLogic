@@ -1,5 +1,6 @@
 import Kuno.Schedule.Program
 import Kuno.Compiler.Law
+import Kuno.Logic.ModMul
 
 /-! A law rewrite is allowed only at an entry boundary with a declared
 observation. Exact schedules can follow it without changing the observation. -/
@@ -23,6 +24,50 @@ theorem Same.finite {a b : Code g} (eq : Same a b) (s : Store 64 g) (k : ℕ) :
   unfold finiteLaw
   exact Weight.bind_congr_on_support _ fun _ _ => congrArg (pushforward State.result) (eq.tape _)
 
+/-- Exact schedules also preserve fresh draws and all cursor costs. -/
+theorem Same.supply {a b : Code g} (eq : Same a b) (s : Store 64 g) (u : Supply 64) :
+    u.law a s = u.law b s := by
+  have replay (xs : Tape 64) :
+      Supply.law a s (.replay xs) = Supply.law b s (.replay xs) :=
+    congrArg (pushforward State.result) (eq.tape { store := s, tape := xs })
+  by_cases live : s.control.needs = false
+  · exact u.eq_of_replay live replay
+  cases u with
+  | replay xs => exact replay xs
+  | finite k => exact eq.finite s k
+  | fresh =>
+    have stop : ({ store := s } : State 64 g).active = false := by
+      cases h : s.control <;> simp [h, Control.needs, State.active] at live ⊢
+    simp only [Supply.law, freshLaw, sem_stopped .fresh _ _ stop]
+
+/-- After a probabilistic change, scheduling preserves its expected savings. -/
+theorem Artifact.preserves {I : Contract 64 g β} {src : Code g} {n : ℝ≥0∞}
+    (a : Artifact f) (proof : Logic.Improves I src f.body n) :
+    Logic.Improves I src a.entry.body n where
+  same s u ok := by rw [← a.same.supply]; exact proof.same s u ok
+  total := proof.total
+  finite := proof.finite
+  bound s u ok := by rw [← a.same.supply]; exact proof.bound s u ok
+
+/-- A scheduled implementation preserves the public law and the expected
+word saving. The charge is the cursor decoded from the machine answer. -/
+theorem Artifact.compiledImprovement {I : Contract 64 g β} {src : Code g} {n : ℝ≥0∞}
+    (a : Artifact f) (proof : Logic.Improves I src f.body n)
+    (s : Store 64 g) (k : ℕ) (ok : I.allowed s (.finite k))
+    (fit : Compiler.TagsFit g) (out : Tape 64 → Result 64)
+    (total : ∀ xs, ∃ t, Exec f.body { store := s, tape := xs } t ∧ t.result = out xs) :
+    let answers := pushforward out (iid (uniform (2 ^ 64)) k)
+    pushforward I.observe (finiteLaw src s k) = pushforward I.observe answers ∧
+    exitWords answers + n ≤ exitWords (finiteLaw src s k) ∧
+    ∀ xs, Compiler.Implements a.entry { store := s, tape := xs } (out xs) := by
+  obtain ⟨laws, runs⟩ := Compiler.finite_correct a.entry fit s out fun xs => by
+    obtain ⟨t, run, eq⟩ := total xs
+    exact ⟨t, (a.same _ _).mp run, eq⟩
+  have kept := a.preserves proof
+  dsimp only
+  rw [← laws k]
+  exact ⟨kept.same s (.finite k) ok, kept.bound s (.finite k) ok, runs⟩
+
 /-- The caller chooses what is public and the admissible input distribution.
 The optimized entry can have a different cursor or private store. -/
 structure Rule (source : Entry 64 g) (observe : Result 64 → β)
@@ -32,6 +77,14 @@ structure Rule (source : Entry 64 g) (observe : Result 64 → β)
     pushforward observe (finiteLaw target.body s k)
 
 variable {obs : Result 64 → β} {allowed : Store 64 g → ℕ → Prop}
+
+/-- Export the finite fragment of a pRelOL proof, with its exact input
+conditions, to the existing scheduling and machine-correctness theorems. -/
+def Rule.ofProof (source target : Entry 64 g) {I : Contract 64 g β}
+    (proof : Logic.Proves I source.body target.body) :
+    Rule source I.observe (fun s k => I.allowed s (.finite k)) where
+  target := target
+  law s k ok := proof.sound s (.finite k) ok
 
 /-- View the result through a further public projection. -/
 def Rule.map {γ : Type} (r : Rule f obs allowed) (view : β → γ) :
@@ -99,6 +152,26 @@ theorem Rule.compiledScratch (r : Rule f obs allowed) (a : Artifact r.target)
   refine ⟨t, run, eq, ?_⟩
   rw [← eq]
   exact fun name _ _ init => a.scratch_correct name fit init run
+
+/-- Swap the bounded-integer trial under iid input at any capacity. -/
+def modMultiply : Rule (Programs.mod 64) id (fun s _ => Logic.ModMul.Valid s) :=
+  Rule.ofProof (Programs.mod 64) (Programs.mul 64) Logic.ModMul.proof
+
+/-- For every scheduled multiply-high entry, its exact machine answers
+have the original modulo entry's joint law at every iid tape length. -/
+theorem modMultiply_compiled (a : Artifact (Programs.mul 64))
+    (s : Store 64 drawSig) (h : Logic.ModMul.Valid s) :
+    ∃ out : Tape 64 → Result 64,
+      (∀ k, finiteLaw (Programs.mod 64).body s k =
+        pushforward out (iid (uniform (2 ^ 64)) k)) ∧
+      ∀ xs, Compiler.Implements a.entry { store := s, tape := xs } (out xs) := by
+  choose t run using fun xs => Logic.ModMul.target_total (w := 64) { store := s, tape := xs }
+  let out := fun xs => (t xs).result
+  have fit : Compiler.TagsFit drawSig := by unfold Compiler.TagsFit; decide
+  have cert (k : ℕ) := (modMultiply.schedule a).compiled s k h fit out
+    (fun xs => ⟨_, (a.same _ _).mp (run xs), rfl⟩)
+  refine ⟨out, fun k => ?_, (cert 0).2⟩
+  simpa only [pushforward, id_eq, Function.comp_apply, Weight.bind_pure] using (cert k).1
 
 /-- This particular division elimination even preserves the observable cursor. -/
 def rankDivision : Rule (rank 64) id (fun s _ => Pair.Valid s) where

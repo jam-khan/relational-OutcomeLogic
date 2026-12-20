@@ -2,6 +2,8 @@
 
 [`compile`](../Kuno/Compiler/Emit.lean) translates a checked 64-bit [Kuno entry](kuno-language.md) into a Kraken x86-64 program. [`compile_decode`](../Kuno/Compiler/Decode.lean) proves that a caller recovers the source result from the return registers and final memory on each tape. See the [compiler backlog](kuno-compiler-backlog.md) for the next candidate optimizations.
 
+[Phase 11](kuno-logic.md) combines this machine theorem with a distributional rewrite. [`modMultiply_compiled`](../Kuno/Schedule/Law.lean) gives each scheduled multiply-high implementation the full result distribution of the original modulo sampler at every iid buffer length.
+
 For example, shuffling `[1,2,3]` on the one-word tape `[1]` commits a swap and runs out of input. The caller must see `Prefix(2)`, cursor 1 and array `[3,2,1]`. Restarting from the original array would lose a committed write.
 
 ```lean

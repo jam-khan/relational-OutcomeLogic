@@ -3,6 +3,7 @@ import Kuno.Compiler.Law
 import Kuno.Compiler.Speculative
 import Kuno.Lang.Tuned
 import Kuno.Lang.Transfer
+import Kuno.Logic
 import Kuno.Recycle
 import Kuno.Schedule.Pack
 import Kuno.Schedule.Recipe
@@ -12,6 +13,11 @@ import Kuno.X64.Vector
 
 /-!
 # Kuno samplers from source to Kraken x86-64
+
+`Kuno.Logic.proves_iff_transcript` connects pRelOL proofs to bounded adaptive
+clients. `Kuno.Schedule.modMultiply_compiled` transfers the rejection-loop
+rewrite to decoded machine answers, and
+`Kuno.Schedule.Pack.improves` certifies one word saved per permitted call.
 
 `Kuno.Compiler.compile_decode` proves per-tape correctness of generated code.
 `Kuno.Compiler.rank_fused` connects a source rewrite to two compiled functions

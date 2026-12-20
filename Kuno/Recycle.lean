@@ -133,6 +133,44 @@ private theorem row_mass (d : Weight H)
   · intro v hv
     simp [law, Finset.mem_range.mpr.mt hv]
 
+/-- Replace a private residual by an independent uniform integer in the
+range determined by the public history. An empty range has zero weight. -/
+def redraw (size : H → ℕ) (p : H × ℕ) : Weight (H × ℕ) :=
+  pushforward (fun i : Fin (size p.1) => (p.1, i.val)) (uniform (size p.1))
+
+private theorem redraw_point (size : H → ℕ) (μ : Weight (H × ℕ)) (h : H) (u : ℕ) :
+    Weight.bind μ (redraw size) (h, u) =
+      if u < size h then Weight.mass (fun v => μ (h, v)) * (size h : ℝ≥0∞)⁻¹ else 0 := by
+  rw [Weight.bind_apply, tsum_prod', tsum_eq_single h]
+  · change (∑' v, μ (h, v) * redraw size (h, 0) (h, u)) = _
+    rw [ENNReal.tsum_mul_right, ← Weight.mass_eq_tsum, redraw, pushforward, Weight.bind_apply]
+    by_cases hu : u < size h
+    · rw [ite_eq_left hu, tsum_eq_single (⟨u, hu⟩ : Fin (size h))]
+      · simp [uniform]
+      · intro i ne
+        have diff : u ≠ i.val := fun e => ne (Fin.ext e.symm)
+        simp [diff]
+    · have diff (i : Fin (size h)) : u ≠ i.val := by omega
+      simp [hu, diff]
+  · intro j ne
+    simp [redraw, pushforward, Ne.symm ne]
+
+/-- Redrawing a private residual is redundant exactly when it is uniform
+conditional on the entire history. This includes histories of weight zero. -/
+theorem redraw_eq_iff : Weight.bind μ (redraw size) = μ ↔ UniformState size μ := by
+  constructor
+  · intro eq
+    refine ⟨fun h => Weight.mass (fun v => μ (h, v)) * (size h : ℝ≥0∞)⁻¹, fun h u => ?_⟩
+    exact (congrFun eq (h, u)).symm.trans (redraw_point size μ h u)
+  · rintro ⟨d, law⟩
+    funext ⟨h, u⟩
+    rw [redraw_point, row_mass d law, law]
+    split
+    · next hu =>
+      rw [mul_comm _ (d h), mul_assoc, ENNReal.mul_inv_cancel
+        (by exact_mod_cast (Nat.zero_lt_of_lt hu).ne') (by simp), mul_one]
+    · rfl
+
 /-- Recover the normalized conditional law for a reachable history. -/
 theorem UniformState.conditional (hμ : UniformState size μ) (h : H)
     (pos : 0 < Weight.mass (fun u => μ (h, u))) (fin : Weight.mass (fun u => μ (h, u)) ≠ ∞)

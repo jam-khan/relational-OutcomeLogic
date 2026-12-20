@@ -97,10 +97,39 @@ private def checkSplit (xs : Tape 4) : IO Unit := do
       unless r == all do throw (IO.userError "completed shuffle changed")
     | _ => throw (IO.userError "invalid shuffle checkpoint")
 
+-- Replay can tell the implementations apart even though the full laws agree.
+#guard (mod 4).run 32 [3,1] [1] == some ⟨.done "Sample" [1], #[], 1⟩
+#guard (mul 4).run 32 [3,1] [1] == some ⟨.done "Sample" [0], #[], 1⟩
+
+private def counts (entry : Entry 4 drawSig) (n cut : Nat) (ts : List (Tape 4)) :
+    IO (Array Nat) := do
+  -- Sixteen value bins and one Restart bin for each cursor from 0 to 2.
+  let mut bins := Array.replicate (3 * 17) 0
+  for xs in ts do
+    let some r := entry.run 32 [BitVec.ofNat 4 n, BitVec.ofNat 4 cut] xs
+      | throw (IO.userError "bounded draw timed out")
+    let label ← match r.control with
+      | .done "Sample" [x] => pure x.toNat
+      | .need "Restart" [] => pure 16
+      | _ => throw (IO.userError "unexpected bounded draw exit")
+    unless r.memory.isEmpty && r.cursor ≤ xs.length &&
+        (if label == 16 then r.cursor == xs.length else label < n) do
+      throw (IO.userError "invalid bounded draw result")
+    let i := 17 * r.cursor + label
+    bins := bins.set! i (bins[i]! + 1)
+  return bins
+
 private def checkTapes : IO Unit := do
   let words := List.finRange 16
   let groups := [[[]], words.map (fun x => [x]), words.flatMap (fun x => words.map (fun y => [x,y]))]
   for ts in groups, target in [(1,1), (16,7), (31,49)] do
+    for n in [1:16] do
+      unless (← counts (mod 4) n (16 % n) ts) == (← counts (mul 4) n (16 % n) ts) do
+        throw (IO.userError s!"different joint exit laws for bound {n} on {ts.length} tapes")
+    if ts.length == 16 then
+      -- A zero threshold for six choices would invalidate the rewrite.
+      if (← counts (mod 4) 6 0 ts) == (← counts (mul 4) 6 0 ts) then
+        throw (IO.userError "missed incorrect rejection threshold")
     let mut a := 0
     let mut b := 0
     for xs in ts do
@@ -150,4 +179,4 @@ def main : IO Unit := do
   checkTables
   checkTapes
   checkRecycle
-  IO.println "Kuno source checked 273 tapes, 801 splits each for pairs and shuffles, 1800 reservoirs and 14 joint outcomes"
+  IO.println "Kuno source checked 45 mod/mul laws over 273 tapes, 801 splits each for pairs and shuffles, 1800 reservoirs and 14 joint outcomes"

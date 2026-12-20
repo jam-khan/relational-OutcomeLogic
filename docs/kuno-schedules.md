@@ -95,6 +95,8 @@ Paths are inspection results. Use the named cursors for edits. Unknown names, mi
 
 [A sampling rule](../Kuno/Schedule/Law.lean) fixes the caller's observation and input conditions. `Rule.equivalent` lifts a rule that preserves visible refill requests to an [observation contract for adaptive clients](kuno-observations.md). `Rule.follow` chains compatible rules. `Rule.schedule` permits any exact schedule after a probabilistic change. `Rule.compiled` transfers the projected law to the answers implemented under Kraken, given a total target-tape specification.
 
+[`Rule.ofProof`](kuno-logic.md) turns a pRelOL proof into a finite-buffer rule. For example, `modMultiply` replaces modulo rejection with multiply-high rejection when the bound is positive and the caller supplies the correct threshold. The complete result laws agree at every capacity even though a fixed tape can distinguish the entries.
+
 `rankDivision` removes the division from a product-bound pair sampler under the existing positive, fitting bounds condition. Its observation includes the full result and cursor.
 
 [Word packing](../Kuno/Schedule/Pack.lean) illustrates a weaker observation. The source returns the low halves of two independent uniform words. The replacement returns the low and high halves of one word. Transposing the four 32-bit halves is an involution on two-word inputs. The pRelOL bijection rule preserves their joint weight, giving the same output law at every input length of at least two words. One word suffices for the replacement but leaves the source requesting a refill. On a longer tape the cursors still differ.

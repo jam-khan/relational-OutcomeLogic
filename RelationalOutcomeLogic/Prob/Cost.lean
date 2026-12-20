@@ -287,7 +287,8 @@ its terminating outcome distribution is zero. -/
 
 /-! ### Termination -/
 
-private theorem expectation_const_mul_cost (μ : Weight α) (c : ℝ≥0∞)
+/-- Scaling a nonnegative charge scales its expectation, including infinite charges. -/
+theorem expectation_const_mul_cost (μ : Weight α) (c : ℝ≥0∞)
     (f : α → ℝ≥0∞) :
     Weight.expectation μ (fun s => c * f s) = c * Weight.expectation μ f := by
   simp only [Weight.expectation, ← ENNReal.tsum_mul_left]
