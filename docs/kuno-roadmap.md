@@ -1,4 +1,4 @@
-# Kuno research roadmap after Phase 12
+# Kuno research roadmap after Phase 13
 
 The central question is whether a verified change in how a sampler uses randomness makes a real caller faster. For each case, specify what the caller observes, derive the optimization with pRelOL, connect the result to scheduled Kraken code and compare it with a released implementation.
 
@@ -8,19 +8,11 @@ The central question is whether a verified change in how a sampler uses randomne
 
 The [upstream pilot](kuno-upstream.md) is the baseline for the next phases. Kuno won four of eleven inputs against the fastest tested library with random generation included. These are synthetic inputs on the experimental M4 translation. Keep them as development cases and reserve new inputs for evaluation.
 
-## Phase 13 — From a uniform permutation to a data-loader epoch
+## Phase 13 — Verified shuffle and data-loader epoch
 
-The pilot timed [`mulShuffle`](../Kuno/Lang/Tuned.lean). The [epoch client](../clients/epoch.c) calls [`gccShuffle`](../Kuno/Lang/Production.lean). Establish which guarantees survive that substitution and measure the actual client.
+[Phase 13 is complete](kuno-shuffle.md). The single and paired shuffles produce a uniform permutation of positions under independent refill. The two paired implementations also agree on partial arrays, resume positions and cursors for every tape. The [epoch client](../clients/epoch.c) now uses paired multiplication. A shared permutation gives each position to exactly one worker.
 
-| Step | Deliverable |
-|---|---|
-| 13a. Specification | Define a uniform permutation of row **positions**, including empty and singleton inputs. Specify the ordered subsequence seen by each worker. Distinguish shared replay from independent per-worker draws. |
-| 13b. Sampling proof | Derive the paired Fisher–Yates law from single swaps under independent refill. Prove the joint law of both swap indices and preserve swap order when the two swaps overlap. Exhibit a short tape that distinguishes single from paired draws. |
-| 13c. Implementation proof | Lift the [pair identity](../Kuno/Lang/Pair.lean) to the two paired shuffle entries. Check the same tape, cursor, partial array and resume index at every exit. Compose with the [compiler theorem](kuno-compiler.md) and prove that splitting and resuming a tape preserves the result. |
-| 13d. Client | Exercise both kernels through the epoch interface. Test odd and even lengths, rejections, chunk boundaries, uneven worker splits and more workers than rows. Check that the workers collectively cover each row exactly once. |
-| 13e. Evaluation | Compare single draws, paired division and paired multiplication. Time both the shuffle and a complete epoch including initialization, word generation, refills and batch extraction. Give GSL and Rust the same row and worker contract. |
-
-Phase 13 is complete when the final permutation law reaches the decoded machine result, replay and refill tests pass, and the epoch measurements explain how much of the kernel gain survives. Report which caller properties are tested and which are proved.
+The [measurements](kuno-shuffle.md#measurements) include a fixed-schedule comparison of all three shuffles and complete epochs against GSL and Rust. They use the experimental ARM64 translation. Keep these workloads in the development set.
 
 ## Subsequent phases
 

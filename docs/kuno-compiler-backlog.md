@@ -1,6 +1,6 @@
 # Kuno compiler backlog
 
-The [research roadmap](kuno-roadmap.md) starts Phase 13 with the shuffle and data-loader client. The numbered compiler experiments below are independent follow-ups to Phase 9.
+The [research roadmap](kuno-roadmap.md) follows the [shuffle and data-loader client](kuno-shuffle.md) with sampling without replacement. The numbered compiler experiments below are independent follow-ups to Phase 9.
 
 Phase 9.14 is the baseline for [Phase 10](kuno-observations.md). These are deferred experiments. Every compiler pass below must preserve the decoded result on **each tape**, including the exact cursor, faults, checkpoint fields and partial writes. Changing the number of draws requires a separate sampling proof.
 

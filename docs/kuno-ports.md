@@ -45,9 +45,9 @@ The library comparisons check outputs, consumption and partial writes. They supp
 
 ## A data-loader client
 
-[`epoch.c`](../clients/epoch.c) calls the generated shuffle through the [C interface](../clients/epoch.h). Each worker initializes its own row IDs with `epoch_init`, feeds identical tape chunks via `epoch_feed` and advances by the returned word count. After completion, `epoch_batch` returns every `workers`-th index starting at the worker’s rank. There is no padding. Before completion it returns zero rows.
+[`epoch.c`](../clients/epoch.c) calls the [paired multiply shuffle](kuno-shuffle.md) through the [C interface](../clients/epoch.h). Build the generated assembly with `-DKUNO_TUNED` to link both paired entries. `epoch_feed_rank` uses division and can resume the same checkpoint. Each worker initializes its own row IDs with `epoch_init`, feeds identical tape chunks via `epoch_feed` and advances by the returned word count. After completion, `epoch_batch` returns every `workers`-th index starting at the worker’s rank. There is no padding. Before completion it returns zero rows.
 
-The [linked tests](../scripts/check-ports.py) split each shuffle tape at every boundary and run three workers. They check partial arrays, resume positions, total consumption and the complete row sequence of each worker. This is a standalone client, with no dependency on a training framework.
+The [linked tests](../scripts/check-ports.py) split each shuffle tape at every boundary and run three workers with each paired entry. They check partial arrays, resume positions, total consumption and the complete row sequence of each worker. This is a standalone client, with no dependency on a training framework.
 
 The [optimization study](kuno-tuning.md) retains these entries as baselines, compares six variants and records timing, word use and failure cases.
 

@@ -2,6 +2,7 @@ import RelationalOutcomeLogic
 import Kuno.Schedule.Pack
 import Kuno.Logic.Kernels
 import Kuno.Compiler.Ranked
+import Kuno.Compiler.Shuffle
 import Kuno.Compiler.Weighted
 
 /-!
@@ -469,6 +470,7 @@ run_cmd Elab.Command.liftCoreM do
   let samplers := [
     (``Kuno.Schedule.Pack.proof, [``Kuno.Logic.inputs_pair, ``Kuno.Logic.Align.fuse]),
     (``Kuno.Logic.ModMul.proof, [``Kuno.Logic.Align.retry, ``Prob.coupled_observe_iff]),
+    (``Kuno.Shuffle.tickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Speculative.rankedProof, [``Kuno.Logic.fuseTickets, ``Kuno.Speculative.trade]),
     (``Kuno.Lang.Programs.Weighted.Blocks.tickets, [``Kuno.Logic.Draws.divide, ``Kuno.Logic.compress]),
     (``Kuno.Logic.reuse_after_split, [``Kuno.redraw_eq_iff, ``Kuno.UniformState.step])]
@@ -476,6 +478,9 @@ run_cmd Elab.Command.liftCoreM do
     let used ← dependencies env proof true
     for rule in required do
       unless used.contains rule do throwError "{proof} no longer uses {rule}"
+  for proof in [``Kuno.Shuffle.compiled, ``Kuno.Shuffle.fresh] do
+    unless (← dependencies env proof false).contains ``Kuno.Shuffle.tickets do
+      throwError "{proof} lost its paired index derivation"
   for proof in [``Kuno.Speculative.ranked_compiled, ``Kuno.Lang.Programs.Weighted.Blocks.compiled,
       ``Kuno.Lang.Programs.Weighted.Blocks.fresh] do
     unless (← dependencies env proof false).contains ``Kuno.Logic.fuseTickets do

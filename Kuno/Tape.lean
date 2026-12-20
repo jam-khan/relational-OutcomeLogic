@@ -71,25 +71,30 @@ def batchTrial (M a b x : Nat) : Option (Nat × Nat) :=
   let y := x * a % M * b
   if y % M < M % (a * b) then none else some (x * a / M, y / M)
 
+/-- The low word controls rejection. The two high words give the quotient
+and remainder of the accepted rank, even before testing for rejection. -/
+theorem batch_products {M b : Nat} (hM : 0 < M) (hb : 0 < b) (a x : Nat) :
+    let n := a * b
+    let y := x * a % M * b
+    y % M = x * n % M ∧ x * a / M = x * n / M / b ∧ y / M = x * n / M % b := by
+  intro n y
+  have eq : x * n = M * (x * a / M * b) + y := by
+    unfold n y
+    rw [← Nat.mul_assoc M, ← Nat.add_mul, Nat.div_add_mod, Nat.mul_assoc]
+  have hi : y / M < b := high_lt (Nat.mod_lt _ hM) hb
+  rw [eq, Nat.mul_add_mod, Nat.mul_add_div hM, Nat.mul_comm _ b, Nat.mul_add_div hb,
+    Nat.mul_add_mod, Nat.div_eq_of_lt hi, Nat.mod_eq_of_lt hi, Nat.add_zero]
+  exact ⟨rfl, rfl, rfl⟩
+
 /-- The fused instruction sequence has exactly the same rejection decision and
 pair as a single trial with the product bound, on the very same word. -/
 theorem batch_trial {M b : Nat} (hM : 0 < M) (hb : 0 < b) (a x : Nat) :
     batchTrial M a b x = (trial M (a * b) x).map (fun r => (r / b, r % b)) := by
-  let y := x * a % M * b
-  have eq : x * (a * b) = M * (x * a / M * b) + y := by
-    unfold y
-    rw [← Nat.mul_assoc M, ← Nat.add_mul, Nat.div_add_mod, Nat.mul_assoc]
-  have hi : y / M < b := high_lt (Nat.mod_lt _ hM) hb
-  have split : (x * a / M * b + y / M) / b = x * a / M := by
-    rw [Nat.mul_comm _ b, Nat.mul_add_div hb, Nat.div_eq_of_lt hi, Nat.add_zero]
-  have low : (x * a / M * b + y / M) % b = y / M := by
-    rw [Nat.mul_comm _ b, Nat.mul_add_mod, Nat.mod_eq_of_lt hi]
+  obtain ⟨low, left, right⟩ := batch_products hM hb a x
   unfold batchTrial trial
-  rw [eq, Nat.mul_add_mod, Nat.mul_add_div hM]
   dsimp only
-  by_cases h : y % M < M % (a * b)
-  · rw [ite_eq_left h, ite_eq_left h]; rfl
-  · rw [ite_eq_right h, ite_eq_right h, Option.map_some, split, low]
+  rw [low, left, right]
+  split <;> rfl
 
 /-- A single step of radix recycling. Rejection retains the rejected offset. -/
 def recycle (m n u : Nat) : Option Nat × Nat :=

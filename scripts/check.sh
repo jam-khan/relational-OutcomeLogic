@@ -20,6 +20,7 @@ lake env lean --run scripts/ScheduleGate.lean
 lake env lean --run scripts/CompilerGate.lean
 lake env lean --run scripts/CompilerGate.lean --transfer
 lake env lean --run scripts/CompilerGate.lean --rewrites
+lake env lean --run scripts/CompilerGate.lean --epochs
 if command -v clang >/dev/null 2>&1; then
   clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-compiled-x64.S \
     -o .lake/build/kuno-compiled-x64.o
@@ -46,6 +47,7 @@ if command -v clang >/dev/null 2>&1; then
         python3 bench/run.py --check
         python3 bench/stress.py
         python3 bench/rewrites.py --check
+        python3 bench/epochs.py --check
         # Smoke-test both transfer pools and all C references. Ignore the timings.
         transfer=.lake/build/check-transfer
         mkdir -p "$transfer"

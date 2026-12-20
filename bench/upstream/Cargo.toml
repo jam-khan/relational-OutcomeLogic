@@ -8,6 +8,10 @@ publish = false
 name = "kuno-upstream"
 path = "main.rs"
 
+[[bin]]
+name = "kuno-epochs"
+path = "epochs.rs"
+
 [features]
 default = ["unbiased"]
 unbiased = ["rand/unbiased"]

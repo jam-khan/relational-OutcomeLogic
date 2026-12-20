@@ -1,0 +1,140 @@
+{
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "gsl": "https://ftp.gnu.org/gnu/gsl/gsl-2.8.tar.gz",
+  "gsl_sha256": "6a99eeed15632c6354895b1dd542ed5a855c0f15d9ad1326c6fe2b2c9e423190",
+  "clang": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "rustc": "rustc 1.94.0 (4a4ef493e 2026-03-02)",
+  "schedules": [
+    {
+      "entry": "mul_shuffle",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "gcc_shuffle",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "single_shuffle",
+      "name": "p914_all_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "defaults",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+          "compact+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+        ],
+        [
+          "buffer",
+          "0"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ],
+        [
+          "paired"
+        ]
+      ],
+      "scratch": true
+    }
+  ],
+  "rng": "rand 0.9.2 SmallRng",
+  "seed": 1213,
+  "batch": 64,
+  "rand_unbiased": false,
+  "hashes": {
+    "libgsl.a": "01297186e9f0a38174085256195942888f4ea2b786816fa4e5e52cb6de37a959",
+    "libgslcblas.a": "6eda12ddca5afab47b671e5483f362b63eaffc0dccb3813ae109e457e1cc766d",
+    "arm64.o": "6a738c1fe124c9970024b3ab2ec1b6c62aafcb7b85b4a5269c59cef022f8f2ab",
+    "epoch.o": "c5f22074e2ab2bf052051e70bea364ea9a1ecf2d4e3eb3d0aece2653a1be013d",
+    "kuno-epochs": "40fc079acd3df419ecd643d5f4839b07dc9c16fb2045f819647841ebaa22238b",
+    "Cargo.lock": "88bee418b3423a449522f970580200024384cd000c22b7bacc8a5cf2c2d3c573",
+    "Cargo.toml": "b5198d894a608d482d9b96fc8cc1ebff72b2eaf2556aeb03551a86dda0b9923f",
+    "epochs.rs": "3d9a05542c5533dfc579e8eb64b38880752dd4fcda8eb7ce9d892c138e019c81",
+    "ffi.rs": "1b0aa5c71293dcb3ac3cd9b6e9192ed883925eb09bdfa09e16901a4af015ff44",
+    "epoch.c": "e8d908f96a6a6bcbdbc3ae32678360c5ea2162a89df890b312445cba394d8d60",
+    "epoch.h": "88bc828bccf2a147be5791a25e67fca7e781f4c5bbaa7d81e0a307c12f3417ff",
+    "selected.S": "5562f769549bece4b021d3dab521773052b929a212c56a988664150c488acd74",
+    "kuno-epochs.h": "3ec0e62040e05090c39fb81da9378ad9a605792cdd421d778e4ff35531604adf",
+    "kuno-epochs.jsonl": "5f7ad02a7191f31330c9dc2945dcbb819ad9c767be5a4e979dfa129fd66cb092",
+    "epochs.py": "fa748f74396aeb386a322db4f1ab98bdd0aac71a9729d9d936172087ab516ea0",
+    "arm64.py": "c39f34e38e1e10ab2988826c988b9e576d5a49b08eeae6bff39efa20f3b04ca8"
+  },
+  "rounds": 120,
+  "warmup": 4,
+  "cpu": "Apple M4"
+}

@@ -1,0 +1,674 @@
+{
+  "64x1c32": {
+    "shuffle": {
+      "Multiply": {
+        "ns": 35.247802734375,
+        "used_per_worker": 32.0
+      },
+      "Division": {
+        "ns": 55.1552734375,
+        "used_per_worker": 32.0,
+        "mul_speedup": 1.5645643957667041,
+        "paired_95": [
+          1.5532646048109966,
+          1.573991531089815
+        ]
+      },
+      "Single": {
+        "ns": 55.62353515625,
+        "used_per_worker": 63.0,
+        "mul_speedup": 1.5699470824654127,
+        "paired_95": [
+          1.555483443529523,
+          1.5793103448275863
+        ]
+      },
+      "Gsl": {
+        "ns": 297.109130859375,
+        "used_per_worker": 63.0,
+        "mul_speedup": 8.440730980473216,
+        "paired_95": [
+          8.399198976032029,
+          8.487553754163457
+        ]
+      },
+      "Rust": {
+        "ns": 98.063232421875,
+        "used_per_worker": 13.3232421875,
+        "mul_speedup": 2.784398284665107,
+        "paired_95": [
+          2.769141920352845,
+          2.802551488368215
+        ]
+      }
+    },
+    "epoch": {
+      "Multiply": {
+        "ns": 195.81103515625,
+        "used_per_worker": 32.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 32.0
+      },
+      "Division": {
+        "ns": 212.88037109375,
+        "used_per_worker": 32.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 32.0,
+        "mul_speedup": 1.0901193907807625,
+        "paired_95": [
+          1.0861084880362797,
+          1.0949269898052716
+        ]
+      },
+      "Single": {
+        "ns": 225.606201171875,
+        "used_per_worker": 63.0,
+        "blocks_per_worker": 2.0,
+        "generated_per_worker": 64.0,
+        "mul_speedup": 1.1544593455206797,
+        "paired_95": [
+          1.147963677913292,
+          1.158944658944659
+        ]
+      },
+      "Gsl": {
+        "ns": 451.436279296875,
+        "used_per_worker": 63.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 63.0,
+        "mul_speedup": 2.3121637180187142,
+        "paired_95": [
+          2.295456981274099,
+          2.319276916990825
+        ]
+      },
+      "Rust": {
+        "ns": 221.59814453125,
+        "used_per_worker": 13.3232421875,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 13.3232421875,
+        "mul_speedup": 1.1360519871199615,
+        "paired_95": [
+          1.1274713987996776,
+          1.1440463555962184
+        ]
+      }
+    }
+  },
+  "64x1c64": {
+    "shuffle": {
+      "Multiply": {
+        "ns": 35.33935546875,
+        "used_per_worker": 32.0
+      },
+      "Division": {
+        "ns": 55.13525390625,
+        "used_per_worker": 32.0,
+        "mul_speedup": 1.5594088593223299,
+        "paired_95": [
+          1.5473110377487924,
+          1.5671766723842195
+        ]
+      },
+      "Single": {
+        "ns": 55.450439453125,
+        "used_per_worker": 63.0,
+        "mul_speedup": 1.5687497589671366,
+        "paired_95": [
+          1.5569791694883117,
+          1.5836457564575646
+        ]
+      },
+      "Gsl": {
+        "ns": 296.773193359375,
+        "used_per_worker": 63.0,
+        "mul_speedup": 8.423890073515587,
+        "paired_95": [
+          8.385792816499732,
+          8.461901696667631
+        ]
+      },
+      "Rust": {
+        "ns": 97.951171875,
+        "used_per_worker": 13.3232421875,
+        "mul_speedup": 2.7841007917553138,
+        "paired_95": [
+          2.7482777604189916,
+          2.800840515754543
+        ]
+      }
+    },
+    "epoch": {
+      "Multiply": {
+        "ns": 206.502197265625,
+        "used_per_worker": 32.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 64.0
+      },
+      "Division": {
+        "ns": 224.67041015625,
+        "used_per_worker": 32.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 64.0,
+        "mul_speedup": 1.0908482045211827,
+        "paired_95": [
+          1.0864676671007816,
+          1.094712083362087
+        ]
+      },
+      "Single": {
+        "ns": 222.432373046875,
+        "used_per_worker": 63.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 64.0,
+        "mul_speedup": 1.080163873979182,
+        "paired_95": [
+          1.0736280431318783,
+          1.08402333435677
+        ]
+      },
+      "Gsl": {
+        "ns": 451.06005859375,
+        "used_per_worker": 63.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 63.0,
+        "mul_speedup": 2.1818837799370447,
+        "paired_95": [
+          2.1678655262151145,
+          2.194775727818281
+        ]
+      },
+      "Rust": {
+        "ns": 220.98779296875,
+        "used_per_worker": 13.3232421875,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 13.3232421875,
+        "mul_speedup": 1.069987836844951,
+        "paired_95": [
+          1.064274459974587,
+          1.0782923991890552
+        ]
+      }
+    }
+  },
+  "4096x1c8": {
+    "shuffle": {
+      "Multiply": {
+        "ns": 1869.8125,
+        "used_per_worker": 2048.0
+      },
+      "Division": {
+        "ns": 3052.09375,
+        "used_per_worker": 2048.0,
+        "mul_speedup": 1.6210238346400914,
+        "paired_95": [
+          1.6002694517766156,
+          1.6301299926845874
+        ]
+      },
+      "Single": {
+        "ns": 3049.5,
+        "used_per_worker": 4095.0,
+        "mul_speedup": 1.6246906787011537,
+        "paired_95": [
+          1.607687242798354,
+          1.6302589532778522
+        ]
+      },
+      "Gsl": {
+        "ns": 16182.9375,
+        "used_per_worker": 4095.0,
+        "mul_speedup": 8.67942903169169,
+        "paired_95": [
+          8.631041729210446,
+          8.722452836939484
+        ]
+      },
+      "Rust": {
+        "ns": 5208.328125,
+        "used_per_worker": 1903.734375,
+        "mul_speedup": 2.7925352270533472,
+        "paired_95": [
+          2.776073568436337,
+          2.839251099574753
+        ]
+      }
+    },
+    "epoch": {
+      "Multiply": {
+        "ns": 12784.515625,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 256.0,
+        "generated_per_worker": 2048.0
+      },
+      "Division": {
+        "ns": 14046.875,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 256.0,
+        "generated_per_worker": 2048.0,
+        "mul_speedup": 1.0959445789535553,
+        "paired_95": [
+          1.0918376793135316,
+          1.1031213051070705
+        ]
+      },
+      "Single": {
+        "ns": 15632.828125,
+        "used_per_worker": 4095.0,
+        "blocks_per_worker": 512.0,
+        "generated_per_worker": 4096.0,
+        "mul_speedup": 1.2212203175999445,
+        "paired_95": [
+          1.214959610987632,
+          1.2286284683794908
+        ]
+      },
+      "Gsl": {
+        "ns": 25735.671875,
+        "used_per_worker": 4095.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 4095.0,
+        "mul_speedup": 2.0135955681443978,
+        "paired_95": [
+          2.0070336391437307,
+          2.026282227066483
+        ]
+      },
+      "Rust": {
+        "ns": 14097.65625,
+        "used_per_worker": 1903.734375,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 1903.734375,
+        "mul_speedup": 1.103317847698063,
+        "paired_95": [
+          1.0949138206537279,
+          1.1093750130402527
+        ]
+      }
+    }
+  },
+  "4096x1c256": {
+    "shuffle": {
+      "Multiply": {
+        "ns": 1872.390625,
+        "used_per_worker": 2048.0
+      },
+      "Division": {
+        "ns": 3050.78125,
+        "used_per_worker": 2048.0,
+        "mul_speedup": 1.6243991683991683,
+        "paired_95": [
+          1.6136756709043567,
+          1.6295196995825716
+        ]
+      },
+      "Single": {
+        "ns": 3052.0625,
+        "used_per_worker": 4095.0,
+        "mul_speedup": 1.6245219536047397,
+        "paired_95": [
+          1.6188203614085968,
+          1.6283317396390578
+        ]
+      },
+      "Gsl": {
+        "ns": 16188.15625,
+        "used_per_worker": 4095.0,
+        "mul_speedup": 8.663458481448412,
+        "paired_95": [
+          8.634314121338912,
+          8.698293834119982
+        ]
+      },
+      "Rust": {
+        "ns": 5335.921875,
+        "used_per_worker": 1903.734375,
+        "mul_speedup": 2.855724846133262,
+        "paired_95": [
+          2.840993736951983,
+          2.877780633511586
+        ]
+      }
+    },
+    "epoch": {
+      "Multiply": {
+        "ns": 12587.25,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 8.0,
+        "generated_per_worker": 2048.0
+      },
+      "Division": {
+        "ns": 13808.59375,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 8.0,
+        "generated_per_worker": 2048.0,
+        "mul_speedup": 1.0916129134118906,
+        "paired_95": [
+          1.0856337729226158,
+          1.104136890681159
+        ]
+      },
+      "Single": {
+        "ns": 15228.515625,
+        "used_per_worker": 4095.0,
+        "blocks_per_worker": 16.0,
+        "generated_per_worker": 4096.0,
+        "mul_speedup": 1.2100911233313183,
+        "paired_95": [
+          1.20553767251336,
+          1.2183123780795861
+        ]
+      },
+      "Gsl": {
+        "ns": 25750.015625,
+        "used_per_worker": 4095.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 4095.0,
+        "mul_speedup": 2.046611434947859,
+        "paired_95": [
+          2.0255332028391173,
+          2.059169764560099
+        ]
+      },
+      "Rust": {
+        "ns": 14212.25,
+        "used_per_worker": 1903.734375,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 1903.734375,
+        "mul_speedup": 1.1273535270330965,
+        "paired_95": [
+          1.1200798223371766,
+          1.133478152309613
+        ]
+      }
+    }
+  },
+  "4096x1c4096": {
+    "shuffle": {
+      "Multiply": {
+        "ns": 1871.09375,
+        "used_per_worker": 2048.0
+      },
+      "Division": {
+        "ns": 3052.09375,
+        "used_per_worker": 2048.0,
+        "mul_speedup": 1.6323678750807846,
+        "paired_95": [
+          1.6290266940451745,
+          1.637225240881763
+        ]
+      },
+      "Single": {
+        "ns": 3050.78125,
+        "used_per_worker": 4095.0,
+        "mul_speedup": 1.626636666999534,
+        "paired_95": [
+          1.6166906027620325,
+          1.6337497289814706
+        ]
+      },
+      "Gsl": {
+        "ns": 16205.734375,
+        "used_per_worker": 4095.0,
+        "mul_speedup": 8.687350818395467,
+        "paired_95": [
+          8.666994220615912,
+          8.738435311875477
+        ]
+      },
+      "Rust": {
+        "ns": 5178.390625,
+        "used_per_worker": 1903.734375,
+        "mul_speedup": 2.8112027488943383,
+        "paired_95": [
+          2.7709769827787216,
+          2.8355298367674604
+        ]
+      }
+    },
+    "epoch": {
+      "Multiply": {
+        "ns": 13973.3125,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 4096.0
+      },
+      "Division": {
+        "ns": 15130.203125,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 4096.0,
+        "mul_speedup": 1.083090629427055,
+        "paired_95": [
+          1.0774752358939133,
+          1.088349584727995
+        ]
+      },
+      "Single": {
+        "ns": 15591.15625,
+        "used_per_worker": 4095.0,
+        "blocks_per_worker": 1.0,
+        "generated_per_worker": 4096.0,
+        "mul_speedup": 1.1126603551109577,
+        "paired_95": [
+          1.1015770604263502,
+          1.118366266173733
+        ]
+      },
+      "Gsl": {
+        "ns": 25748.6875,
+        "used_per_worker": 4095.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 4095.0,
+        "mul_speedup": 1.8407186004500917,
+        "paired_95": [
+          1.82641855956434,
+          1.853105567573928
+        ]
+      },
+      "Rust": {
+        "ns": 13952.46875,
+        "used_per_worker": 1903.734375,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 1903.734375,
+        "mul_speedup": 0.9912499972858309,
+        "paired_95": [
+          0.9872500715053442,
+          1.0011681442706168
+        ]
+      }
+    }
+  },
+  "4097x3c127": {
+    "shuffle": {
+      "Multiply": {
+        "ns": 1879.1,
+        "used_per_worker": 2048.0
+      },
+      "Division": {
+        "ns": 3062.5,
+        "used_per_worker": 2048.0,
+        "mul_speedup": 1.6304988462921708,
+        "paired_95": [
+          1.6259964162754161,
+          1.6333333333333333
+        ]
+      },
+      "Single": {
+        "ns": 3058.4,
+        "used_per_worker": 4096.0,
+        "mul_speedup": 1.6275177611339395,
+        "paired_95": [
+          1.6260486354465329,
+          1.6324763482815756
+        ]
+      },
+      "Gsl": {
+        "ns": 16150.0,
+        "used_per_worker": 4096.0,
+        "mul_speedup": 8.629582390611823,
+        "paired_95": [
+          8.584715753623687,
+          8.675496688741722
+        ]
+      },
+      "Rust": {
+        "ns": 5166.65,
+        "used_per_worker": 1905.05,
+        "mul_speedup": 2.7615640157384265,
+        "paired_95": [
+          2.724026490066225,
+          2.8243304780990672
+        ]
+      }
+    },
+    "epoch": {
+      "Multiply": {
+        "ns": 20956.300000000003,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 17.0,
+        "generated_per_worker": 2159.0
+      },
+      "Division": {
+        "ns": 24522.9,
+        "used_per_worker": 2048.0,
+        "blocks_per_worker": 17.0,
+        "generated_per_worker": 2159.0,
+        "mul_speedup": 1.1679380660807488,
+        "paired_95": [
+          1.1602171566605226,
+          1.1726459330143542
+        ]
+      },
+      "Single": {
+        "ns": 28968.75,
+        "used_per_worker": 4096.0,
+        "blocks_per_worker": 33.0,
+        "generated_per_worker": 4191.0,
+        "mul_speedup": 1.384240444340639,
+        "paired_95": [
+          1.378854189264391,
+          1.3868256668644567
+        ]
+      },
+      "Gsl": {
+        "ns": 58531.2,
+        "used_per_worker": 4096.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 4096.0,
+        "mul_speedup": 2.7908599059327237,
+        "paired_95": [
+          2.7789191923047563,
+          2.811457001527536
+        ]
+      },
+      "Rust": {
+        "ns": 23470.85,
+        "used_per_worker": 1905.05,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 1905.05,
+        "mul_speedup": 1.1207437226299466,
+        "paired_95": [
+          1.1140621066916487,
+          1.1270322959483265
+        ]
+      }
+    }
+  },
+  "65536x4c1024": {
+    "shuffle": {
+      "Multiply": {
+        "ns": 39916.5,
+        "used_per_worker": 32768.0
+      },
+      "Division": {
+        "ns": 50645.5,
+        "used_per_worker": 32768.0,
+        "mul_speedup": 1.2679305758683261,
+        "paired_95": [
+          1.253719555046331,
+          1.2735883322623005
+        ]
+      },
+      "Single": {
+        "ns": 50145.5,
+        "used_per_worker": 65535.0,
+        "mul_speedup": 1.2506672922573174,
+        "paired_95": [
+          1.2406668212889163,
+          1.2682403433476395
+        ]
+      },
+      "Gsl": {
+        "ns": 284291.5,
+        "used_per_worker": 65535.0,
+        "mul_speedup": 7.097232045200471,
+        "paired_95": [
+          7.049934656913967,
+          7.156809968847352
+        ]
+      },
+      "Rust": {
+        "ns": 157750.0,
+        "used_per_worker": 43541.0,
+        "mul_speedup": 3.92022429896591,
+        "paired_95": [
+          3.8702676236578855,
+          3.954929130149561
+        ]
+      }
+    },
+    "epoch": {
+      "Multiply": {
+        "ns": 425396.0,
+        "used_per_worker": 32768.0,
+        "blocks_per_worker": 32.0,
+        "generated_per_worker": 32768.0
+      },
+      "Division": {
+        "ns": 466104.5,
+        "used_per_worker": 32768.0,
+        "blocks_per_worker": 32.0,
+        "generated_per_worker": 32768.0,
+        "mul_speedup": 1.0962820773788922,
+        "paired_95": [
+          1.0925249604814147,
+          1.1006611280131056
+        ]
+      },
+      "Single": {
+        "ns": 553375.0,
+        "used_per_worker": 65535.0,
+        "blocks_per_worker": 64.0,
+        "generated_per_worker": 65536.0,
+        "mul_speedup": 1.3033516037329633,
+        "paired_95": [
+          1.2982840406085452,
+          1.3080285532141969
+        ]
+      },
+      "Gsl": {
+        "ns": 1326104.5,
+        "used_per_worker": 65535.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 65535.0,
+        "mul_speedup": 3.117693524629955,
+        "paired_95": [
+          3.109550687530028,
+          3.1334132585565007
+        ]
+      },
+      "Rust": {
+        "ns": 643166.5,
+        "used_per_worker": 43541.0,
+        "blocks_per_worker": 0.0,
+        "generated_per_worker": 43541.0,
+        "mul_speedup": 1.5146396788019776,
+        "paired_95": [
+          1.5091274010875408,
+          1.5209748126339568
+        ]
+      }
+    }
+  }
+}

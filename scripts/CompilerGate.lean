@@ -1,6 +1,7 @@
 import Kuno.Schedule.Recipe
 import Kuno.Schedule.Pack
 import Kuno.Lang.Tuned
+import Kuno.Lang.ShuffleLoop
 import Kuno.Lang.Transfer
 import Kuno.X64.Program
 import Kuno.X64.Vector
@@ -875,8 +876,12 @@ private def catalog (all : Bool) (entries := production ++ tuned)
   IO.FS.writeFile file ("\n".intercalate lines.toList ++ "\n")
   IO.println s!"Checked {checked} calls to {lines.size} plans across {entries.length} entries"
 
+private def singleKernel : Kernel :=
+  kernel "single_shuffle" Kuno.Shuffle.singleShuffle
+    ((production.filter (·.name == "gcc_shuffle")).flatMap (·.trials))
+
 private def findKernel (name : String) : IO Kernel := do
-  let some k := (production ++ tuned ++ transfer).find? fun k => k.name == name |
+  let some k := (production ++ tuned ++ transfer ++ [singleKernel]).find? fun k => k.name == name |
     throw (IO.userError s!"unknown scheduled entry '{name}'")
   return k
 
@@ -969,9 +974,7 @@ private def checkVector : IO Unit := do
 private def cHeader := "#pragma once\n#include <stdint.h>\ntypedef struct { uint64_t status, cursor; } KunoResult;\n"
 
 /-- Isolate the probabilistic comparison from the fixed compiler benchmark pools. -/
-private def rewriteCatalog : IO Unit := do
-  let ks := (production ++ tuned).filter (fun k =>
-    ["weighted", "inverse", "speculative", "spec_cdf"].contains k.name) ++ [rankedKernel]
+private def samplerCatalog (stem : String) (ks : List Kernel) : IO Unit := do
   let prog := ks.flatMap kernelCode
   let _ ← IO.ofExcept (checkedLayout prog)
   let mut lines := #[]
@@ -979,9 +982,9 @@ private def rewriteCatalog : IO Unit := do
     for c in k.trials do
       let r ← IO.ofExcept (checkCompiled k c)
       lines := lines.push (vector k c r)
-  IO.FS.writeFile ".lake/build/kuno-rewrites.h" (cHeader ++ String.join (ks.map declarations))
-  IO.FS.writeFile ".lake/build/kuno-rewrites.S" (toATT prog ++ "\n")
-  IO.FS.writeFile ".lake/build/kuno-rewrites.jsonl" ("\n".intercalate lines.toList ++ "\n")
+  IO.FS.writeFile s!".lake/build/kuno-{stem}.h" (cHeader ++ String.join (ks.map declarations))
+  IO.FS.writeFile s!".lake/build/kuno-{stem}.S" (toATT prog ++ "\n")
+  IO.FS.writeFile s!".lake/build/kuno-{stem}.jsonl" ("\n".intercalate lines.toList ++ "\n")
   IO.println s!"Checked {lines.size} Kraken calls across {ks.length} sampler implementations"
 
 private def transferCatalog : IO Unit := do
@@ -1002,7 +1005,12 @@ private def transferCatalog : IO Unit := do
   IO.println s!"Checked {lines.size} new sampler vectors and {paths.size} assembly probes"
 
 def main (args : List String) : IO Unit := do
-  if args == ["--rewrites"] then return ← rewriteCatalog
+  if args == ["--rewrites"] then
+    return ← samplerCatalog "rewrites" ((production ++ tuned).filter (fun k =>
+      ["weighted", "inverse", "speculative", "spec_cdf"].contains k.name) ++ [rankedKernel])
+  if args == ["--epochs"] then
+    return ← samplerCatalog "epochs" ((production ++ tuned).filter (fun k =>
+      ["gcc_shuffle", "mul_shuffle"].contains k.name) ++ [singleKernel])
   if args == ["--transfer"] then return ← transferCatalog
   if let ["--inspect", name] := args then
     if name == "all" || name == "transfer" then
@@ -1014,7 +1022,7 @@ def main (args : List String) : IO Unit := do
   if let ["--schedules", file] := args then
     return ← schedules file
   unless args == [] || args == ["--all-plans"] do
-    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --rewrites or no arguments")
+    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --rewrites, --epochs or no arguments")
   checkPack
   checkOptimizations
   checkVector

@@ -15,7 +15,6 @@ from statistics import median
 import subprocess
 import sys
 
-import numpy as np
 import arm64
 from optimize import functions
 from run import BUILD, HERE, assemble, replay
@@ -97,6 +96,7 @@ def kernels():
 
 def build(fetch, standard):
     import os
+    import numpy as np
     libs = gsl(fetch)
     libs += [Path(np.__file__).parent / "random/lib/libnpyrandom.a",
              Path(np.get_include()).parent / "lib/libnpymath.a"]
@@ -106,7 +106,7 @@ def build(fetch, standard):
     obj, selected = kernels()
     target = WORK / "target"
     flags = ["--no-default-features"] if standard else []
-    run("cargo", "rustc", "--release", "--locked", *flags, "--manifest-path", SRC / "Cargo.toml",
+    run("cargo", "rustc", "--release", "--locked", "--bin", "kuno-upstream", *flags, "--manifest-path", SRC / "Cargo.toml",
         "--target-dir", target, "--", *(f"-Clink-arg={path}" for path in [obj, *libs]),
         env=dict(os.environ, KUNO_API=str(WORK / "api.rs")))
     exe = target / "release/kuno-upstream"

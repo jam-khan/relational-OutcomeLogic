@@ -50,7 +50,7 @@ def prepare(fetch):
             run(tar, "-xf", name)
 
 
-def build():
+def build(epochs):
     # Build exactly the two crates needed for the alloc-only sampler.
     rust = ["rustc", "--edition=2021", "-O"]
     run(*rust, "--crate-name", "rand_core", "--crate-type=rlib",
@@ -65,7 +65,7 @@ def build():
         "-isystem", "sysroot/usr/include/x86_64-linux-gnu/c++/14",
         "-c", SRC / "gcc.cpp", "-o", "gcc.o")
     run("clang", *cc, "-std=c11", "-I", BUILD, "-c", ROOT / "clients/epoch.c", "-o", "epoch.o")
-    run("clang", "-target", TARGET, "-c", BUILD / "kuno-compiled-x64.S", "-o", "generated.o")
+    run("clang", "-target", TARGET, "-DKUNO_TUNED", "-c", BUILD / "kuno-compiled-x64.S", "-o", "generated.o")
     linker = shutil.which("ld.lld")
     if linker:
         ld = [linker]
@@ -75,12 +75,22 @@ def build():
         ld = [sysroot / "lib/rustlib" / host / "bin/rust-lld", "-flavor", "gnu"]
     run(*ld, "-static", "--image-base=0x200000", "-e", "epoch_init", "epoch.o", "gcc.o",
         "generated.o", "-o", "clients.elf")
+    if epochs:
+        obj = BUILD / "epochs/selected.o"
+        if not obj.exists():
+            raise SystemExit("Run python3 bench/epochs.py --check before --epochs.")
+        run("clang", *cc, "-std=c11", "-I", BUILD, "-DKUNO_EPOCH_COMPARE", "-c",
+            ROOT / "clients/epoch.c", "-o", "comparison.o")
+        run(*ld, "-static", "--image-base=0x200000", "-e", "epoch_init", "comparison.o",
+            obj, "-o", "epochs.elf")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="download missing pinned archives")
+    parser.add_argument("--epochs", action="store_true", help="link the scheduled epoch benchmark")
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    prepare(parser.parse_args().fetch)
-    build()
+    prepare(args.fetch)
+    build(args.epochs)
     print(f"Built libstdc++, rand, and Kuno client checks in {OUT}")

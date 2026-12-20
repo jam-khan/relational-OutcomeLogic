@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Replay source vectors through the linked generated functions, clients and library oracles."""
 
+import argparse
 from collections import Counter
 import json
 from pathlib import Path
@@ -27,10 +28,10 @@ def check(got, expected):
 
 
 class Linked:
-    def __init__(self):
+    def __init__(self, image="clients.elf"):
         self.cpu = Uc(UC_ARCH_X86, UC_MODE_64)
         self.cpu.mem_map(0x1000, 0x40000, UC_PROT_READ | UC_PROT_WRITE)
-        with (OUT / "clients.elf").open("rb") as stream:
+        with (OUT / image).open("rb") as stream:
             elf = ELFFile(stream)
             self.symbols = {s.name: s["st_value"] for s in
                             elf.get_section_by_name(".symtab").iter_symbols()}
@@ -90,7 +91,7 @@ class Linked:
         elif complete:
             check([x, y][:kind+1], c["fields"])
 
-    def epoch(self, c):
+    def epoch(self, c, kernel):
         size = len(c["buffers"][0])
         count = len(c["tape"])
         runs = 0
@@ -99,7 +100,7 @@ class Linked:
                 check(self.call("epoch_init", EPOCH, DATA, size, rank, 3), 1)
                 consumed = 0
                 for length in (split, count - split):
-                    ready = self.call("epoch_feed", EPOCH, TAPE + 8*consumed, length, USED)
+                    ready = self.call(kernel, EPOCH, TAPE + 8*consumed, length, USED)
                     consumed += self.get(USED, 1)[0]
                     if ready == 1:
                         break
@@ -181,7 +182,8 @@ def main():
             if name in GCC:
                 lib.gcc(GCC.index(name), c)
                 if name == "gcc_shuffle":
-                    shards += lib.epoch(c)
+                    for kernel in ("epoch_feed", "epoch_feed_rank"):
+                        shards += lib.epoch(c, kernel)
             elif name == "weighted":
                 rust.append(c)
             else:
@@ -196,5 +198,24 @@ def main():
     print(f"Linked x86-64 comparisons {dict(counts)}, {shards} epoch split/worker checks")
 
 
+def scheduled_epochs():
+    lib = Linked("epochs.elf")
+    feeds = {"kuno_gen_single_shuffle": "epoch_feed_single",
+             "kuno_gen_gcc_shuffle": "epoch_feed_rank", "kuno_gen_mul_shuffle": "epoch_feed"}
+    counts, shards = Counter(), 0
+    for line in (BUILD / "kuno-epochs.jsonl").read_text().splitlines():
+        c = json.loads(line)
+        lib.generated(c)
+        shards += lib.epoch(c, feeds[c["name"]])
+        counts[c["name"]] += 1
+    check(set(counts), set(feeds))
+    print(f"Scheduled x86-64 replay passed {sum(counts.values())} calls, {shards} epoch worker checks")
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--epochs", action="store_true", help="also check the scheduled epoch image")
+    args = parser.parse_args()
     main()
+    if args.epochs:
+        scheduled_epochs()

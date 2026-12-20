@@ -108,24 +108,6 @@ fn jobs() -> Vec<Job> {
     ]
 }
 
-struct Tape<'a>(&'a [u64], usize);
-impl RngCore for Tape<'_> {
-    #[inline]
-    fn next_u64(&mut self) -> u64 {
-        let w = self.0[self.1];
-        self.1 += 1;
-        w
-    }
-    // Same conversion as SmallRng on 64-bit hosts.
-    #[inline]
-    fn next_u32(&mut self) -> u32 {
-        (self.next_u64() >> 32) as u32
-    }
-    fn fill_bytes(&mut self, _: &mut [u8]) {
-        unreachable!()
-    }
-}
-
 struct Sample {
     elapsed: u128,
     sum: u64,
