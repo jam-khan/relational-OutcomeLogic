@@ -1,6 +1,7 @@
 import Kuno.Batch
+import Kuno.Compiler.Alias
 import Kuno.Compiler.Law
-import Kuno.Compiler.Ranked
+import Kuno.Compiler.Recovery
 import Kuno.Compiler.Shuffle
 import Kuno.Compiler.Subset
 import Kuno.Compiler.Weighted
@@ -18,6 +19,7 @@ import Kuno.X64.Vector
 /-!
 # Kuno samplers from source to Kraken x86-64
 
+`Kuno.Alias.compiled` connects exact integer alias tables to scheduled draws.
 `Kuno.Subset.compiled` certifies the uniform subset laws of Algorithm R and Floyd.
 `Kuno.Shuffle.compiled` connects three resumable shuffles to uniform permutations.
 `Kuno.Speculative.ranked_compiled` removes the independent recovery ticket.

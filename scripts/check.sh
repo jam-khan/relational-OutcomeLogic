@@ -21,6 +21,7 @@ lake env lean --run scripts/CompilerGate.lean
 lake env lean --run scripts/CompilerGate.lean --transfer
 lake env lean --run scripts/CompilerGate.lean --rewrites
 lake env lean --run scripts/CompilerGate.lean --epochs
+lake env lean --run scripts/CompilerGate.lean --choices
 lake env lean --run scripts/CompilerGate.lean --subsets
 if command -v clang >/dev/null 2>&1; then
   clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-compiled-x64.S \
@@ -50,6 +51,7 @@ if command -v clang >/dev/null 2>&1; then
         python3 bench/rewrites.py --check
         python3 bench/epochs.py --check
         python3 bench/subsets.py --check
+        python3 bench/choices.py --check
         # Smoke-test both transfer pools and all C references. Ignore the timings.
         transfer=.lake/build/check-transfer
         mkdir -p "$transfer"
@@ -70,5 +72,7 @@ if command -v clang >/dev/null 2>&1; then
     esac
   fi
 fi
+python3 bench/cross.py --report bench/results/stage-x64
+python3 bench/choices.py --report bench/results/choices-m4
 python3 scripts/check-index.py
 echo "OK: build, axioms, derivations, tactics, source and generated x86-64 execution, documentation and theorem index checked"

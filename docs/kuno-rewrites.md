@@ -2,6 +2,8 @@
 
 The same proof rule removes a recovery ticket in speculative decoding and shrinks an inverse table for weighted sampling. The key decision is what a client can observe. A public rejected proposal can expose the first change. A visible refill request can expose the second.
 
+The [weighted choice and recovery study](kuno-choices.md) adds an exact integer alias implementation, recorded model inputs and costs for the caller and table construction.
+
 ## A reusable rule
 
 Let $A$ be the original finite ticket space and $B$ the replacement. Exhibit a bijection $e : A \simeq B \times C$ for a nonempty finite space $C$. The first projection of a uniform pair is uniform on $B$. To preserve the public answer, prove

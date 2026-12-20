@@ -51,7 +51,7 @@ theorem select_interval (hv : v < excess p q n) :
       exact ⟨Nat.lt_succ_of_lt (ih h).1, (ih h).2⟩
     · exact ⟨Nat.lt_succ_self _, by omega, hv⟩
 
-private theorem select_count (hy : y < n) :
+theorem select_count (hy : y < n) :
     (∑ v ∈ range (excess p q n), if select p q n v = y then 1 else 0) = p y - q y := by
   have eq : {v ∈ range (excess p q n) | select p q n v = y} =
       Ico (excess p q y) (excess p q (y + 1)) := by

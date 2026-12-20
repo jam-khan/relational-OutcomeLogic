@@ -1,0 +1,255 @@
+{
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "clang": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "rustc": "rustc 1.94.0 (4a4ef493e 2026-03-02)",
+  "schedules": [
+    {
+      "entry": "weighted",
+      "name": "p914_draw_scratch",
+      "steps": [
+        [
+          "registers",
+          "5"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "defaults",
+          "fast+fold+dest+pressure+pipeline+temps+inplace+stride+flow+reuse+draw",
+          "fast+fold+dest+pressure+pipeline+temps+inplace+stride+flow+reuse+draw"
+        ],
+        [
+          "find",
+          "bs",
+          "search",
+          "0"
+        ],
+        [
+          "lower",
+          "bs",
+          "compact+fold+dest+pressure+pipeline+temps+inplace+stride+flow+reuse+draw"
+        ],
+        [
+          "find",
+          "body",
+          "seq",
+          "7"
+        ],
+        [
+          "group",
+          "body"
+        ],
+        [
+          "select"
+        ],
+        [
+          "write-back"
+        ],
+        [
+          "propagate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "split"
+        ],
+        [
+          "trim"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "inverse",
+      "name": "p914_draw_scratch",
+      "steps": [
+        [
+          "defaults",
+          "fast+fold+draw",
+          "fast+fold+draw"
+        ],
+        [
+          "coalesce"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "integer_alias",
+      "name": "p914_draw_scratch",
+      "steps": [
+        [
+          "defaults",
+          "fast+fold+draw",
+          "fast+fold+draw"
+        ],
+        [
+          "coalesce"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "spec_cdf",
+      "name": "p912_table6_scratch",
+      "steps": [
+        [
+          "registers",
+          "6"
+        ],
+        [
+          "defaults",
+          "fast+fold+dest+inplace+flow+reuse",
+          "fast+fold+dest+inplace+flow+reuse"
+        ],
+        [
+          "find",
+          "bs",
+          "search",
+          "0"
+        ],
+        [
+          "promote",
+          "bs",
+          "lo"
+        ],
+        [
+          "promote",
+          "bs",
+          "hi"
+        ],
+        [
+          "lower",
+          "bs",
+          "compact+fold+dest+inplace+flow+reuse"
+        ],
+        [
+          "find",
+          "body",
+          "seq",
+          "5"
+        ],
+        [
+          "group",
+          "body"
+        ],
+        [
+          "select"
+        ],
+        [
+          "write-back"
+        ],
+        [
+          "propagate"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "buffer",
+          "2"
+        ]
+      ],
+      "scratch": true
+    },
+    {
+      "entry": "ranked",
+      "name": "p912_table6_scratch",
+      "steps": [
+        [
+          "registers",
+          "6"
+        ],
+        [
+          "defaults",
+          "fast+fold+dest+inplace+flow+reuse",
+          "fast+fold+dest+inplace+flow+reuse"
+        ],
+        [
+          "find",
+          "bs",
+          "search",
+          "0"
+        ],
+        [
+          "promote",
+          "bs",
+          "lo"
+        ],
+        [
+          "promote",
+          "bs",
+          "hi"
+        ],
+        [
+          "lower",
+          "bs",
+          "compact+fold+dest+inplace+flow+reuse"
+        ],
+        [
+          "find",
+          "body",
+          "seq",
+          "5"
+        ],
+        [
+          "group",
+          "body"
+        ],
+        [
+          "select"
+        ],
+        [
+          "write-back"
+        ],
+        [
+          "propagate"
+        ],
+        [
+          "allocate"
+        ],
+        [
+          "ranges"
+        ],
+        [
+          "buffer",
+          "2"
+        ]
+      ],
+      "scratch": true
+    }
+  ],
+  "rng": "rand 0.9.2 SmallRng",
+  "seed": 1516,
+  "gsl": "6a99eeed15632c6354895b1dd542ed5a855c0f15d9ad1326c6fe2b2c9e423190",
+  "rand_unbiased": false,
+  "hashes": {
+    "selected.S": "9004e45a6f25c29295ac2dff82e1c3645e51515ae0f77ed327b8eda6071a2b9a",
+    "selected.o": "eb0959ff07fb1dc58af416ef11149ce171d1b4ff32860857a2a584b1a0dc4993",
+    "arm64.o": "057bda7bb11d277986e10aecfdb2037e896c3021cd0c39fb8d517d1ec93cd50b",
+    "kuno-choices": "d5f02dad28eade1a974b30fc6e17da39338ea812954c07d404d9d4a6e0f494a5",
+    "kuno-choices.h": "b8f067e7de84ed06c07def058d43469e9b429c64cf5420ce9453d5ec6f3ac5e9",
+    "kuno-choices.jsonl": "5e6bc7dd28abf05fdf11348ae37b348f4aa9a7ae1057d341d955aad2cf490dca",
+    "libgsl.a": "01297186e9f0a38174085256195942888f4ea2b786816fa4e5e52cb6de37a959",
+    "libgslcblas.a": "6eda12ddca5afab47b671e5483f362b63eaffc0dccb3813ae109e457e1cc766d",
+    "Cargo.lock": "88bee418b3423a449522f970580200024384cd000c22b7bacc8a5cf2c2d3c573",
+    "Cargo.toml": "122a320e3ebde1203278eaa982a96fb652f446cb7de299128cc37ff0227147fc",
+    "choices.rs": "f68ea34d25debd29c9de0e464fe20c3619fe7ddeb3ece85f7dc3b120128780a9",
+    "ffi.rs": "1b0aa5c71293dcb3ac3cd9b6e9192ed883925eb09bdfa09e16901a4af015ff44",
+    "choices.py": "b8530215a5a52a4ad9b4020c4cb377a7c77d3e9ebbc1bf2cea5cc444681d8bf4",
+    "arm64.py": "c39f34e38e1e10ab2988826c988b9e576d5a49b08eeae6bff39efa20f3b04ca8",
+    "schedules.py": "e02dff056c0045b94d85ee08785786a9863b7d64cc2f941783ea2776dc7a70b1",
+    "run.py": "272de3f0ef25b9a02182ec80842f1280d1781ca044c64b89629c7afbfcfefd5e",
+    "inputs.json": "20b04f2fc90dcfea0369756f22febb8f8cf409356ee09e45bab62d0a3286afdf",
+    "counts.bin.gz": "f6d0b88599d04f9468a25c70eb8b11b556df48e70c0ec57feedd11093cc48c93"
+  },
+  "cpu": "Apple M4",
+  "rounds": 31,
+  "sha256": "a471db3006381201ee267e38ee0657092cb9236a496d1a8db996484715f1b275"
+}

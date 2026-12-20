@@ -1,8 +1,9 @@
 import Kuno.Logic.Adaptive
+import Kuno.Logic.Alias
 import Kuno.Logic.Completeness
 import Kuno.Logic.Kernels
 import Kuno.Logic.ModMul
-import Kuno.Logic.Ranked
+import Kuno.Logic.Recovery
 import Kuno.Logic.Shuffle
 import Kuno.Logic.Subset.Refill
 import Kuno.Logic.WordCost

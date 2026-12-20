@@ -121,31 +121,36 @@ private def reject : Test 64 weightedSig := .lt v%3 v%1
 private def advance (s : S) :=
   (s.read i%2 "Restart" []).perform (.mulWide i%2 i%3 v%2 v%0)
 
-private def body (fast : Bool) :=
-  Stmt.seq (.seq step (.loop reject step)) (lookup fast)
+/-- Draw a bounded ticket into slot 2 and interpret it using a prepared table. -/
+def withTicket (post : Stmt 64 weightedSig) :=
+  Stmt.seq (.seq step (.loop reject step)) post
 
-private theorem more {t : S} (again : reject.holds (advance s) = true)
-    (tail : Exec (body fast) (advance s) t) : Exec (body fast) s t := by
+private theorem more {post : Stmt 64 weightedSig} {t : S} (again : reject.holds (advance s) = true)
+    (tail : Exec (withTicket post) (advance s) t) : Exec (withTicket post) s t := by
   cases tail with
   | seq first rest =>
     cases first with
     | seq one loop =>
       exact .seq (.seq (.seq (.read ..) (.op ..)) (.step again one loop)) rest
 
-private structure Ready (a : Table) (n : ℕ) (s : S) : Prop where
+structure Ready (a : Table) (n : ℕ) (s : S) : Prop where
   live : s.store.control = .running
   mem : s.store.mem = #v[a]
   total : s.store.slot[0].toNat = n
   cut : s.store.slot[1].toNat = M % n
 
-private theorem run (ok : Valid fast a n f) (r : Ready a n s) :
-    ∃ t, Exec (body fast) s t ∧ t.result = reply a (scanned n f s.cursor s.tape) := by
+theorem runLookup (post : Stmt 64 weightedSig) (pos : 0 < n) (fit : n < M)
+    (hit : ∀ {i} {z : S}, i < n → z.store.control = .running → z.store.mem = #v[a] →
+      z.store.slot[2].toNat = i →
+      ∃ t, Exec post z t ∧ t.result = reply a (some (f i), z.cursor))
+    (r : Ready a n s) :
+    ∃ t, Exec (withTicket post) s t ∧ t.result = reply a (scanned n f s.cursor s.tape) := by
   generalize he : s.tape = xs
   induction xs generalizing s with
   | nil =>
     have stop : (advance s).active = false := by
       simp [advance, State.read, State.active, r.live, he, State.perform]
-    have tail : Exec (lookup fast) (advance s) (advance s) := by
+    have tail : Exec post (advance s) (advance s) := by
       apply exec_of_tape_sem
       rw [sem_stopped .tape _ _ stop]
       simp
@@ -169,11 +174,11 @@ private theorem run (ok : Valid fast a n f) (r : Ready a n s) :
     · obtain ⟨z, tail, eq⟩ := ih next tape
       refine ⟨z, more (guard.mpr retry) tail, ?_⟩
       simp only [eq, used, scanned, scan, trial, ite_eq_left retry]
-    · have lt := high_lt x.isLt ok.pos
+    · have lt := high_lt x.isLt pos
       have ticket : (advance s).store.slot[2].toNat = x.val * n / M := by
         simpa [advance, State.read, State.fill, State.perform, State.active, r.live, r.total,
-          he, Op.eval, Expr.eval, Store.put, M] using lt.trans ok.fit
-      obtain ⟨z, tail, eq⟩ := found ok lt next.live next.mem ticket
+          he, Op.eval, Expr.eval, Store.put, M] using lt.trans fit
+      obtain ⟨z, tail, eq⟩ := hit lt next.live next.mem ticket
       refine ⟨z, .seq (.seq (.seq (.read ..) (.op ..))
         (.stop (Bool.eq_false_iff.mpr (mt guard.mp retry)))) tail, ?_⟩
       simp only [eq, used, scanned, scan, trial, ite_eq_right retry, Option.map]
@@ -183,9 +188,10 @@ followed by its own table interpretation. -/
 theorem execute (ok : Valid fast a n f) (xs : Tape 64) :
     ∃ t, Exec (entry fast).body { store := input a n, tape := xs } t ∧
       t.result = reply a (scanned n f 0 xs) := by
-  have eq : (entry fast).body = body fast := by cases fast <;> rfl
+  have eq : (entry fast).body = withTicket (lookup fast) := by cases fast <;> rfl
   rw [eq]
-  exact run (s := { store := input a n, tape := xs }) ok
+  exact runLookup (s := { store := input a n, tape := xs }) (lookup fast) ok.pos ok.fit
+    (fun h => found ok h)
     ⟨rfl, rfl, Nat.mod_eq_of_lt ok.fit, Nat.mod_eq_of_lt ((Nat.mod_lt _ ok.pos).trans ok.fit)⟩
 
 end Kuno.Lang.Programs.Weighted

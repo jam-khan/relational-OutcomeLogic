@@ -73,16 +73,17 @@ theorem finite_iff (src : Valid false a n f) (dst : Valid true b m g)
   simp only [ENNReal.div_mul_cancel (by norm_num : (↑(2 ^ 64 : ℕ) : ℝ≥0∞) ≠ 0) (by simp)] at e
   exact_mod_cast e.symm
 
-/-- The actual Kuno entry with unlimited independent draws returns a
-uniform ticket interpreted by its table. -/
-theorem fresh (ok : Valid fast a n f) :
-    pushforward Result.control (freshLaw (entry fast).body (input a n)) =
+/-- Lift a finite scan specification through independent refill. -/
+theorem fresh_lookup {code : Stmt 64 weightedSig} (pos : 0 < n) (fit : n < 2 ^ 64)
+    (run : ∀ xs, ∃ t, Exec code { store := input a n, tape := xs } t ∧
+      t.result = reply a (scanned n f 0 xs)) :
+    pushforward Result.control (freshLaw code (input a n)) =
       pushforward (fun i : Fin n => tag (some (f i))) (flat (Fin n)) := by
   rw [fresh_observed _ rfl Result.control Control.needs (fun _ => rfl) 0,
-    ← bounded_limit ok.pos ok.fit.le (fun i => tag (some (f i))) 0]
+    ← bounded_limit pos fit.le (fun i => tag (some (f i))) 0]
   apply iSup_congr
   intro k
-  rw [max_eq_right (Nat.zero_le k), finiteLaw_of_exec _ _ k _ (execute ok),
+  rw [max_eq_right (Nat.zero_le k), finiteLaw_of_exec _ _ k _ run,
     pushforward_pushforward, bind_pushforward, tapeLaw, bind_pushforward]
   apply congrArg (Weight.bind _)
   funext xs
@@ -91,6 +92,13 @@ theorem fresh (ok : Valid fast a n f) :
       (if (tag (r.map f)).needs then 0 else Weight.pure (tag (r.map f))) =
         onHit (fun i => tag (some (f i))) r := by cases r <;> rfl
   exact filter _
+
+/-- The actual Kuno entry with unlimited independent draws returns a
+uniform ticket interpreted by its table. -/
+theorem fresh (ok : Valid fast a n f) :
+    pushforward Result.control (freshLaw (entry fast).body (input a n)) =
+      pushforward (fun i : Fin n => tag (some (f i))) (flat (Fin n)) :=
+  fresh_lookup ok.pos ok.fit (execute ok)
 
 /-- No equality of rejection rates is needed when both the cursor and the
 private table are hidden and independent refill is available. -/

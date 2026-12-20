@@ -1,0 +1,91 @@
+{
+  "kuno_gen_mul_shuffle": {
+    "m4_ns": 34.97314453125,
+    "skylake_bypass": 253.0,
+    "skylake_ordered": 797.0,
+    "znver3_bypass": 312.0,
+    "znver3_ordered": 851.0,
+    "instructions": 1151.0,
+    "branches": 135.0,
+    "reads": 171.0,
+    "writes": 131.0,
+    "words": 32.0
+  },
+  "rust_shuffle": {
+    "m4_ns": 87.361572265625,
+    "skylake_bypass": 2910.0,
+    "skylake_ordered": 4512.5,
+    "znver3_bypass": 749.0,
+    "znver3_ordered": 963.5,
+    "instructions": 1701.0,
+    "branches": 363.0,
+    "reads": 151.5,
+    "writes": 148.5,
+    "words": 13.5,
+    "ordering_changes": false
+  },
+  "c_shuffle": {
+    "m4_ns": 296.05078125,
+    "skylake_bypass": 6162.5,
+    "skylake_ordered": 16880.0,
+    "znver3_bypass": 2747.0,
+    "znver3_ordered": 12541.0,
+    "instructions": 7290.0,
+    "branches": 867.0,
+    "reads": 2217.0,
+    "writes": 1169.0,
+    "words": 63.0,
+    "ordering_changes": false
+  },
+  "kuno_gen_floyd_bits": {
+    "m4_ns": 114.5,
+    "skylake_bypass": 494.0,
+    "skylake_ordered": 1703.0,
+    "znver3_bypass": 427.0,
+    "znver3_ordered": 1406.0,
+    "instructions": 2447.0,
+    "branches": 325.0,
+    "reads": 592.0,
+    "writes": 131.0,
+    "words": 32.0
+  },
+  "rust_index": {
+    "m4_ns": 250.0,
+    "skylake_bypass": 868.0,
+    "skylake_ordered": 1131.0,
+    "znver3_bypass": 687.0,
+    "znver3_ordered": 947.0,
+    "instructions": 3494.0,
+    "branches": 1227.0,
+    "reads": 612.0,
+    "writes": 115.0,
+    "words": 32.0,
+    "ordering_changes": true
+  },
+  "rust_stream": {
+    "m4_ns": 4510.4375,
+    "skylake_bypass": 73370.0,
+    "skylake_ordered": 97798.5,
+    "znver3_bypass": 54452.0,
+    "znver3_ordered": 89670.5,
+    "instructions": 130477.0,
+    "branches": 24555.5,
+    "reads": 24397.0,
+    "writes": 12383.5,
+    "words": 4064.0,
+    "ordering_changes": false
+  },
+  "c_choose": {
+    "m4_ns": 5174.15234375,
+    "skylake_bypass": 110704.5,
+    "skylake_ordered": 525554.0,
+    "znver3_bypass": 91726.0,
+    "znver3_ordered": 521659.0,
+    "instructions": 178359.0,
+    "branches": 19831.0,
+    "reads": 79088.0,
+    "writes": 15864.0,
+    "words": 3946.0,
+    "ordering_changes": false
+  }
+}

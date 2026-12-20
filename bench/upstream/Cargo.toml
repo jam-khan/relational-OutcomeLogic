@@ -16,6 +16,10 @@ path = "epochs.rs"
 name = "kuno-subsets"
 path = "subsets.rs"
 
+[[bin]]
+name = "kuno-choices"
+path = "choices.rs"
+
 [features]
 default = ["unbiased"]
 unbiased = ["rand/unbiased"]

@@ -1,7 +1,8 @@
 import RelationalOutcomeLogic
 import Kuno.Schedule.Pack
 import Kuno.Logic.Kernels
-import Kuno.Compiler.Ranked
+import Kuno.Compiler.Alias
+import Kuno.Compiler.Recovery
 import Kuno.Compiler.Shuffle
 import Kuno.Compiler.Subset
 import Kuno.Compiler.Weighted
@@ -490,7 +491,9 @@ run_cmd Elab.Command.liftCoreM do
   for proof in [``Kuno.Shuffle.compiled, ``Kuno.Shuffle.fresh] do
     unless (← dependencies env proof false).contains ``Kuno.Shuffle.tickets do
       throwError "{proof} lost its paired index derivation"
-  for proof in [``Kuno.Speculative.ranked_compiled, ``Kuno.Lang.Programs.Weighted.Blocks.compiled,
+  for proof in [``Kuno.Alias.compiled, ``Kuno.Alias.alternatives, ``Kuno.Alias.cumulative_law,
+      ``Kuno.Speculative.recovery_compiled,
+      ``Kuno.Speculative.ranked_compiled, ``Kuno.Lang.Programs.Weighted.Blocks.compiled,
       ``Kuno.Lang.Programs.Weighted.Blocks.fresh] do
     unless (← dependencies env proof false).contains ``Kuno.Logic.fuseTickets do
       throwError "{proof} lost its probabilistic derivation"

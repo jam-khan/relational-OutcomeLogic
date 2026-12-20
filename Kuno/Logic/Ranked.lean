@@ -68,6 +68,19 @@ private theorem pick_position (d : Decision q n) (no : ¬d.2.val < p d.1) :
   unfold position
   omega
 
+/-- Concatenating the draft intervals turns one uniform integer rank into
+a proposal and a decision. Empty intervals can never be selected. -/
+def draftRanks (q : ℕ → ℕ) (n : ℕ) : Fin (excess q (fun _ => 0) n) ≃ Decision q n where
+  toFun r := pick q (fun _ => 0) n r r.isLt
+  invFun d := ⟨position q (fun _ => 0) d.1 d.2,
+    position_lt d.1.isLt d.2.isLt (Nat.not_lt_zero _)⟩
+  left_inv r := by
+    have := (select_interval r.isLt).2.1
+    apply Fin.ext
+    simp only [position, pick]
+    omega
+  right_inv d := pick_position d (Nat.not_lt_zero _)
+
 variable (bal : ∑ i ∈ Finset.range n, q i = ∑ i ∈ Finset.range n, p i)
 include bal
 
@@ -107,7 +120,7 @@ private theorem twice : Function.Involutive (exchange bal) := by
   exact Prod.ext (pick_position d ok) (Fin.ext pos)
 
 omit bal in
-private def asPair (q p : ℕ → ℕ) (n : ℕ) :
+def asPair (q p : ℕ → ℕ) (n : ℕ) :
     Ticket q p n ≃ Decision q n × Fin (width q p n) where
   toFun t := (⟨t.1, t.2.1⟩, t.2.2)
   invFun z := ⟨z.1.1, z.1.2, z.2⟩

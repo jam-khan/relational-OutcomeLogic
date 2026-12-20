@@ -36,7 +36,7 @@ private theorem cdf : (rankedTables m q p n)[2] =
 private theorem starts : (rankedTables m q p n)[3] =
     Array.ofFn (fun i : Fin n => BitVec.ofNat 64 (excess q p i.val)) := rfl
 
-private theorem cut (size : n < 2 ^ 64) (fit : excess p q n < 2 ^ 64)
+theorem rankedCut (size : n < 2 ^ 64) (fit : excess p q n < 2 ^ 64)
     (hv : v < excess p q n) :
     Cut (rankedTables m q p n)[2] v (select p q n v) := by
   obtain ⟨hy, lo, hi⟩ := select_interval hv
@@ -102,7 +102,7 @@ private theorem recover_ranked {s : S} (ready : Ready m q p n x u s)
   obtain ⟨live, mem, cursor, ticket⟩ := setup
   have spec : Cut t.store.mem[2] (position q p x u) (select p q n (position q p x u)) := by
     rw [mem]
-    exact cut size fit valid
+    exact rankedCut size fit valid
   obtain ⟨z, run, running, same, used, out⟩ :=
     Cut.execute (g := rankedSig) (a := i%2) (s := t) spec live ticket
   have lt : Test.holds (.lt v%3 (.len i%2)) z = true := by
