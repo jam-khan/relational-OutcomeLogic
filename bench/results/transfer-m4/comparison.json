@@ -1,0 +1,91 @@
+{
+  "debias": {
+    "control": "sched_p913_r2_scratch",
+    "selected": "sched_p913_r2_scratch",
+    "workloads": {
+      "fair": 1.0,
+      "skew": 1.0
+    },
+    "speedup": 1.0
+  },
+  "disk": {
+    "control": "sched_p913_r6_scratch",
+    "selected": "sched_p913_r6_scratch",
+    "workloads": {
+      "disk": 1.0
+    },
+    "speedup": 1.0
+  },
+  "ruin": {
+    "control": "sched_p913_r4",
+    "selected": "sched_p913_r4",
+    "workloads": {
+      "ruin_32": 1.0,
+      "ruin_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "dropout": {
+    "control": "sched_p913_r4_plain_scratch",
+    "selected": "sched_p913_r4_plain_scratch",
+    "workloads": {
+      "balanced": 1.0,
+      "dense": 1.0
+    },
+    "speedup": 1.0
+  },
+  "rounding": {
+    "control": "sched_p913_r2_plain_scratch",
+    "selected": "sched_p913_r2_plain_scratch",
+    "workloads": {
+      "round_32": 1.0,
+      "round_4096": 1.0
+    },
+    "speedup": 1.0
+  },
+  "reservoir": {
+    "control": "sched_p913_r4_plain_scratch",
+    "selected": "sched_p913_r4_plain_scratch",
+    "workloads": {
+      "stream_4096": 1.0,
+      "stream_64": 1.0
+    },
+    "speedup": 1.0
+  },
+  "urn": {
+    "control": "sched_p913_r6_scratch",
+    "selected": "sched_p913_r6_scratch",
+    "workloads": {
+      "urn_256": 1.0,
+      "urn_32": 1.0
+    },
+    "speedup": 1.0
+  },
+  "walk": {
+    "control": "sched_p913_r6_plain_scratch",
+    "selected": "sched_p914_r6_plain_scratch",
+    "workloads": {
+      "graph_64": 1.0435037592784981,
+      "graph_8192": 1.0057552082130603
+    },
+    "speedup": 1.0244556313888158
+  },
+  "bootstrap": {
+    "control": "sched_p913_r4_plain_scratch",
+    "selected": "sched_p914_r2_plain_scratch",
+    "workloads": {
+      "bootstrap_1023": 1.3242979469663387,
+      "bootstrap_31": 1.4018077549275816
+    },
+    "speedup": 1.3625017915188549
+  },
+  "systematic": {
+    "control": "sched_p913_r6_plain_scratch",
+    "selected": "sched_p914_r4_scratch",
+    "workloads": {
+      "particles_2048": 0.999155752996369,
+      "particles_32": 1.0273126626532458
+    },
+    "speedup": 1.013136396057317
+  }
+}

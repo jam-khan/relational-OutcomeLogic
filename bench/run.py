@@ -85,7 +85,7 @@ def text_sizes(*objects):
                 yield parts[-1], int(parts[-2], 16)
 
 
-def replay(groups, objects, out):
+def replay(groups, objects, out, vectors=BUILD / "kuno-compiled.jsonl"):
     subprocess.run(["clang", "-dynamiclib" if sys.platform == "darwin" else "-shared",
                     *objects, "-o", out / "check.so"], check=True)
     lib = ct.CDLL(str(out / "check.so"))
@@ -94,7 +94,7 @@ def replay(groups, objects, out):
     def words(xs):
         return (W * len(xs))(*xs)
 
-    for line in (BUILD / "kuno-compiled.jsonl").read_text().splitlines():
+    for line in vectors.read_text().splitlines():
         c = json.loads(line)
         for symbol in groups.get(c["name"], []):
             f = getattr(lib, symbol)

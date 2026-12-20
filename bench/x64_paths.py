@@ -17,6 +17,8 @@ REGIONS = ("scalar", "descriptor", "spill", "output", "stack", "tape", "array", 
 
 
 def region(case, addr, size):
+    if TEXT <= addr and addr + size <= TEXT + (1 << 20):
+        return "constant"
     if FRAME <= addr and addr + size <= FRAME + 8 * len(case["frame"]):
         i = (addr - FRAME) // 8
         if i < case["slots"]:
@@ -73,13 +75,18 @@ class Tracer:
         return self.path, self.counts, self.accesses
 
 
-def vectors(entries):
+def vectors(entries, file="kuno-compiled.jsonl"):
     """Keep the original file line numbers so an outlier is easy to replay."""
-    for line, text in enumerate((BUILD / "kuno-compiled.jsonl").read_text().splitlines(), 1):
+    for line, text in enumerate((BUILD / file).read_text().splitlines(), 1):
         case = json.loads(text)
         entry = case["name"].removeprefix("kuno_gen_")
         if entry in entries:
             yield entry, line, case
+
+
+def transfer_probes(entries):
+    for entry, _, case in vectors(entries, "kuno-transfer-probes.jsonl"):
+        yield entry, "sample", case
 
 
 def probes(templates):

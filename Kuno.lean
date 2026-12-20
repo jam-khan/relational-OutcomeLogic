@@ -2,6 +2,7 @@ import Kuno.Batch
 import Kuno.Compiler.Law
 import Kuno.Compiler.Speculative
 import Kuno.Lang.Tuned
+import Kuno.Lang.Transfer
 import Kuno.Recycle
 import Kuno.Schedule.Pack
 import Kuno.Schedule.Recipe

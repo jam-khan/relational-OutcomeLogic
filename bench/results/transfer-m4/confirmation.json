@@ -1,0 +1,9 @@
+{
+  "seed_start": 631000,
+  "rounds": 64,
+  "extra_c_flags": [
+    "-fno-vectorize",
+    "-fno-slp-vectorize"
+  ],
+  "timing": "ARM64 translation (experimental)"
+}

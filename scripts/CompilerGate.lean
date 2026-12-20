@@ -1,6 +1,7 @@
 import Kuno.Schedule.Recipe
 import Kuno.Schedule.Pack
 import Kuno.Lang.Tuned
+import Kuno.Lang.Transfer
 import Kuno.X64.Program
 import Kuno.X64.Vector
 import Kraken.X64.PrintATT
@@ -96,6 +97,55 @@ private def production : List Kernel :=
 #guard (gccBound.run 32 [0] [1]).map Result.control == some (.done "Invalid" [])
 #guard (gccPair.run 32 [0, 3] [1]).map Result.control == some (.done "Invalid" [])
 #guard (gccPair.run 32 [2^32, 2^32] [1]).map Result.control == some (.done "Invalid" [])
+
+/-- The extra sampler suite has a separate catalog. Keep the original
+comparison and all past schedule searches on their original inputs. -/
+private def transfer : List Kernel :=
+  let mix := (List.range 32).map fun i => (i.toUInt64+1) * 11400714819323198485
+  let cuts := [[], [0], [top], [0,0,top], [top,1,top,0], mix.take 5, mix]
+  let trials := fun args buffers => cuts.map fun tape => {args, tape, buffers : Trial}
+  let empty := List.replicate 8 top
+  [kernel "debias" Transfer.debias (trials [2^63] [] ++ trials [2^60] [] ++
+      [{args := [0], tape := [0,top]}]),
+   kernel "disk" Transfer.disk (trials [] [] ++
+      [{args := [], tape := [top,top,0]}, {args := [], tape := [2147483647]}]),
+   kernel "ruin" Transfer.ruin (trials [3,6,12] [] ++
+      [{args := [0,3,2]}, {args := [4,3,1]}, {args := [3,3,2]}, {args := [1,3,0]}]),
+   kernel "dropout" Transfer.dropout (trials [2^63] [empty] ++
+      [{args := [0], tape := mix, buffers := [empty]}, {args := [top], buffers := [[]]}]),
+   kernel "rounding" Transfer.rounding (trials [] [[0,1,2^32-1,2^32,top,top/2,4,5],empty] ++
+      [{args := [], buffers := [[],[]]}, {args := [], buffers := [[1],[]]}]),
+   kernel "reservoir" Transfer.reservoir (trials [9] [[top,top,top]] ++
+      [{args := [1], buffers := [[1,2]]}, {args := [0], buffers := [[]]},
+       {args := [2], buffers := [[top,top]]}, {args := [4], tape := mix, buffers := [[]]}]),
+   kernel "urn" Transfer.urn (trials [11,5,7] [] ++ trials [top/2+2,top/2,3] [] ++
+      [{args := [0,0,0]}, {args := [1,0,2]}, {args := [1,2,1]}]),
+   kernel "walk" Transfer.walk (trials [0,6] [[0,3,5,6],[1,2,0,0,1,0]] ++
+      [{args := [0,1], buffers := [[0,0],[]]}, {args := [0,1], buffers := [[0,1],[]]},
+       {args := [1,1], buffers := [[0,0],[]]}, {args := [0,1], buffers := [[],[]]},
+       {args := [0,0], buffers := [[],[]]}]),
+   kernel "bootstrap" Transfer.bootstrap (trials [7] [[0,top,3,4,9]] ++
+      [{args := [0], buffers := [[0]]}, {args := [4], buffers := [[]]},
+       {args := [3], tape := [0,0,0], buffers := [[top]]}]),
+   kernel "systematic" Transfer.systematic (trials [3] [[0,4,4,7,24],empty] ++
+      [{args := [0], buffers := [[],[]]}, {args := [2], tape := mix, buffers := [[],[]]},
+       {args := [3], tape := mix, buffers := [[2],empty]}])]
+
+-- Fixed paths for disassembly and cycle models, separate from the gate vectors.
+private def transferProbe (name : String) : Trial :=
+  let xs := (List.range 64).map fun i => (i.toUInt64+9) * 11400714819323198485
+  let out := List.replicate 16 top
+  match name with
+  | "debias" => {args := [2^62], tape := [top, top, 0, top]}
+  | "disk" => {args := [], tape := [top,top,1]}
+  | "ruin" => {args := [4,8,16], tape := xs}
+  | "dropout" => {args := [2^63], tape := xs, buffers := [out]}
+  | "rounding" => {args := [], tape := xs.drop 16, buffers := [xs.take 16, out]}
+  | "reservoir" => {args := [20], tape := xs, buffers := [out.take 4]}
+  | "urn" => {args := [32,12,16], tape := xs}
+  | "walk" => {args := [1,16], tape := xs, buffers := [[0,2,5,6],[1,2,2,0,1,0]]}
+  | "bootstrap" => {args := [16], tape := xs, buffers := [xs.drop 16]}
+  | _ => {args := [5], tape := xs, buffers := [[0,15,24,24,47,50,73,80],out]}
 
 /-- On rejection the decision ticket is either 2 or 3. Reusing the high bit
 always picks the last token. Re-indexing the surviving interval reaches both. -/
@@ -720,7 +770,7 @@ private def faults := [
 
 open Lean Meta Kraken.Parser in
 run_meta do
-  for k in suite ++ production ++ tuned ++ probes do
+  for k in suite ++ production ++ tuned ++ probes ++ transfer do
     let prog := kernelCode k
     let parsed ← Meta.parse (toATT prog)
     unless parsed == prog do
@@ -780,10 +830,11 @@ private def candidates (g : Shape) : List (String × Plan) :=
     (List.range g.slots).map fun i => (s!"slot{i}", { cache := some i })
 
 open Lean in
-private def catalog (all : Bool) : IO Unit := do
+private def catalog (all : Bool) (entries := production ++ tuned)
+    (file := ".lake/build/kuno-plans.jsonl") : IO Unit := do
   let mut lines := #[]
   let mut checked := 0
-  for k in production ++ tuned do
+  for k in entries do
     for (id, plan) in candidates k.shape do
       let prog := compileWith plan (symbol k) k.entry
       let _ ← IO.ofExcept (checkedLayout prog)
@@ -800,11 +851,11 @@ private def catalog (all : Bool) : IO Unit := do
         ("entry", toJson k.name), ("id", toJson id), ("outer", passes plan.outer),
         ("loops", passes plan.loops), ("cache", toJson plan.cache),
         ("assembly", toJson (toATT prog))]))
-  IO.FS.writeFile ".lake/build/kuno-plans.jsonl" ("\n".intercalate lines.toList ++ "\n")
-  IO.println s!"Checked {checked} calls to {lines.size} plans across {(production ++ tuned).length} entries"
+  IO.FS.writeFile file ("\n".intercalate lines.toList ++ "\n")
+  IO.println s!"Checked {checked} calls to {lines.size} plans across {entries.length} entries"
 
 private def findKernel (name : String) : IO Kernel := do
-  let some k := (production ++ tuned).find? fun k => k.name == name |
+  let some k := (production ++ tuned ++ transfer).find? fun k => k.name == name |
     throw (IO.userError s!"unknown scheduled entry '{name}'")
   return k
 
@@ -894,10 +945,30 @@ private def checkVector : IO Unit := do
   IO.FS.writeFile ".lake/build/kuno-vector-x64.S" asm
   IO.println s!"Checked {count} Kraken SIMD calls against the packed sampler"
 
+private def cHeader := "#pragma once\n#include <stdint.h>\ntypedef struct { uint64_t status, cursor; } KunoResult;\n"
+
+private def transferCatalog : IO Unit := do
+  let mut lines := #[]
+  let mut paths := #[]
+  for k in transfer do
+    for c in k.trials do
+      let r ← IO.ofExcept (checkCompiled k c)
+      lines := lines.push (vector k c r)
+    let c := transferProbe k.name
+    let r ← IO.ofExcept (checkCompiled k c)
+    unless status k.shape r.control == 5 do throw (IO.userError s!"probe failed: {k.name}")
+    paths := paths.push (vector k c r)
+  catalog false transfer ".lake/build/kuno-transfer-plans.jsonl"
+  IO.FS.writeFile ".lake/build/kuno-transfer.h" (cHeader ++ String.join (transfer.map declarations))
+  IO.FS.writeFile ".lake/build/kuno-transfer.jsonl" ("\n".intercalate lines.toList ++ "\n")
+  IO.FS.writeFile ".lake/build/kuno-transfer-probes.jsonl" ("\n".intercalate paths.toList ++ "\n")
+  IO.println s!"Checked {lines.size} new sampler vectors and {paths.size} assembly probes"
+
 def main (args : List String) : IO Unit := do
+  if args == ["--transfer"] then return ← transferCatalog
   if let ["--inspect", name] := args then
-    if name == "all" then
-      let info := (production ++ tuned).map fun k =>
+    if name == "all" || name == "transfer" then
+      let info := (if name == "transfer" then transfer else production ++ tuned).map fun k =>
         (k.name, Kuno.Schedule.inspectTree k.entry.body)
       return ← IO.println (Lean.Json.compress (Lean.Json.mkObj info))
     let k ← findKernel name
@@ -905,7 +976,7 @@ def main (args : List String) : IO Unit := do
   if let ["--schedules", file] := args then
     return ← schedules file
   unless args == [] || args == ["--all-plans"] do
-    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans or no arguments")
+    throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer or no arguments")
   checkPack
   checkOptimizations
   checkVector
@@ -959,8 +1030,7 @@ def main (args : List String) : IO Unit := do
     "#ifdef KUNO_TUNED\n" ++ render tuned ++ "#endif\n" ++
     "#ifdef KUNO_TEST\n" ++ render probes ++ "#endif\n"
   IO.FS.writeFile ".lake/build/kuno-compiled-x64.S" assembly
-  let header := "#pragma once\n#include <stdint.h>\ntypedef struct { uint64_t status, cursor; } KunoResult;\n"
-  IO.FS.writeFile ".lake/build/kuno-ports.h" (header ++ String.join ((production ++ tuned).map declarations))
+  IO.FS.writeFile ".lake/build/kuno-ports.h" (cHeader ++ String.join ((production ++ tuned).map declarations))
   IO.FS.writeFile ".lake/build/kuno-compiled.jsonl" ("\n".intercalate lines.toList ++ "\n")
   IO.println (s!"Checked {compared} source, compiled and hand calls across {suite.length} entries, " ++
     s!"plus {(production.map (·.trials.length)).sum} port calls and " ++

@@ -1,0 +1,54 @@
+{
+  "target": "x86_64-unknown-linux-gnu",
+  "march": "x86-64",
+  "c_flags": [
+    "-O3",
+    "-Wall",
+    "-Werror",
+    "-std=c11",
+    "-I",
+    ".lake/build",
+    "-target",
+    "x86_64-unknown-linux-gnu",
+    "-march=x86-64",
+    "-ffreestanding",
+    "-fPIC"
+  ],
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "disassembler": "Apple LLVM version 17.0.0",
+  "object_sha256": {
+    "kuno": "b4823f8f1a40ea2920b21bf02a8c22a9e731f14266269bf09927d6e5d0da36c8",
+    "clang": "96b211b4aeb143d02a12c6c112a50b0ef4a0f4d871161ada84d15d41788d4777"
+  },
+  "gate_pairs": 113,
+  "probe_pairs": 10,
+  "simulations": 80,
+  "unicorn": "2.1.4",
+  "pyelftools": "0.32",
+  "mca": "LLVM version 17.0.6",
+  "iterations": 1,
+  "noalias": [
+    true,
+    false
+  ],
+  "cpus": [
+    "skylake",
+    "znver3"
+  ],
+  "sha256": {
+    "transfer.c": "eb9acc50964b9f3cb39fecf51df1d950359ccd9ec1900832f95cbcfd4ea35d81",
+    "assembly.py": "897dc1bf06272a2cbfddba82a02a2e2cf5b7424bdbb9ffa19a8455fcdbe6ed6f",
+    "kuno-transfer.h": "1e739c4de067faf5adc4779da7ab0facb59e3e5bd16967f2c685a9428964c8ad",
+    "transfer.h": "3869e3c0b8539fe9ecd1fe21de67bd38ae15c5ce9d0d2d0df78b978af8c3700f",
+    "selection.json": "27a1f9a7fbcad55b1bae2a7d12a99a7725b27cb9d503dc89849cbe8e06ceef72",
+    "optimize.py": "1734e38dc37be5d73b04e9e329a0e2c2465e1b51a34046dfa2c53603724aa6fe",
+    "kuno-transfer-plans.jsonl": "edabe0df341ce0671c5503bc513fd99984a5770e14e55ac194dd5b785ac6a93d",
+    "selected-schedules.json": "c842e07bdefb298b3775767436d235a0aed604c87c574d556f99021e5e4a2249",
+    "kuno-transfer.jsonl": "bdafdc4c3207c46b4e969bb7489e4db6027283d294e2683add3bf7893204e9b7",
+    "kuno-transfer-probes.jsonl": "13da3587e43f0f4655d47c54f317d833ed06688737c8f805fcb73866bc896e91",
+    "x64_paths.py": "35dda54d999a4ba37248acedc743d998a1213e028b23542b396770ad60b3f23b",
+    "x64_replay.py": "a81b353f1a67dab49d9a692c6dba60d858bc583c432831a56eb5e0cbb90f4777",
+    "stress.py": "8d5201566ee50d099e4a04768602ba46ec0b1163db66d2892fa041248504f0dd",
+    "assembly.html": "75f95d766008e0995a338d75b6105692bec9ca62d13a4051688fb80989400d4c"
+  }
+}

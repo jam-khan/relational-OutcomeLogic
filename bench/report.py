@@ -41,22 +41,27 @@ def schedule_ablation(run, scores, choices, elapsed):
     Code-equivalent proposals reuse the measurements of their representative."""
     from optimize import names
 
-    phase = "p914" if run["control"] == "phase913" else "p913"
+    if run.get("transfer"):
+        phase = None
+    else:
+        phase = "p914" if run["control"] == "phase913" else "p913"
 
     def resolve(entry, step):
-        name = f"sched_{phase}_{step}_scratch"
+        name = f"sched_{phase}_{step}_scratch" if phase else f"sched_{step}_scratch"
         return run["duplicates"].get(names(entry, name), name)
 
-    if any(resolve(e, "base") not in rows for e, rows in scores.items()):
-        return  # Custom subsets need not contain the ablation suite.
     n = run["rounds_per_split"]
-    if phase == "p914":
+    if phase is None:
+        pairs = [(f"p913_r{i}", f"p914_r{i}") for i in (0, 2, 4, 6)]
+    elif phase == "p914":
         pairs = [("base", "ranges"), ("ranges", "samples"), ("samples", "paired"),
                  ("paired", "safe"), ("base", "draw"), ("safe", "all"), ("base", "all")]
     else:
         pairs = [("base", "coalesce"), ("coalesce", "split"), ("split", "trim"),
                  ("base", "pressure"), ("base", "pipeline"), ("base", "both"),
                  ("global", "all"), ("base", "all")]
+    if any(resolve(e, pairs[0][0]) not in rows for e, rows in scores.items()):
+        return  # Custom subsets need not contain the ablation suite.
     print("\nfixed scratch schedules       changed    speedup     bytes delta")
     for before, after in pairs:
         changed = delta = 0

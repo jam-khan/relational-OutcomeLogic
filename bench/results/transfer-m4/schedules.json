@@ -1,0 +1,5846 @@
+[
+  {
+    "entry": "bootstrap",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p913_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "bootstrap",
+    "name": "p914_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "debias",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "debias",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "disk",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "disk",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "dropout",
+    "name": "p913_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "dropout",
+    "name": "p914_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "reservoir",
+    "name": "p913_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "reservoir",
+    "name": "p914_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "rounding",
+    "name": "p913_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "rounding",
+    "name": "p914_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "ruin",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "ruin",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "systematic",
+    "name": "p913_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "systematic",
+    "name": "p914_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "urn",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "urn",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r0",
+    "steps": [
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r0",
+    "steps": [
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r0_scratch",
+    "steps": [
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r2",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r2_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r2_plain",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r2_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "2"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r4",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r4_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r4_plain",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r4_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r6",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r6_plain",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": false
+  },
+  {
+    "entry": "walk",
+    "name": "p913_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "walk",
+    "name": "p914_r6_plain_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "split"
+      ],
+      [
+        "trim"
+      ],
+      [
+        "paired"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline+safe+draw"
+      ]
+    ],
+    "scratch": true
+  }
+]

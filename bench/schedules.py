@@ -384,6 +384,28 @@ def sampler_policies(recipes):
                            steps=lower(steps, "+safe+draw") + [["paired"]], scratch=True)
 
 
+def transfer_policies(trees):
+    """Same policy for every new entry. Vary only the register budget,
+    exit contract and the existence of buffers as reported by Lean."""
+    mode = "fast+temps+fold+stride+dest+inplace+flow+reuse+pressure+pipeline"
+    for entry, rows in trees.items():
+        buffers = sorted(set(rows[0]["loads"] + rows[0]["stores"]))
+        cache = [["buffers", *map(str, buffers)]] if len(buffers) == 2 else (
+            [["buffer", str(buffers[0])]] if buffers else [])
+        for width in (0, 2, 4, 6):
+            alloc = [["registers", str(width)], ["allocate"]] if width else []
+            variants = [("", alloc + (cache if width else []))]
+            if width and cache:
+                variants.append(("_plain", alloc))
+            for suffix, steps in variants:
+                for scratch in (False, True):
+                    setup = steps + ([["split"], ["trim"]] if scratch else [])
+                    tag = f"r{width}{suffix}" + ("_scratch" if scratch else "")
+                    for phase, option, extra in [("p913", "ranges", ""), ("p914", "paired", "+safe+draw")]:
+                        script = setup + [[option], ["defaults", mode + extra, mode + extra]]
+                        yield dict(entry=entry, name=phase + "_" + tag, steps=script, scratch=scratch)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
@@ -396,6 +418,7 @@ if __name__ == "__main__":
     parser.add_argument("--phase912", action="store_true", help="include instruction selection and controls")
     parser.add_argument("--phase913", action="store_true", help="include live-range and scheduling policies")
     parser.add_argument("--phase914", action="store_true", help="include sampler ranges and fused draws")
+    parser.add_argument("--transfer", action="store_true", help="paired policies on ten new workloads")
     args = parser.parse_args()
     allocate = args.phase913 or args.phase914
     select = args.phase912 or allocate
@@ -403,6 +426,8 @@ if __name__ == "__main__":
     wide = args.phase910b or args.phase910c or loops
     if args.inspect:
         result = inspect(args.inspect)
+    elif args.transfer:
+        result = list(transfer_policies(inspect("transfer")))
     else:
         result = list(examples())
         if args.expanded or args.phase98 or args.phase910 or wide:

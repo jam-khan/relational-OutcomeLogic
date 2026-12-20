@@ -1,6 +1,6 @@
 # Kuno Phase 9.75 — x86-64 assembly comparison
 
-For the latest samplers, see the [Phase 9.14 results](kuno-schedules.md#phase-914f-results) and [assembly comparison](../bench/results/phase914-x64/comparison.html). This page records the original experiment.
+This page records the original experiment. The [9.14 comparison](../bench/results/phase914-x64/comparison.html) covers the original eleven entries. The [transfer study](kuno-transfer.md) includes a separate [assembly report for ten new algorithms](../bench/results/transfer-x64/comparison.html).
 
 [Open the offline report](../bench/results/phase975-x64/comparison.html) to select a sampler and input. Each listing shows how many times the emulator executed an instruction and which memory it accessed. Choose **Stores overwritten before read** to inspect the writes a later iteration replaces.
 

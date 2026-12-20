@@ -69,7 +69,8 @@ const $ = id => document.getElementById(id)
 const data = JSON.parse($('data').textContent)
 const key = r => r.entry + ' · ' + r.case
 for (const r of data.probes.filter(r => r.impl === 'kuno')) {
-  $('path').add(new Option(key(r), key(r), false, key(r) === 'weighted · labels256'))
+  const initial = ['weighted · labels256', 'rounding · sample'].includes(key(r))
+  $('path').add(new Option(key(r), key(r), false, initial))
 }
 function row(table, label, values) {
   const tr = $(table).insertRow()
@@ -123,6 +124,7 @@ function render() {
                                           stack:'Stack',tape:'Tape',array:'Array data'})) {
     row('memory',label,accesses(k))
   }
+  if ('constant_read' in first) row('memory','Read-only constants',accesses('constant'))
   $('model').hidden = !models.length
   for (const cpu of new Set(models.map(r => r.cpu))) {
     for (const noalias of [true,false]) {

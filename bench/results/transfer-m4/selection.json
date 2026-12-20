@@ -1,0 +1,12 @@
+{
+  "debias": "sched_p913_r2_scratch",
+  "disk": "sched_p913_r6_scratch",
+  "ruin": "sched_p913_r4",
+  "dropout": "sched_p913_r4_plain_scratch",
+  "rounding": "sched_p913_r2_plain_scratch",
+  "reservoir": "sched_p913_r4_plain_scratch",
+  "urn": "sched_p913_r6_scratch",
+  "walk": "sched_p914_r6_plain_scratch",
+  "bootstrap": "sched_p914_r2_plain_scratch",
+  "systematic": "sched_p914_r4_scratch"
+}

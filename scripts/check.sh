@@ -18,6 +18,7 @@ lake env lean --run scripts/LanguageGate.lean
 lake env lean --run scripts/KunoGate.lean
 lake env lean --run scripts/ScheduleGate.lean
 lake env lean --run scripts/CompilerGate.lean
+lake env lean --run scripts/CompilerGate.lean --transfer
 if command -v clang >/dev/null 2>&1; then
   clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-compiled-x64.S \
     -o .lake/build/kuno-compiled-x64.o
@@ -43,6 +44,14 @@ if command -v clang >/dev/null 2>&1; then
       "Darwin arm64"|"Linux x86_64"|"Linux aarch64")
         python3 bench/run.py --check
         python3 bench/stress.py
+        # Smoke-test both transfer pools and all C references. Ignore the timings.
+        transfer=.lake/build/check-transfer
+        mkdir -p "$transfer"
+        python3 bench/schedules.py --transfer > "$transfer/schedules.json"
+        python3 bench/optimize.py --transfer --scratch --control phase913 --rounds 1 \
+          --schedules "$transfer/schedules.json" --output "$transfer" > "$transfer/smoke.log"
+        python3 bench/optimize.py --scratch --apply "$transfer/selection.json" --output "$transfer/replay"
+        cmp "$transfer/selected.o" "$transfer/replay/selected.o"
         # Exercise the selector and reproduce the object from just the saved choices.
         plans=.lake/build/check-plans
         python3 bench/schedules.py --phase914 > .lake/build/check-schedules.json

@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 
-from optimize import CONTRACTS
+from optimize import CONTRACTS, TRANSFER
 from run import BUILD, CC, HERE, TARGET, text_sizes
 
 DEFAULT = HERE / "results/phase97-m4/selection.json"
@@ -75,8 +75,8 @@ def parse_disassembly(text, sizes):
     return functions
 
 
-def disassemble(obj, tool, impl, out):
-    names = {PREFIXES[impl] + e: e for e in CONTRACTS}
+def disassemble(obj, tool, impl, out, entries):
+    names = {PREFIXES[impl] + e: e for e in entries}
     sizes = dict(text_sizes(obj))
     if names.keys() - sizes.keys():
         raise ValueError(f"missing {impl} functions: {names.keys() - sizes.keys()}")
@@ -134,13 +134,17 @@ def comparison(out, rows, samples, models, listings):
     (out / "comparison.html").write_text(template.replace("<!--DATA-->", payload))
 
 
-def trace_calls(objects, bodies, rows, out, mca, cpus):
+def trace_calls(objects, bodies, rows, out, mca, cpus, transfer):
     import x64_paths as xp
 
     machines = {k: xp.Tracer(path, PREFIXES[k]) for k, path in objects.items()}
     templates, corpus, samples, models = {}, [], [], []
     annotations = {}
-    for family, cases in [("gate", xp.vectors(CONTRACTS)), ("probe", xp.probes(templates))]:
+    entries = TRANSFER if transfer else CONTRACTS
+    vectors = xp.vectors(entries, "kuno-transfer.jsonl" if transfer else "kuno-compiled.jsonl")
+    probes = xp.transfer_probes(entries) if transfer else xp.probes(templates)
+    regions = (*xp.REGIONS, "constant") if transfer else xp.REGIONS
+    for family, cases in [("gate", vectors), ("probe", probes)]:
         for entry, label, case in cases:
             if family == "gate":
                 templates.setdefault(entry, case)
@@ -154,7 +158,7 @@ def trace_calls(objects, bodies, rows, out, mca, cpus):
                 row = dict(entry=entry, case=label, impl=impl, status=case["status"],
                            words=case["cursor"], **counts(executed))
                 for direction in ("read", "write"):
-                    for name in xp.REGIONS:
+                    for name in regions:
                         key = name + "_" + direction
                         row[key] = memory[key]
                     row["frame_" + direction] = sum(memory[k + "_" + direction]
@@ -176,9 +180,9 @@ def trace_calls(objects, bodies, rows, out, mca, cpus):
                         metrics = model(mca, cpu, executed, alias)
                         models.append(dict(entry=entry, case=label, impl=impl, cpu=cpu,
                                            noalias=alias, **metrics))
-        if set(templates) != set(CONTRACTS):
+        if set(templates) != set(entries):
             raise ValueError("missing Lean cases for one or more entries")
-    if {r["entry"] for r in samples} != set(CONTRACTS):
+    if {r["entry"] for r in samples} != set(entries):
         raise ValueError("missing path probes")
     save_csv(out / "vectors.csv.gz", corpus)
     save_csv(out / "probes.csv", samples)
@@ -200,7 +204,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--selection", type=Path, help="rebuild these schedules (default Phase 9.7)")
-    source.add_argument("--object", type=Path, help="an already built 11-entry Kuno object")
+    source.add_argument("--object", type=Path, help="an already built Kuno object")
+    parser.add_argument("--transfer", action="store_true", help="compare the ten transfer workloads")
     parser.add_argument("--output", type=Path, default=BUILD / "assembly")
     parser.add_argument("--trace", action="store_true", help="trace and check both objects in Unicorn")
     parser.add_argument("--scratch", action="store_true", help="accept scratch-mode recipes during replay")
@@ -219,24 +224,30 @@ def main():
                          (not args.trace and (out / "probes.csv").exists())):
         parser.error("this folder has a more detailed report, use a fresh --output directory")
     out.mkdir(exist_ok=True, parents=True)
-    files = [BUILD / "kuno-ports.h", HERE / "kernels.c", HERE / "kernels.h", Path(__file__)]
+    entries = TRANSFER if args.transfer else CONTRACTS
+    if args.transfer and not (args.selection or args.object):
+        parser.error("--transfer needs a saved selection or an object")
+    source_file = HERE / ("transfer.c" if args.transfer else "kernels.c")
+    files = [source_file, Path(__file__)]
+    files += ([BUILD / "kuno-transfer.h", HERE / "transfer.h"] if args.transfer else
+              [BUILD / "kuno-ports.h", HERE / "kernels.h"])
     if not args.object:
         selection = (args.selection or DEFAULT).resolve()
         subprocess.run([sys.executable, HERE / "optimize.py", "--apply", selection,
                         *(["--scratch"] if args.scratch else []),
                         "--output", out / "replay"], check=True)
         args.object = out / "replay/selected.o"
-        files += [selection, HERE / "optimize.py", BUILD / "kuno-plans.jsonl"]
+        files += [selection, HERE / "optimize.py", BUILD / ("kuno-transfer-plans.jsonl" if args.transfer else "kuno-plans.jsonl")]
         if any(s.startswith("sched_") for s in json.loads(selection.read_text()).values()):
             files.append(selection.with_name("selected-schedules.json"))
     objects = {"kuno": args.object.resolve(), "clang": out / "clang.o"}
     if objects["kuno"] == objects["clang"]:
         parser.error("Kuno input would be overwritten by the Clang object")
-    subprocess.run([*CFLAGS, "-c", HERE / "kernels.c", "-o", objects["clang"]], check=True)
-    bodies = {k: disassemble(obj, tool, k, out) for k, obj in objects.items()}
+    subprocess.run([*CFLAGS, "-c", source_file, "-o", objects["clang"]], check=True)
+    bodies = {k: disassemble(obj, tool, k, out, entries) for k, obj in objects.items()}
     rows = []
     print("entry           Kuno/Clang bytes   Kuno/Clang instructions")
-    for e in CONTRACTS:
+    for e in entries:
         for impl in PREFIXES:
             size, body = bodies[impl][e]
             rows.append(dict(entry=e, impl=impl, bytes=size, **counts(body.values())))
@@ -249,9 +260,11 @@ def main():
                     disassembler=subprocess.check_output([tool, "--version"], text=True).splitlines()[0],
                     object_sha256={k: sha(v) for k, v in objects.items()})
     if args.trace or args.mca:
-        files += [BUILD / "kuno-compiled.jsonl", HERE / "x64_paths.py",
+        files += ([BUILD / "kuno-transfer.jsonl", BUILD / "kuno-transfer-probes.jsonl"]
+                  if args.transfer else [BUILD / "kuno-compiled.jsonl"])
+        files += [HERE / "x64_paths.py",
                   HERE.parent / "scripts/x64_replay.py", HERE / "stress.py", HERE / "assembly.html"]
-        manifest.update(trace_calls(objects, bodies, rows, out, args.mca, args.cpus))
+        manifest.update(trace_calls(objects, bodies, rows, out, args.mca, args.cpus, args.transfer))
         if args.mca:
             lines = subprocess.check_output([args.mca, "--version"], text=True).splitlines()
             manifest["mca"] = next(s.strip() for s in lines if "version" in s.lower())

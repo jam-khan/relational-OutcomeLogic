@@ -5,26 +5,27 @@ import argparse
 from pathlib import Path
 import subprocess
 
-from assembly import CONTRACTS, PREFIXES, counts, parse_disassembly, save_csv
+from assembly import CONTRACTS, TRANSFER, PREFIXES, counts, parse_disassembly, save_csv
 from run import text_sizes
 from stress import RADIX, draw
-from x64_paths import Tracer, probes, vectors
+from x64_paths import Tracer, probes, transfer_probes, vectors
 
 
-def trace(directory, all_inputs=False, shuffle_resumes=False):
+def trace(directory, all_inputs=False, shuffle_resumes=False, transfer=False):
     obj = directory / "candidates.o"
     prefix = PREFIXES["kuno"]
     sizes = dict(text_sizes(obj))
     text = subprocess.check_output(["objdump", "-d", "--no-show-raw-insn", obj], text=True)
     bodies = parse_disassembly(text, sizes)
     templates = {}
-    corpus = list(vectors(CONTRACTS))
+    corpus = list(vectors(TRANSFER, "kuno-transfer.jsonl") if transfer else vectors(CONTRACTS))
     for entry, _, case in corpus:
         templates.setdefault(entry, case)
     tracer = Tracer(obj, prefix)
     if all_inputs:
         replay(directory / "vector-plans.csv.gz", corpus, tracer, prefix, bodies, sizes)
-    replay(directory / "probe-plans.csv", probes(templates), tracer, prefix, bodies, sizes)
+    cases = transfer_probes(TRANSFER) if transfer else probes(templates)
+    replay(directory / "probe-plans.csv", cases, tracer, prefix, bodies, sizes)
     if shuffle_resumes:
         check_resumes(templates, tracer, prefix, sizes)
 
@@ -101,5 +102,8 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path, help="search output containing candidates.o")
     parser.add_argument("--all-inputs", action="store_true", help="also check every matching Lean vector")
     parser.add_argument("--shuffle-resumes", action="store_true", help="check short tails and retries")
+    parser.add_argument("--transfer", action="store_true", help="use the ten transfer workloads")
     args = parser.parse_args()
-    trace(args.directory, args.all_inputs, args.shuffle_resumes)
+    if args.shuffle_resumes and args.transfer:
+        parser.error("shuffle resumes require the original suite")
+    trace(args.directory, args.all_inputs, args.shuffle_resumes, args.transfer)

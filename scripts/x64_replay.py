@@ -12,12 +12,44 @@ SAVED = (x86.UC_X86_REG_RBX, x86.UC_X86_REG_RBP, x86.UC_X86_REG_R12,
          x86.UC_X86_REG_R13, x86.UC_X86_REG_R14, x86.UC_X86_REG_R15)
 
 
+def with_constants(elf, code, relocs):
+    """Place Clang's aligned SIMD literals after .text, resolving just local
+    R_X86_64_PC32 references. Keep rejecting calls and external symbols."""
+    if elf["e_machine"] != "EM_X86_64" or elf["e_type"] != "ET_REL":
+        raise ValueError("expected an x86-64 relocatable object")
+    image = bytearray(code)
+    offsets = {}
+    symbols = elf.get_section(relocs["sh_link"])
+    for rel in relocs.iter_relocations():
+        sym = symbols.get_symbol(rel["r_info_sym"])
+        index = sym["st_shndx"]
+        if rel["r_info_type"] != 2 or not isinstance(index, int):
+            raise ValueError("unsupported text relocation")
+        section = elf.get_section(index)
+        if not section.name.startswith(".rodata.cst") or section["sh_flags"] & 5:
+            raise ValueError("expected a read-only constant")
+        if index not in offsets:
+            align = max(1, section["sh_addralign"])
+            image.extend(bytes(-(TEXT + len(image)) % align))
+            offsets[index] = len(image)
+            image.extend(section.data())
+        pos = rel["r_offset"]
+        if pos + 4 > len(code) or sym["st_value"] >= section["sh_size"]:
+            raise ValueError("relocation outside its section")
+        # S + A - P. All three are relative to the same load address.
+        struct.pack_into("<i", image, pos, offsets[index] + sym["st_value"] + rel["r_addend"] - pos)
+    return bytes(image)
+
+
 def read_object(obj, prefix):
     with obj.open("rb") as stream:
         elf = ELFFile(stream)
-        if elf.get_section_by_name(".rela.text") or elf.get_section_by_name(".rel.text"):
+        relocs = elf.get_section_by_name(".rela.text")
+        if elf.get_section_by_name(".rel.text") or (relocs and prefix != "c_"):
             raise ValueError("unresolved text relocations")
         code = elf.get_section_by_name(".text").data()
+        if relocs:
+            code = with_constants(elf, code, relocs)
         symbols = {s.name: TEXT + s["st_value"] for s in
                    elf.get_section_by_name(".symtab").iter_symbols() if s.name.startswith(prefix)}
     return code, symbols

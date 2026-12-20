@@ -29,22 +29,29 @@ CONTRACTS = {
 }
 
 
-def read_catalog(recipes=None):
-    if not CATALOG.is_file():
+TRANSFER = {entry: (entry.upper(), "ORIGINAL") for entry in (
+    "debias", "disk", "ruin", "dropout", "rounding", "reservoir", "urn", "walk", "bootstrap", "systematic")}
+TRANSFER_CATALOG = BUILD / "kuno-transfer-plans.jsonl"
+
+
+def read_catalog(recipes=None, transfer=False):
+    catalog = TRANSFER_CATALOG if transfer else CATALOG
+    contracts = TRANSFER if transfer else CONTRACTS
+    if not catalog.is_file():
         raise ValueError("generate the catalog with lake env lean --run scripts/CompilerGate.lean")
     plans = {}
-    for line in CATALOG.read_text().splitlines():
+    for line in catalog.read_text().splitlines():
         p = json.loads(line)
         key = p["entry"], p["id"]
-        if key in plans or p["entry"] not in CONTRACTS:
+        if key in plans or p["entry"] not in contracts:
             raise ValueError(f"unexpected catalog entry {key}")
         plans[key] = p
-    if set(CONTRACTS) != {e for e, p in plans if p == "baseline"}:
+    if set(contracts) != {e for e, p in plans if p == "baseline"}:
         raise ValueError("incomplete plan catalog")
     if recipes:
         for record in schedules.compile_recipes(recipes):
             key = record["entry"], record["id"]
-            if key in plans or key[0] not in CONTRACTS or not key[1].startswith("sched_"):
+            if key in plans or key[0] not in contracts or not key[1].startswith("sched_"):
                 raise ValueError(f"invalid scheduled variant {key}")
             plans[key] = record
     return plans
@@ -67,13 +74,13 @@ def functions(plans, selection=None):
         result[symbol] = body
     # Keep exported symbol order independent of the order of candidate recipes.
     if selection:
-        return {"kuno_gen_" + e: result["kuno_gen_" + e] for e in CONTRACTS if e in selection}
+        return {"kuno_gen_" + e: result["kuno_gen_" + e] for e in (*CONTRACTS, *TRANSFER) if e in selection}
     return result
 
 
 def declarations(plans):
     lines, groups = [], []
-    for entry, (kind, contract) in CONTRACTS.items():
+    for entry, (kind, contract) in {**CONTRACTS, **TRANSFER}.items():
         variants = []
         for e, plan in plans:
             if e != entry:
@@ -89,7 +96,7 @@ def declarations(plans):
     return "\n".join([*lines, "static const Group groups[] = {", *groups, "};", ""])
 
 
-def measure(out, plans, image, rounds, seed, scratch):
+def measure(out, plans, image, rounds, seed, scratch, transfer):
     (out / "candidates.h").write_text(declarations(plans))
     if platform.machine() in ("arm64", "aarch64"):
         target = "ARM64 translation (experimental)"
@@ -102,7 +109,8 @@ def measure(out, plans, image, rounds, seed, scratch):
         raise ValueError("speed search requires ARM64 or x86-64 Linux")
     print(f"Timing {len(plans)} candidates on {target}", flush=True)
     kernels = out / "kernels.o"
-    subprocess.run([*CC, "-fPIC", "-c", HERE / "kernels.c", "-o", kernels], check=True)
+    source = "transfer.c" if transfer else "kernels.c"
+    subprocess.run([*CC, "-fPIC", "-c", HERE / source, "-o", kernels], check=True)
     if native.suffix == ".S":
         subprocess.run(["clang", "-c", native, "-o", native.with_suffix(".o")], check=True)
     objects = [native.with_suffix(".o"), kernels]
@@ -110,8 +118,10 @@ def measure(out, plans, image, rounds, seed, scratch):
     for symbol in image:
         orig = symbol.partition("__")[0]
         groups.setdefault(orig, [orig.replace("kuno_gen_", "c_")]).append(symbol)
-    replay(groups, objects, out)
+    replay(groups, objects, out, BUILD / ("kuno-transfer.jsonl" if transfer else "kuno-compiled.jsonl"))
     flags = ["-DKUNO_SCRATCH"] if scratch else []
+    if transfer:
+        flags.append("-DKUNO_TRANSFER")
     subprocess.run([*CC, "-I", out, "-DKUNO_SEARCH", *flags, HERE / "measure.c", *objects,
                     "-o", out / "compare"], check=True)
     data = subprocess.check_output([out / "compare", str(2 * rounds), str(seed)])
@@ -164,7 +174,7 @@ def instructions(assembly):
 
 def search(args, catalog):
     out = args.output
-    entries = args.only or list(CONTRACTS)
+    entries = args.only or list(TRANSFER if args.transfer else CONTRACTS)
     allowed = {"baseline", *args.plans} if args.plans else None
     plans = {(e, p): record for (e, p), record in catalog.items()
              if e in entries and (not allowed or p in allowed)}
@@ -199,7 +209,7 @@ def search(args, catalog):
         raise ValueError("could not read candidate symbol sizes")
     target, times = None, {}
     if args.objective == "speed":
-        target, times = measure(out, plans, image, args.rounds, args.seed, args.scratch)
+        target, times = measure(out, plans, image, args.rounds, args.seed, args.scratch, args.transfer)
     elif args.workloads:
         raise ValueError("--workloads needs --objective speed")
     unknown = set(args.workloads or []) - {w for _, _, w, _ in times}
@@ -233,8 +243,11 @@ def search(args, catalog):
         timing = (f', {row["held_out"]:.3f}x speedup, {row["time_over_c"]:.2f}x C time'
                   if target else "")
         print(f'{entry:14} {pick:10} {choices["baseline"]["bytes"]:4} -> {row["bytes"]:4} B{timing}')
-    sources = [CATALOG, BUILD / "kuno-ports.h", HERE / "kernels.c", HERE / "kernels.h",
-               HERE / "measure.c", HERE / "arm64.py", HERE / "run.py", Path(__file__)]
+    sources = ([TRANSFER_CATALOG, BUILD / "kuno-transfer.h", BUILD / "kuno-transfer.jsonl",
+                HERE / "transfer.c", HERE / "transfer.h", HERE / "transfer_work.h",
+                HERE.parent / "Kuno/Lang/Transfer.lean"] if args.transfer else
+               [CATALOG, BUILD / "kuno-ports.h", HERE / "kernels.c", HERE / "kernels.h"])
+    sources.extend([HERE / "measure.c", HERE / "arm64.py", HERE / "run.py", Path(__file__)])
     if args.schedules:
         sources.extend([HERE / "schedules.py", args.schedules])
     if comparison:
@@ -247,7 +260,7 @@ def search(args, catalog):
         "control": args.control, "objective": args.objective, "timing": target, "rounds_per_split": args.rounds if target else 0,
         "workloads": args.workloads, "plans": args.plans, "platform": platform.platform(),
         "candidates": len(plans), "entry_points": entries, "duplicates": duplicates,
-        "scratch": args.scratch,
+        "scratch": args.scratch, "transfer": args.transfer,
         "image_sha256": hashlib.sha256((out / "candidates.S").read_bytes()).hexdigest(),
         "compiler": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
         "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}})
@@ -266,7 +279,8 @@ def main():
     parser.add_argument("--control", choices=["fixed", *CONTROLS], default="fixed",
                         help="compare against fixed plans or an earlier schedule pool")
     parser.add_argument("--native-x64", action="store_true", help="require an x86-64 Linux timing host")
-    parser.add_argument("--only", choices=CONTRACTS, nargs="+", help="limit exported entries")
+    parser.add_argument("--transfer", action="store_true", help="use the ten-entry transfer suite")
+    parser.add_argument("--only", choices=(*CONTRACTS, *TRANSFER), nargs="+", help="limit exported entries")
     parser.add_argument("--plans", nargs="+", help="limit search plans, always including baseline")
     parser.add_argument("--workloads", nargs="+", help="score only these benchmark cases")
     parser.add_argument("--seed", type=int, default=80000, help="first input seed before mixing")
@@ -285,7 +299,11 @@ def main():
             parser.error("expected a nonempty entry-to-plan JSON object")
         if not args.schedules and any(str(p).startswith("sched_") for p in selection.values()):
             args.schedules = args.apply.with_name("selected-schedules.json")
-    catalog = read_catalog(args.schedules)
+    if args.apply and set(selection).issubset(TRANSFER):
+        args.transfer = True
+    if args.only and not set(args.only).issubset(TRANSFER if args.transfer else CONTRACTS):
+        parser.error("--only entries must belong to the selected suite")
+    catalog = read_catalog(args.schedules, args.transfer)
     if not args.scratch and any(r.get("scratch") for (e, p), r in catalog.items()
                                 if not args.apply or selection.get(e) == p):
         parser.error("this recipe uses private scalar cells on exit, pass --scratch to accept that contract")

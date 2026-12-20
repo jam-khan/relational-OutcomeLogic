@@ -2,6 +2,8 @@
 
 The [sampler optimizations](#phase-914-sampler-optimizations) build on [register scheduling](#phase-913-register-allocation-and-scheduling), [instruction selection](#phase-912-instruction-selection), [loop optimizations](#phase-911-loop-optimizations) and [exit contracts](#phase-910b-and-910c). The [assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
 
+The [ten-entry transfer study](kuno-transfer.md) measures these passes on new algorithms with independent Clang baselines.
+
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
 ## Try a schedule

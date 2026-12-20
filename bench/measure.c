@@ -1,13 +1,21 @@
 // Timed loops use the generated entry ABI for both Kuno and C. Build without LTO.
 #define _DARWIN_C_SOURCE
 #define _GNU_SOURCE
+#ifdef KUNO_TRANSFER
+#include "transfer.h"
+#else
 #include "kernels.h"
+#endif
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 
+#ifdef KUNO_TRANSFER
+enum Kind { DEBIAS, DISK, RUIN, DROPOUT, ROUNDING, RESERVOIR, URN, WALK, BOOTSTRAP, SYSTEMATIC };
+#else
 enum Kind { BOUND, PAIR, SHUFFLE, WEIGHTED, SPEC };
+#endif
 enum Plan { ORIGINAL, TUNED, SEPARATE, REUSE, LAZY };
 
 typedef struct {
@@ -16,6 +24,7 @@ typedef struct {
     Word a, b;
 } Work;
 
+#ifndef KUNO_TRANSFER
 static const Work workloads[] = {
     {"bound_10", BOUND, 10, 0}, {"bound_hard", BOUND, (UINT64_C(1)<<63)+1, 0},
     {"pair_1000", PAIR, 1000, 999},
@@ -26,6 +35,7 @@ static const Work workloads[] = {
     {"weighted_16384", WEIGHTED, 16384, 0},
     {"spec_8", SPEC, 8, 0}, {"spec_256", SPEC, 256, 0}, {"spec_4096", SPEC, 4096, 0},
 };
+#endif
 
 typedef struct {
     const char *name;
@@ -76,7 +86,10 @@ static const Variant variants[][MAX_VARIANTS] = {
 #endif
 
 enum { CALLS = 131072, MAX_ROWS = 32768, CAP = 4 * CALLS };
-static Word tape[CAP], ids[MAX_ROWS], q[MAX_ROWS], p[MAX_ROWS], table[4 * MAX_ROWS];
+static Word tape[CAP], ids[MAX_ROWS], q[MAX_ROWS], table[4 * MAX_ROWS];
+#ifndef KUNO_TRANSFER
+static Word p[MAX_ROWS];
+#endif
 static volatile Word sink;
 
 static void require(int ok, const char *message) {
@@ -108,6 +121,11 @@ static void fill(Word seed, Word count, unsigned cost) {
     }
 }
 
+typedef struct { Word used, hash, elapsed; } Sample;
+
+#ifdef KUNO_TRANSFER
+#include "transfer_work.h"
+#else
 static Word setup(const Work *w, Word rounds) {
     Word n = w->a;
     if (w->kind == WEIGHTED) {
@@ -133,8 +151,6 @@ static Word setup(const Work *w, Word rounds) {
     }
     return nanos() - start;
 }
-
-typedef struct { Word used, hash, elapsed; } Sample;
 
 static Sample run(const Work *w, const Variant *v, Word calls, Word limit, Word seed, unsigned cost) {
     Word f[32] = {0}, n = w->a, used = 0, hash = 0;
@@ -202,6 +218,8 @@ static Word repetitions(const Work *w) {
     if (w->kind == SPEC && w->a > 64) return (64 * CALLS) / w->a;
     return CALLS;
 }
+
+#endif
 
 #ifdef KUNO_SEARCH
 // Every variant in a group implements the same entry and uses the same inputs.
