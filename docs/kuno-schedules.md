@@ -1,6 +1,6 @@
 # Kuno — Verified schedules
 
-The [latest comparison](#phase-910b-and-910c) separates wider register allocation from eliminating dead scalar writes. The [x86-64 assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
+The [instruction selection experiments](#phase-912-instruction-selection) build on [loop optimizations](#phase-911-loop-optimizations) and [register allocation and exit contracts](#phase-910b-and-910c). The [assembly guide](kuno-assembly.md) explains how to compare Kuno and Clang on identical inputs.
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
@@ -54,18 +54,28 @@ Save the example as `.lake/build/example.json`. Use `python3 bench/optimize.py -
 | `forward key` | Replace a load immediately following a load or store at the same address with a scalar expression. Keep the first access and its fault. |
 | `dead key` | Remove the first of two assignments to one slot if the second expression ignores the first result. |
 | `hoist key` | Move a pure assignment out of a loop under a copy of the guard. Reject dependencies that change the guard or make the expression vary. |
+| `unswitch key` | Lift the invariant first conjunct of a branch at the start of the loop. The other conjunct stays inside the loop. |
+| `licm key` | Hoist a prefix of independent invariant assignments, then try unswitching. Leave the loop alone when neither rule applies. |
+| `version key b` | For a loop guarded by `i < len(a)`, test `len(a) ≤ len(b)` outside the loop. The cursor follows the fast version. |
+| `nonempty key` | Put the loop behind a copy of its guard. The cursor follows the guarded loop. |
 | `registers n` | Set a limit from 2 through 6 and enable write-back. Without this command the limit is two and write-back is optional. |
 | `allocate` | Fill unused registers using backward liveness and estimated savings. |
 | `allocate key` or `allocate-loops` | Choose registers for a named loop or for each loop. Restore the enclosing allocation on normal exit. |
+| `delay key` | Acquire scalar and buffer registers only inside a named loop, sequence or branch. Rank slots using that subtree. Combine with `nonempty` to skip setup on a zero-trip loop. |
 | `write-back` | Delay pinned scalar stores until a register changes roles or the function exits. |
 | `buffer i` | Cache the pointer and, when possible, the length of buffer `i`. Two scalar pins can coexist with a cached buffer if `write-back` is enabled. |
+| `buffers a b` | Cache two distinct base pointers in R12 and R13. Enables write-back and needs two scalar pins, explicit or automatic. |
+| `limit i` | Keep buffer `i`'s length in RDX. Use `+fold` to compare a resident index with it directly. |
 | `guarded` | Omit bounds checks justified by the true arm of an index test or an earlier successful load. |
 | `propagate` | Enable `guarded`, use both conjuncts of successful tests, and preserve known bounds across code that cannot modify the index. |
+| `ranges` | Enable propagation, check loop invariants and derive bounds for paired buffers and unsigned binary-search midpoints. |
 | `select` | Lower a supported pair of pure assignments to conditional moves. Other branches keep their usual lowering. |
 | `pin slot` or `promote key role` | Pin distinct slots for the entry in the order R11, R10, R14, R15, RBX, RBP, up to the configured limit. |
 | `defaults outer loops` or `lower key mode` | Choose `compact`, `fast`, `direct`, `branch` or `baseline`. Compact mode reorders additions with a resident operand and forwards a grouped index computation to its load. A named override covers a guard and its body up to nested loops. |
 
-Append `+temps` to a mode to keep a temporary in RCX where safe. Append `+fold` to use frame operands and compare pinned registers in place. For example, `["lower", "bs", "compact+temps+fold"]` enables both in the selected search loop. In Lean the corresponding passes are `{ reorder := true, temps := true, foldInputs := true }`.
+Append `+temps` to a mode to keep a temporary in RCX where safe. Append `+fold` to use frame operands and compare pinned registers in place. Append `+stride` for direct induction updates and scaled register indexing. For example, `["lower", "bs", "compact+temps+fold+stride"]` enables all three for the selected loop.
+
+The [instruction selection modifiers](#phase-912-instruction-selection) are `+dest`, `+inplace`, `+flow` and `+reuse`. They work with both `lower` and `defaults`.
 
 Paths are inspection results. Use the named cursors for edits. Unknown names, missing matches, dependency conflicts, excess register requests and invalid final entries produce errors. For example, swapping `x = 1` with `y = x` fails because the second statement reads the slot written by the first. [Regression tests](../scripts/ScheduleGate.lean) include these failures and check that named cursors follow moved code.
 
@@ -75,7 +85,7 @@ Paths are inspection results. Use the named cursors for edits. Unknown names, mi
 - [Edit composition](../Kuno/Schedule/Edit.lean) lifts the proof through the surrounding syntax. [Inspection](../Kuno/Schedule/Inspect.lean) helps choose a target. Every proof checks the actual subtree, so a mistaken heuristic cannot authorize an unsound transformation.
 - [Finalization](../Kuno/Schedule/Program.lean) checks the source language's initialization and exit conditions and the original frame capacity. `Artifact.correct` composes the result with the [Kraken compiler theorem](kuno-compiler.md). It retains the original input assumptions, including a terminating source execution and a well-formed target layout.
 - [Loop motion](../Kuno/Schedule/Motion.lean) preserves zero-iteration behavior and checkpoint fields. The [allocation proof](../Kuno/Compiler/Allocation.lean) covers both write-through and write-back. Every exit restores the callee-saved registers. The default also restores every scalar. [Scratch mode](#phase-910b-and-910c) requires an explicit choice by the caller.
-- [Bounds facts](../Kuno/Compiler/Bounds.lean) track a specific slot and buffer. A load that overwrites its index invalidates that fact. The [shared dependency analysis](../Kuno/Lang/Effects.lean) proves that a statement preserves unmodified scalar values and all buffer lengths. Loop bodies start from the guard that just succeeded, so facts from earlier iterations cannot leak into a later one. [Instruction selection](../Kuno/Compiler/Select.lean) handles a grouped index assignment and load, and branches of the form `if a < b then x := u else y := v + k` for scalar slots and `0 ≤ k < 128`.
+- The [bounds analysis](../Kuno/Compiler/Facts.lean) invalidates facts about overwritten slots. The [proof](../Kuno/Compiler/Bounds.lean) uses [dependencies](../Kuno/Lang/Effects.lean) to justify preserving other facts. Only facts reestablished at the back edge can be assumed on subsequent iterations. [Instruction selection](../Kuno/Compiler/Select.lean) also checks the facts used by a grouped index assignment and load.
 
 ## Changing the randomness contract
 
@@ -367,3 +377,164 @@ uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 
   python bench/assembly.py --scratch --selection "$out/selection.json" --mca --output "$out/assembly"
 cmp "$out/selected.o" "$out/assembly/replay/selected.o"
 ```
+
+## Phase 9.11 loop optimizations
+
+A scan over draft and target tables pays for two loads per row. The old code also fetched the target pointer and length on every iteration. The following schedule checks the relative lengths once, then keeps both base addresses in registers only on the fast path.
+
+```lean
+import Kuno.Schedule.Recipe
+import Kuno.Lang.Production
+open Kuno.Schedule Kuno.Lang.Programs
+
+def scanSchedule : Script := [
+  .find "scan" "loop" 0,
+  .edit "scan" (.version 1),
+  .delay "scan",
+  .registers 6, .allocate, .buffers 0 1, .ranges,
+  .lower "scan" { reorder := true, temps := true, foldInputs := true, stride := true }]
+
+#eval (Kuno.Schedule.run speculative scanSchedule).map (·.plan)
+#check Kuno.Compiler.midpoint_lt
+#check Kuno.Compiler.backEdge
+#check Artifact.correct
+```
+
+| Phase | Change | What Lean checks |
+|---|---|---|
+| 9.11a | [Two cached pointers](../Kuno/Compiler/Allocation.lean) | R12 and R13 hold distinct buffer roles. R13 stops serving as the first length. Both caller values are restored even on a fault. |
+| 9.11b | [Loop-invariant code motion](../Kuno/Schedule/Motion.lean) | Hoisted assignments stay behind the entry guard. Unswitching requires the moved test's inputs to survive writes on both arms. In `gcc_shuffle` the size test moves out while the parity test stays inside. |
+| 9.11c | [Loop bounds](../Kuno/Compiler/Bounds.lean) | A bound must follow from the entry path and survive the back edge. A join keeps the intersection of its arms. If `lo < hi ≤ length`, then `lo + ((hi - lo) >> 1)` is in range even near the unsigned word limit. |
+| 9.11d | [Induction updates and addressing](../Kuno/Compiler/Operations.lean) | A single current register can receive `addq` with a small constant in place. A proved index can address a word directly as `(base,index,8)`. Aliased register copies and unproved accesses use the ordinary lowering. |
+| 9.11e | [Delayed allocation](../Kuno/Schedule/Program.lean) | Registers are acquired on entry to the selected region. Normal exit restores the enclosing allocation. A return inside the region obeys the selected full-frame or scratch contract. |
+
+**Unequal lengths matter.** If the second table is shorter, the scan might still find an answer before reaching its end. The fallback keeps the original per-access checks. The [machine tests](../scripts/CompilerGate.lean) also copy into a short writable destination and check the prefix committed before a fault. Another test breaks a binary search's upper bound on the first iteration and checks that the second access faults.
+
+### Timing on the M4
+
+The [experiment](../bench/results/phase911-m4/run.json) timed the experimental ARM64 translation against Clang `-O3`. It added 80 loop recipes to the previous 289. Including fixed plans and removing duplicate code left 457 candidates. The control reselected from the 387 previous candidates in the same run. Both pools allowed scratch cells, refreshed arguments before every call and preferred smaller code within 2% of the best training score.
+
+The [comparison](../bench/results/phase911-m4/comparison.json) uses 32 rounds for selection and 32 separate rounds for evaluation. Each workload contributes the median of paired time ratios. Geometric means give each workload within an entry equal weight, then each entry equal weight.
+
+| Entry | Selected change | 9.10bc time / 9.11 time | 9.11 time / Clang time | x86-64 bytes, old → new |
+|---|---|---:|---:|---:|
+| `gcc_shuffle` | In-place steps | 0.998× | 1.897× | 941 → 917 |
+| `mul_shuffle` | Pin swap values and use scaled addresses | 1.028× | 1.758× | 1,048 → 1,011 |
+| `weighted` | Prove midpoint in range | 1.054× | 1.685× | 340 → 305 |
+| `speculative` | Two pointers, versioned scan, delayed allocation | 1.274× | 1.308× | 425 → 513 |
+| `spec_cdf` | Prove midpoint in range | 1.063× | 1.256× | 363 → 335 |
+| `spec_reuse` | Prove midpoint in range | 1.031× | 1.362× | 464 → 436 |
+| **All 11 entries** | Five unchanged | **1.038×** | **1.308×** | **4,773 → 4,709** |
+
+All six changed entries use the private scalar [scratch contract](#phase-910b-and-910c). Together they gained 1.071×. The largest gain was `spec_4096` at 1.407×. Weighted choice gained 1.167× at eight labels and only 1.001–1.002× at 256 and 16,384 labels. GCC shuffle stayed roughly flat. Its unswitched scratch variant with swap pins used 1,346 bytes and gained 1.019× on the held-out rounds. The selector chose the smaller 917-byte variant on the training rounds.
+
+**What if the caller needs every scalar on exit?** The report's `oldFull/full` column reselects from both pools with scratch disabled. The loop passes give 1.035× overall and 1.242× for speculative sampling under that contract. Allowing scratch in the new pool gives another 1.009× overall and reduces total code size from 5,459 to 4,709 bytes.
+
+### What changed on x86-64
+
+Unicorn replayed [25,824 Lean input calls](../bench/results/phase911-x64/vector-plans.csv.gz) and [791 probe calls](../bench/results/phase911-x64/probe-plans.csv) across the 457 candidates. All 23,206 calls from the previous pool reproduced their archived counts. The [assembly comparison](../bench/results/phase911-x64/comparison.html) also checks the exported winners and Clang on 702 inputs and 20 probes each.
+
+| Probe | Instructions, 9.10bc → 9.11 | Clang instructions | Kuno frame accesses, 9.10bc → 9.11 |
+|---|---:|---:|---:|
+| GCC shuffle, 31 rows | 1,193 → 1,118 | 697 | 194 → 194 |
+| Multiply shuffle, 31 rows | 1,061 → 866 | 668 | 155 → 65 |
+| Weighted choice, 256 labels | 259 → 235 | 100 | 33 → 25 |
+| Speculative accept | 41 → 27 | 18 | 22 → 14 |
+| Speculative recovery | 3,936 → 2,864 | 1,097 | 291 → 165 |
+| CDF recovery | 261 → 237 | 101 | 43 → 35 |
+| Reuse recovery | 287 → 263 | 105 | 48 → 40 |
+
+On acceptance, delaying allocation saves 14 instructions. On recovery, the length test outside the loop cuts conditional branches from 543 to 409. Keeping both base pointers saves another 135 instructions relative to the delayed one-pointer version (2,999 → 2,864). The loop still reads the primary length from memory. It executes 143 descriptor accesses against Clang's three.
+
+The [llvm-mca estimates](../bench/results/phase911-x64/models.csv) illustrate why instruction counts alone are insufficient. Weighted choice drops eight bounds checks at 256 labels, yet the Skylake estimate with aliasing allowed stays at 154 cycles. Speculative recovery drops from 885 to 719 cycles under the same model. Native x86-64 timing and hardware counters remain deferred.
+
+### Reproduce Phase 9.11
+
+Read the [84,672 saved timings](../bench/results/phase911-m4/rounds.csv.gz) with `python3 bench/report.py bench/results/phase911-m4`. To repeat the search after `./scripts/check.sh`, start with the following commands.
+
+```sh
+out=.lake/build/phase911
+mkdir -p "$out"
+python3 bench/schedules.py --phase911 > "$out/schedules.json"
+python3 bench/optimize.py --control phase910bc --scratch --seed 111100 --rounds 32 \
+  --schedules "$out/schedules.json" --output "$out"
+python3 bench/report.py "$out"
+```
+
+Run the `trace_plans.py`, `assembly.py` and `cmp` commands from [the previous experiment](#reproduce-phase-910b-and-910c) with the same `out`. To rebuild only the [archived selection](../bench/results/phase911-m4/selection.json), use `python3 bench/optimize.py --scratch --apply bench/results/phase911-m4/selection.json --output .lake/build/phase911-replay`.
+
+## Phase 9.12 instruction selection
+
+In speculative sampling, recovery compares the ticket with `target[i] - draft[i]`. If the ticket skips the row, the same difference is subtracted. The following schedule computes it once. Both array pointers and the loop bound stay in registers on the fast path.
+
+```lean
+import Kuno.Schedule.Recipe
+import Kuno.Lang.Production
+open Kuno.Compiler Kuno.Schedule Kuno.Lang.Programs
+
+def scanPasses : Passes := {
+  reorder := true, temps := true, foldInputs := true, stride := true,
+  dest := true, inplace := true, flow := true, reuse := true }
+
+def recovery : Script := [
+  .find "hot" "loop" 0, .edit "hot" (.version 1),
+  .registers 6, .ranges, .allocate, .defaults scanPasses scanPasses,
+  .buffers 0 1, .limit 0]
+
+#guard (Kuno.Schedule.run speculative recovery).toOption.isSome
+#check Artifact.correct
+#check Artifact.scratch_correct
+```
+
+| Phase | Choice | When the compiler can use it |
+|---|---|---|
+| 9.12a | [`+dest`](../Kuno/Compiler/Destination.lean) | Load a table or tape word into its destination, move simple operands directly, or store an output from a resident register. With `select`, two conditional moves can update the search bounds directly. |
+| 9.12b | [`limit i`](../Kuno/Compiler/Allocation.lean) | Cache a length in RDX. Operations that need RDX temporarily release it and reload the length on continuation. |
+| 9.12c | [`+inplace`](../Kuno/Compiler/Destination.lean) | Update `x` for `x + e`, `x - e` or `x & e` when the destination is the only writable copy. Evaluate a complex right operand before overwriting `x`. |
+| 9.12d | [`+flow`](../Kuno/Compiler/Flow.lean) | Use a proven guard, fall through simple comparisons including negated tests, and omit a jump and join label when the alternative emits no code. |
+| 9.12e | [`+reuse`](../Kuno/Compiler/Select.lean) | Share identical expressions in adjacent assignments if the first write preserves all inputs. The [threshold rule](../Kuno/Compiler/Flow.lean) also covers `if x < e then return … else x := x - e`. |
+
+The passes are opt-in. [Simulation](../Kuno/Compiler/Correct.lean) covers all plans, including the ordinary fallback for unsupported patterns. The [regression tests](../scripts/CompilerGate.lean) cover aliased destinations, tape exhaustion, faults, input changes between identical expressions and RDX reuse after arithmetic and memory accesses.
+
+### Phase 9.12f results
+
+The [M4 run](../bench/results/phase912-m4/run.json) added 110 recipes to the previous 369. After deduplication, including labels with no incoming jump, 80 new candidates joined the previous 457. The selector trained on 32 rounds and preferred smaller code within 2% of the best score. The [comparison](../bench/results/phase912-m4/comparison.json) uses 32 separate rounds and reselects both pools in the same run. Ratios are medians over matched rounds, then geometric means over workloads and entries.
+
+| Entry | 9.11 time / 9.12 time | 9.12 time / Clang time | x86-64 bytes, old → new |
+|---|---:|---:|---:|
+| `gcc_pair` | 1.098× | 1.025× | 313 → 340 |
+| `gcc_shuffle` | 1.005× | 1.751× | 941 → 889 |
+| `mul_shuffle` | 1.001× | 1.762× | 1,011 → 965 |
+| `weighted` | 1.354× | 1.249× | 305 → 263 |
+| `speculative` | 1.055× | 1.252× | 513 → 466 |
+| `spec_cdf` | 1.145× | 1.138× | 335 → 385 |
+| `spec_reuse` | 1.142× | 1.131× | 436 → 435 |
+| **All 11 entries** | **1.068×** | **1.215×** | **4,736 → 4,625** |
+
+These times compare the experimental ARM64 translation with native ARM64 Clang `-O3`. Four entries kept the control choice. Both pools allowed private scalar scratch cells. Reselecting both under the full-frame contract gives 1.056× overall. The shuffles remain the largest gaps.
+
+**Weighted search.** With all inputs resident, the two bound updates take five instructions instead of 13. The entire loop iteration drops from 24 to 15. The [assembly report](../bench/results/phase912-x64/comparison.html) shows 159 executed instructions for 256 labels, down from 235. Clang executes 100. The M4 speedup ranges from 1.197× at eight labels to 1.456× at 16,384.
+
+**Speculative sampling.** The [probe traces](../bench/results/phase912-x64/probe-plans.csv) expose a tradeoff hidden by aggregate timings. The control executes 27 instructions on acceptance and 2,864 on recovery. The selected schedule acquires registers at entry and executes 42 and 1,792 respectively. Descriptor accesses on recovery fall from 143 to eight. Clang executes 18 and 1,097 instructions respectively.
+
+For an acceptance-heavy workload, append `.delay "hot"` to `recovery`. This is `sched_p912_cached_scratch` under the scratch contract. It executes 27 instructions on acceptance and 1,795 on recovery. It uses 486 bytes against 466 for the winner, with almost identical held-out speedup over the control (1.054× versus 1.055×).
+
+### Reproduce Phase 9.12
+
+Read the [99,008 timings](../bench/results/phase912-m4/rounds.csv.gz) with `python3 bench/report.py bench/results/phase912-m4`. After `./scripts/check.sh`, use the commands below to repeat the search. The [assembly guide](kuno-assembly.md#reproduce) describes the optional CPU models.
+
+```sh
+out=.lake/build/phase912
+mkdir -p "$out"
+python3 bench/schedules.py --phase912 > "$out/schedules.json"
+python3 bench/optimize.py --control phase911 --scratch --seed 121200 --rounds 32 \
+  --schedules "$out/schedules.json" --output "$out"
+python3 bench/report.py "$out"
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/trace_plans.py "$out" --all-inputs
+uv run --no-project --python 3.12 --with unicorn==2.1.4 --with pyelftools==0.32 \
+  python bench/assembly.py --scratch --selection "$out/selection.json" --mca --output "$out/assembly"
+cmp "$out/selected.o" "$out/assembly/replay/selected.o"
+```
+
+Unicorn checked [30,315 input calls](../bench/results/phase912-x64/vector-plans.csv.gz) and 932 probe calls across all 537 candidates. Rebuilding the [selection](../bench/results/phase912-m4/selection.json) from saved recipes reproduced the x86-64 object byte for byte. The [160 llvm-mca estimates](../bench/results/phase912-x64/models.csv) cover Skylake and Zen 3 with both memory alias assumptions. Native x86-64 timings and counters remain unmeasured.

@@ -36,6 +36,11 @@ private def passes (s : String) : Except String Passes := do
   for mod in mods do
     match mod with
     | "temps" => opt := { opt with temps := true }
+    | "stride" => opt := { opt with stride := true }
+    | "dest" => opt := { opt with dest := true }
+    | "inplace" => opt := { opt with inplace := true }
+    | "flow" => opt := { opt with flow := true }
+    | "reuse" => opt := { opt with reuse := true }
     | "fold" => opt := { opt with foldInputs := true }
     | _ => throw s!"unknown lowering modifier '{mod}'"
   return opt
@@ -43,6 +48,14 @@ private def passes (s : String) : Except String Passes := do
 def parseCommand : List String → Except String Command
   | ["find", key, pattern] => pure (.find key pattern 0)
   | ["find", key, pattern, nth] => do return .find key pattern (← number nth)
+  | ["licm", key] => pure (.licm key)
+  | ["nonempty", key] => pure (.edit key .nonempty)
+  | ["version", key, i] => do return .edit key (.version (← number i))
+  | ["unswitch", key] => pure (.edit key .unswitch)
+  | ["delay", key] => pure (.delay key)
+  | ["ranges"] => pure .ranges
+  | ["limit", i] => do return .limit (← number i)
+  | ["buffers", a, b] => do return .buffers (← number a) (← number b)
   | ["peel", key] => pure (.edit key .peel)
   | ["unroll", key] => pure (.edit key .unroll)
   | ["group", key] => pure (.edit key .group)
@@ -88,6 +101,8 @@ def inspectTree {g : Lang.Shape} (tree : Code g) : Json := Id.run do
     counts := patterns ++ counts
     rows := rows.push (Json.mkObj [
       ("path", toJson (pathString p)), ("find", queries),
+      ("hoist", toJson (Action.hoist.run c).toOption.isSome),
+      ("unswitch", toJson (Action.unswitch.run c).toOption.isSome),
       ("roles", Json.mkObj ((roles c).map fun (r, i) => (r, toJson i))),
       ("liveIn", toJson before), ("liveOut", toJson after),
       ("allocation", toJson (allocateSlots c)), ("extended", toJson (allocateSlots c [] 6)),

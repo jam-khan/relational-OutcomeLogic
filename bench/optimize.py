@@ -146,6 +146,22 @@ def choose(choices):
     return min(close, key=lambda p: (choices[p]["bytes"], p != "fast"))
 
 
+GENERATIONS = ("sched_p97_", "sched_p98_", "sched_p910_", "sched_p910b_",
+               "sched_p910c_", "sched_p911_", "sched_p912_")
+CONTROLS = ("phase9", "phase97", "phase98", "phase910a", "phase910b", "phase910bc", "phase911")
+
+
+def excluded(control):
+    return "sched_" if control == "fixed" else GENERATIONS[CONTROLS.index(control):]
+
+
+def instructions(assembly):
+    """Ignore unreferenced labels when matching new fall-through variants."""
+    lines = assembly.splitlines()
+    refs = {line.split()[-1] + ":" for line in lines if line.startswith("j")}
+    return tuple(line for line in lines if not line.endswith(":") or line in refs)
+
+
 def search(args, catalog):
     out = args.output
     entries = args.only or list(CONTRACTS)
@@ -158,18 +174,21 @@ def search(args, catalog):
     # Keep the original control pool intact. A new tactic that emits an
     # existing body should not get a second chance to win on timing noise.
     duplicates = {}
-    generations = ("sched_p97_", "sched_p98_", "sched_p910_", "sched_p910b_", "sched_p910c_")
-    exclude = {"fixed": "sched_", "phase9": generations, "phase97": generations[1:],
-               "phase98": generations[2:], "phase910a": generations[3:],
-               "phase910b": generations[4:]}[args.control]
+    exclude = excluded(args.control)
     if args.control != "fixed":
         bodies = {(e, r["assembly"]): p for (e, p), r in plans.items()
-                  if not p.startswith(generations)}
-        for prefix in generations:
+                  if not p.startswith(GENERATIONS)}
+        for prefix in GENERATIONS:
+            # Preserve the historical candidates exactly. The new flow pass
+            # can change only labels, so also screen out those duplicates.
+            drop_labels = prefix == "sched_p912_"
+            if drop_labels:
+                bodies = {(e, instructions(code)): p for (e, code), p in bodies.items()}
             for (e, p), record in list(plans.items()):
                 if not p.startswith(prefix):
                     continue
-                old = bodies.setdefault((e, record["assembly"]), p)
+                body = instructions(record["assembly"]) if drop_labels else record["assembly"]
+                old = bodies.setdefault((e, body), p)
                 if old != p:
                     duplicates[names(e, p)] = old
                     del plans[e, p]
@@ -244,8 +263,7 @@ def main():
     parser.add_argument("--schedules", type=Path, help="check agent recipes in Lean and add them to the search")
     parser.add_argument("--scratch", action="store_true",
                         help="allow private scalar cells on exit and refresh arguments before every call")
-    parser.add_argument("--control", choices=["fixed", "phase9", "phase97", "phase98",
-                                               "phase910a", "phase910b"], default="fixed",
+    parser.add_argument("--control", choices=["fixed", *CONTROLS], default="fixed",
                         help="compare against fixed plans or an earlier schedule pool")
     parser.add_argument("--native-x64", action="store_true", help="require an x86-64 Linux timing host")
     parser.add_argument("--only", choices=CONTRACTS, nargs="+", help="limit exported entries")

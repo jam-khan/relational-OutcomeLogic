@@ -92,7 +92,7 @@ theorem Span.slotRead {r : Reg64} {x : Slot g}
   split at h
   · rename_i eq
     apply h.mov
-    rwa [iv.2.2.1.2.1 x eq]
+    rwa [iv.2.2.1.2.1.1 x eq]
   · rename_i h₁ h₂
     split at h
     · rename_i r eq
@@ -103,35 +103,37 @@ theorem Span.slotRead {r : Reg64} {x : Slot g}
 
 theorem Inv.length {a : Buffer g} (iv : Inv pin e st s) (h : pin.hasLength a = true) :
     val s pin.lenReg = num (e.size a) := by
-  obtain ⟨alt, buf⟩ := Bool.and_eq_true_iff.mp h
-  have hb : pin.buffer = some a := beq_iff_eq.mp buf
+  unfold Pins.hasLength at h
   unfold Pins.lenReg
   cases eq : pin.loan with
   | none =>
-    have free : pin.first = none := by simpa [eq] using alt
-    exact iv.2.2.1.1.2 free a hb
+    simp [eq] at h
+    exact iv.2.2.1.1.2 h.1 a h.2
   | some l =>
+    simp [eq] at h
     obtain ⟨_, _, _, _, _, _, _, _, _, saved, _, _⟩ := iv.1
     rw [eq] at saved
-    have same := Option.some.inj ((Pins.loan_ok eq).1.symm.trans hb)
-    subst a
-    exact congrArg UInt64.toBitVec saved
+    have same : val s .r13 = l.value e := congrArg UInt64.toBitVec saved
+    simpa [Loan.value, h.1, h.2] using same
 
 theorem Inv.pointer {a : Buffer g} (iv : Inv pin e st s) (h : pin.hasPointer a = true) :
-    val s pin.ptrReg = e.base a := by
-  obtain ⟨alt, buf⟩ := Bool.and_eq_true_iff.mp h
-  have hb : pin.buffer = some a := beq_iff_eq.mp buf
+    val s (pin.ptrReg a) = e.base a := by
+  unfold Pins.hasPointer at h
   unfold Pins.ptrReg
   cases eq : pin.loan with
   | none =>
-    have free : pin.second = none := by simpa [eq] using alt
-    exact iv.2.2.1.2.2 free a hb
+    simp [eq] at h
+    exact iv.2.2.1.2.1.2 h.1 a h.2
   | some l =>
-    obtain ⟨_, _, _, _, _, _, _, _, saved, _, _, _⟩ := iv.1
-    rw [eq] at saved
-    have same := Option.some.inj ((Pins.loan_ok eq).1.symm.trans hb)
-    subst a
-    exact congrArg UInt64.toBitVec saved
+    simp [eq] at h
+    obtain ⟨_, _, _, _, _, _, _, _, saved, other, _, _⟩ := iv.1
+    rw [eq] at saved other
+    dsimp only
+    split
+    · subst a; exact congrArg UInt64.toBitVec saved
+    · rename_i ne
+      have same : val s .r13 = l.value e := congrArg UInt64.toBitVec other
+      simpa [Loan.value, h.resolve_left ne] using same
 
 theorem Span.lengthRead {r : Reg64} {a : Buffer g}
     (h : Span p i j (Compiler.lengthRead pin r a)) (iv : Inv pin e st s)
@@ -219,10 +221,18 @@ theorem resident_value {b : Expr 64 g} {r : Reg64} (h : resident pin opt b = som
     split at h
     · rename_i eq
       obtain rfl := Option.some.inj h
-      exact iv.2.2.1.2.1 _ eq
+      exact iv.2.2.1.2.1.1 _ eq
     obtain ⟨_, head, rfl⟩ := Option.map_eq_some_iff.mp h
     exact iv.extra head
-  · split at h <;> try contradiction
+  · split at h
+    · rename_i ok
+      cases h
+      have eq := beq_iff_eq.mp (Bool.and_eq_true_iff.mp ok).2
+      have held := iv.2.2.1.2.2
+      rw [eq] at held
+      rw [Expr.eval, iv.2.1.size]
+      exact held
+    split at h <;> try contradiction
     rename_i hr
     obtain rfl := Option.some.inj h
     rw [Expr.eval, iv.2.1.size]
@@ -349,6 +359,20 @@ theorem Span.pair {a b : Expr 64 g} (h : Span p i j (Compiler.pair pin opt a b))
 def Outputs (e : Env g) (m : DataMem) (n : Nat) (vs : List W) :=
   ∀ i v, vs[i]? = some v → Has m (e.addr (.out (n+i))) v
 
+private theorem Span.output {a : Expr 64 g} {n : Nat}
+    (h : Span p i j (Compiler.output pin opt n a)) (iv : Inv pin e st s)
+    (hd : depth a ≤ e.cap)
+    (next : ∀ t r, Inv pin e st t → Stable e 0 s.dmem t.dmem → val t r = a.eval st.store →
+      ∀ k, Span p k j (Compiler.put (outPos g n) r) → Go p k t P) : Go p i s P := by
+  unfold Compiler.output at h
+  split at h
+  · rename_i r hr
+    split at hr <;> try contradiction
+    exact next s r iv (.refl ..) (resident_value hr iv) _ h
+  · obtain ⟨_, ha, hout⟩ := h.cut
+    apply evalExpr opt a st (by simpa using hd) ha iv
+    exact fun _ ht keep hx _ => next _ _ ht keep hx _ hout
+
 theorem Span.fields {es : List (Expr 64 g)} {n : Nat} (h : Span p i j (Compiler.fields pin opt n es))
     (iv : Inv pin e st s) (hd : fieldsDepth es ≤ e.cap) (hn : n + es.length ≤ e.cap)
     (next : ∀ t, Inv pin e st t → Outputs e t.dmem n (es.map (Expr.eval st.store)) →
@@ -363,9 +387,8 @@ theorem Span.fields {es : List (Expr 64 g)} {n : Nat} (h : Span p i j (Compiler.
     simp only [List.length_cons] at hn
     have lt : n < e.cap := by omega
     obtain ⟨_, h, htail⟩ := h.cut
-    obtain ⟨_, ha, hout⟩ := h.cut
-    apply evalExpr opt a st (by simpa using hd.1) ha iv
-    intro t ht keep hx _
+    apply h.output iv hd.1
+    intro t r ht keep hx k hout
     obtain ⟨_, old⟩ := ht.2.1.space (.out n) lt
     apply hout.frameStore ht old
     rw [hx]

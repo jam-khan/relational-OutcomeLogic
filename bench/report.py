@@ -44,13 +44,21 @@ def schedule_report(path):
     run, choices, scores = read("run"), read("comparison"), read("scores")
     # Refit with the original exit contract on the same training split.
     # Identify scratch recipes by their semantics, independently of names.
-    full = {}
+    full, full_control = {}, {}
     if run.get("scratch") and (path / "schedules.json").is_file():
-        from optimize import choose
+        from optimize import choose, excluded
         private = {(r["entry"], "sched_" + r["name"])
                    for r in read("schedules") if r.get("scratch")}
-        full = {e: choose({p: v for p, v in rows.items() if (e, p) not in private})
-                for e, rows in scores.items()}
+        for entry, rows in scores.items():
+            public = {p: v for p, v in rows.items() if (entry, p) not in private}
+            full[entry] = choose(public)
+            # Phase 9.10bc is the first control pool that also allows scratch.
+            # Refit both sides of the comparison under the full-frame contract.
+            if run.get("control") in ("phase910bc", "phase911"):
+                previous = {p: v for p, v in rows.items() if not p.startswith(excluded(run["control"]))}
+                if choose(previous) != choices[entry]["control"]:
+                    raise ValueError(f"control selection disagrees for {entry}")
+                full_control[entry] = choose({p: v for p, v in previous.items() if p in public})
     n = run["rounds_per_split"]
     elapsed = {}
     with gzip.open(path / "rounds.csv.gz", "rt") as file:
@@ -78,12 +86,14 @@ def schedule_report(path):
         print(f"{entry:15} {row[0]:12.3f} {row[1]:14.3f} {row[2]:11.3f} {count:15}")
         if full:
             p = full[entry]
-            stages.append((ratio(result["control"], p), ratio(p, pick),
+            old = full_control.get(entry, result["control"])
+            stages.append((ratio(old, p), ratio(p, pick),
                            ratio(p, "clang"), scores[entry][p]["bytes"]))
     a, b, c = map(geometric_mean, zip(*totals))
     print(f"{'geomean':15} {a:12.3f} {b:14.3f} {c:11.3f} {size:15} total")
     if stages:
-        print("\nentry           control/full      full/pick  full/clang      full bytes")
+        label = "oldFull/full" if full_control else "control/full"
+        print(f"\nentry           {label}      full/pick  full/clang      full bytes")
         for entry, (a, b, c, count) in zip(choices, stages):
             print(f"{entry:15} {a:12.3f} {b:14.3f} {c:11.3f} {count:15}")
         x, y, z, sizes = zip(*stages)

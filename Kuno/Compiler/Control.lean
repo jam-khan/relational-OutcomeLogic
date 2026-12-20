@@ -107,17 +107,17 @@ theorem Span.checkNZ {a : Reg64} {f : Fault}
   · simp only [beq_eq_false_iff_ne.mpr z, Bool.not_false, ↓reduceIte]
     exact hm.label (yes z flags)
 
-private theorem base_inv (iv : Inv pin e st s) (v : W) :
+private theorem base_inv (free : pin.bound = none) (iv : Inv pin e st s) (v : W) :
     Inv pin e st (set s pin.base v) := by
   unfold Pins.base
   split
-  · exact iv
+  · exact iv.scratchDX free v
   · rename_i h
     simp at h
-    exact ⟨iv.1, iv.2.1, ⟨iv.2.2.1.1, by simp [Mirrors, h]⟩, iv.2.2.2⟩
+    exact ⟨iv.1, iv.2.1, ⟨iv.2.2.1.1, by simp [Mirrors, h], iv.2.2.1.2.2⟩, iv.2.2.2⟩
 
 private theorem Span.loadLimit {a : Buffer g} (h : Span p i j (Compiler.loadLimit pin a))
-    (iv : Inv pin e st s)
+    (free : pin.bound = none) (iv : Inv pin e st s)
     (next : ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
       val t (pin.limit a) = num (e.size a) → Go p j t P) : Go p i s P := by
   unfold Compiler.loadLimit at h
@@ -129,10 +129,10 @@ private theorem Span.loadLimit {a : Buffer g} (h : Span p i j (Compiler.loadLimi
   · rename_i miss
     apply h.frameLoad iv (iv.2.1.len a)
     rw [ite_eq_right miss] at next
-    refine next _ (base_inv iv _) ?_ ?_ ?_ <;> unfold Pins.base <;> split <;> rfl
+    refine next _ (base_inv free iv _) ?_ ?_ ?_ <;> unfold Pins.base <;> split <;> rfl
 
-private theorem Span.loadPointer {a : Buffer g} (h : Span p i j (Compiler.loadPointer pin a))
-    (iv : Inv pin e st s)
+theorem Span.loadPointer {a : Buffer g} (h : Span p i j (Compiler.loadPointer pin a))
+    (ok : pin.hasPointer a = true ∨ pin.bound = none) (iv : Inv pin e st s)
     (next : ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
       val t (pin.address a) = e.base a → Go p j t P) : Go p i s P := by
   unfold Compiler.loadPointer at h
@@ -143,12 +143,13 @@ private theorem Span.loadPointer {a : Buffer g} (h : Span p i j (Compiler.loadPo
     rw [ite_eq_left hit] at next
     exact next s iv rfl rfl (iv.pointer hit)
   · rename_i miss
+    have free := ok.resolve_left miss
     apply h.frameLoad iv (iv.2.1.ptr a)
     rw [ite_eq_right miss] at next
-    refine next _ (base_inv iv _) ?_ ?_ ?_ <;> unfold Pins.base <;> split <;> rfl
+    refine next _ (base_inv free iv _) ?_ ?_ ?_ <;> unfold Pins.base <;> split <;> rfl
 
 theorem Span.bounds {a : Buffer g} (h : Span p i j (Compiler.bounds pin l a))
-    (iv : Inv pin e st s)
+    (free : pin.bound = none) (iv : Inv pin e st s)
     (yes : (val s .rax).toNat < st.store.mem[a.val].size →
       ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
         val t (pin.address a) = e.base a → Go p j t P)
@@ -156,7 +157,7 @@ theorem Span.bounds {a : Buffer g} (h : Span p i j (Compiler.bounds pin l a))
       Boundary pin e (stop st (.fault .bounds)) p k P) : Go p i s P := by
   obtain ⟨_, h, hp⟩ := h.cut
   obtain ⟨_, hl, hc⟩ := h.cut
-  apply hl.loadLimit iv
+  apply hl.loadLimit free iv
   intro t ht ax cx lim
   have he : (val t .rax).ult (val t (pin.limit a)) =
       decide ((val s .rax).toNat < st.store.mem[a.val].size) := by
@@ -165,7 +166,7 @@ theorem Span.bounds {a : Buffer g} (h : Span p i j (Compiler.bounds pin l a))
   apply hc.checkLT
   · rw [he]
     intro lt f
-    apply hp.loadPointer (s := {t with status := f}) ht
+    apply hp.loadPointer (s := {t with status := f}) (.inr free) ht
     exact fun u hu a' c' => yes (of_decide_eq_true lt) u hu (a'.trans ax) (c'.trans cx)
   · rw [he]
     intro ge u v hbad f
@@ -173,7 +174,7 @@ theorem Span.bounds {a : Buffer g} (h : Span p i j (Compiler.bounds pin l a))
 
 theorem Span.checkedBase {a : Buffer g} {fact : Guard g} {idx : Expr 64 g}
     (h : Span p i j (Compiler.checkedBase pin l a (guardedBy fact a idx)))
-    (iv : Inv pin e st s) (safe : ValidGuard fact st) (hx : val s .rax = idx.eval st.store)
+    (free : pin.bound = none) (iv : Inv pin e st s) (safe : ValidGuard fact st) (hx : val s .rax = idx.eval st.store)
     (yes : (val s .rax).toNat < st.store.mem[a.val].size →
       ∀ t, Inv pin e st t → val t .rax = val s .rax → val t .rcx = val s .rcx →
         val t (pin.address a) = e.base a → Go p j t P)
@@ -185,9 +186,9 @@ theorem Span.checkedBase {a : Buffer g} {fact : Guard g} {idx : Expr 64 g}
     have lt : (val s .rax).toNat < st.store.mem[a.val].size := by
       rw [hx]
       cases idx <;> try contradiction
-      exact safe _ a (of_decide_eq_true cond)
-    exact h.loadPointer iv (yes lt)
-  · exact h.bounds iv yes no
+      exact safe (.index _ a) (of_decide_eq_true cond)
+    exact h.loadPointer (.inr free) iv (yes lt)
+  · exact h.bounds free iv yes no
 
 theorem Span.chooseBranch {lt fall : Bool} {y n : String} {u v : Nat}
     (h : Span p i j (Compiler.chooseBranch lt fall y n))

@@ -22,7 +22,7 @@ Each cell gives **Kuno / Clang** for one checked call. These [fixed inputs](../b
 
 **Shuffle.** Both versions of `mul_shuffle` consume 15 tape words, read and write 60 array elements each and execute zero divisions. Kuno's 636 frame accesses comprise 347 scalar accesses, 90 spill accesses and 199 descriptor loads. The same array pointer is loaded 120 times and its length 79 times. Clang loads each once and uses the stack for other state.
 
-**Follow-up.** These traces motivated the [Phase 9.8 write-back and buffer schedules](kuno-schedules.md#phase-98-results). Their proof restores the [final memory image](../Kuno/Compiler/Control.lean) on success, tape exhaustion and fault. The original recipes still reproduce the comparison on this page.
+**Follow-up.** These traces motivated the [Phase 9.8 write-back and buffer schedules](kuno-schedules.md#phase-98-results). The original recipes still reproduce the comparison on this page. Compare the [9.11 loop report](../bench/results/phase911-x64/comparison.html) and the [9.12 instruction selection report](../bench/results/phase912-x64/comparison.html) on the same probes. The [9.12 results](kuno-schedules.md#phase-912-instruction-selection) explain the cost of early register allocation on the acceptance path.
 
 ## What was checked?
 

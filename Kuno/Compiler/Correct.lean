@@ -1,4 +1,4 @@
-import Kuno.Compiler.Select
+import Kuno.Compiler.Flow
 
 /-! Preservation of terminating executions on the same input tape. -/
 
@@ -11,29 +11,6 @@ set_option maxRecDepth 800
 
 variable {g : Shape} {e : Env g} {st : State 64 g} {s : MachineData} {i j k : Nat}
   {p : Program} [WellFormedLayout p] {P : MachineState → Prop} {l : String}
-
-private theorem inactive {c : Stmt 64 g} {last : State 64 g}
-    (run : Exec c st last) (h : terminal c = true) : last.active = false := by
-  induction run with
-  | op a s =>
-    cases a <;> try contradiction
-    cases hs : s.active
-    · simp only [State.perform, hs, Bool.false_eq_true, ↓reduceIte]
-    · rw [State.perform, ite_eq_left hs]
-      rfl
-  | seq _ _ _ ih => exact ih h
-  | yes _ _ ih => exact ih (Bool.and_eq_true_iff.mp h).1
-  | no _ _ ih => exact ih (Bool.and_eq_true_iff.mp h).2
-  | read | stop | step => contradiction
-
-theorem Span.joinJump {opt : Passes} {a : Stmt 64 g} {last : State 64 g} {pin : Pins g}
-    (h : Span p i j (Compiler.joinJump opt a l)) (dest : Target p l k)
-    (run : Exec a st last) (next : Boundary pin e last p k P) : Boundary pin e last p i P := by
-  unfold Compiler.joinJump at h
-  split at h
-  · rename_i ht
-    simpa [Boundary, inactive run (Bool.and_eq_true_iff.mp ht).2] using next
-  · exact next.move (fun _ _ h' => h.jmp dest h')
 
 theorem Span.repin {src dst : Pins g} (h : Span p i j (Compiler.repin src dst))
     (mode : dst.scratch = src.scratch) (next : Boundary dst e st p j P) : Boundary src e st p i P := by
@@ -83,57 +60,53 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
       rw [Boundary, ite_eq_left ha]
       exact fun _ iv => h.read iv ha hd next
   | seq ra rb ia ib =>
-    refine Span.indexedLoad h (.seq ra rb) hd next ?_
+    refine Span.common h (.seq ra rb) hd next ?_
+    intro h
+    refine Span.indexedLoad h safe (.seq ra rb) hd next ?_
     intro h
     obtain ⟨_, ha, hb⟩ := h.cut
     rw [budget, maxBound] at hd
     exact ha.region (fun frag => ia frag safe hd.1)
       (hb.region (fun frag => ib frag (guardAfter safe ra) hd.2) next)
   | @yes q a b s t hp ra ia =>
+    refine Span.reuse h (.yes hp ra) hd next ?_
+    intro h
     refine Span.select h (.yes hp ra) next ?_
     intro h
-    obtain ⟨_, h, hend⟩ := h.cut
-    obtain ⟨_, h, _⟩ := h.cut
-    obtain ⟨_, h, hn⟩ := h.cut
-    obtain ⟨_, h, hjmp⟩ := h.cut
-    obtain ⟨_, h, ha⟩ := h.cut
-    obtain ⟨_, ht, hy⟩ := h.cut
+    obtain ⟨_, h, tail⟩ := h.cut
+    obtain ⟨_, ht, ha⟩ := h.cut
     simp only [budget, maxBound] at hd
     obtain ⟨hs, hq⟩ := Bool.and_eq_true_iff.mp hp
+    obtain ⟨_, target, atJump⟩ := tail.trueTail ra next
     rw [Boundary, ite_eq_left hs]
     intro m iv
-    apply ht.test iv hd.1 hy.target hn.target (fun _ => rfl)
+    apply ht.decision iv (safe hs) hd.1 target
     rw [ite_eq_left hq]
-    have atEnd := next.move (i := _) (fun _ _ h' => hend.label h')
-    have atJump := hjmp.joinJump hend.target ra atEnd
-    have run := (ha.region (fun frag => ia frag (fun live => (guardTrue hp).append (safe live).inherited) hd.2.1) atJump).resume hs
-    exact fun _ ht' => hy.label (run _ ht')
+    exact (ha.region (fun frag => ia frag (fun live =>
+      (guardTrue hp).append (safe live).inherited) hd.2.1) atJump).resume hs
   | @no q a b s t hp rb ib =>
+    refine Span.reuse h (.no hp rb) hd next ?_
+    intro h
     refine Span.select h (.no hp rb) next ?_
     intro h
-    obtain ⟨_, h, hend⟩ := h.cut
-    obtain ⟨_, h, hb⟩ := h.cut
-    obtain ⟨_, h, hn⟩ := h.cut
-    obtain ⟨_, h, _⟩ := h.cut
-    obtain ⟨_, h, _⟩ := h.cut
-    obtain ⟨_, ht, hy⟩ := h.cut
+    obtain ⟨_, h, tail⟩ := h.cut
+    obtain ⟨_, ht, _⟩ := h.cut
     simp only [budget, maxBound] at hd
-    have atEnd := next.move (i := _) (fun _ _ h' => hend.label h')
-    have run := hb.region (st := s) (fun frag => ib frag (fun live => (safe live).inherited) hd.2.2) atEnd
+    obtain ⟨_, target, run⟩ := tail.falseTail (st := s)
+      (fun code => code.region (fun frag => ib frag (fun live => (safe live).inherited) hd.2.2)) next
     cases hs : s.active with
     | false => simpa [Boundary, hs] using run
     | true =>
       simp only [Test.holds, hs, Bool.true_and] at hp
       rw [Boundary, ite_eq_left hs]
       intro m iv
-      apply ht.test iv hd.1 hy.target hn.target (fun _ => rfl)
+      apply ht.decision iv (safe hs) hd.1 target
       rw [hp]
-      exact fun _ ht' => hn.label (run.resume hs _ ht')
+      exact run.resume hs
   | @stop q c s hp =>
     obtain ⟨_, h, hend⟩ := h.cut
     obtain ⟨_, h, _⟩ := h.cut
     obtain ⟨_, h, _⟩ := h.cut
-    obtain ⟨_, h, hy⟩ := h.cut
     obtain ⟨_, hh, ht⟩ := h.cut
     rw [budget, maxBound] at hd
     cases hs : s.active with
@@ -143,26 +116,30 @@ theorem simulate {pin : Pins g} {opt : Passes} {policy : Policy g} {fact : Guard
       rw [Boundary, ite_eq_left hs]
       intro m iv
       apply hh.label
-      apply ht.test iv hd.1 hy.target hend.target (fun _ => rfl)
+      apply ht.decision iv (noGuard hs) hd.1 hend.target
       rw [hp]
       exact fun _ ht' => hend.label (next.resume hs _ ht')
-  | @step q c s t u hp _ _ body loop =>
-    have again := loop (opt := opt) (fact := []) h noGuard hd next
+  | @step q c s t u hp iter _ body loop =>
+    have inv := safe (Bool.and_eq_true_iff.mp hp).1
+    have back : Span p i j (stmt pin opt policy (header policy.ranges q c fact) l (.loop q c)) := by
+      rw [stmt] at h ⊢
+      rw [bodyFacts_header]
+      exact h
+    have again := loop (opt := opt) back (backEdge inv hp iter) hd next
     obtain ⟨_, h, hend⟩ := h.cut
     obtain ⟨_, h, hjmp⟩ := h.cut
     obtain ⟨_, h, hb⟩ := h.cut
-    obtain ⟨_, h, hy⟩ := h.cut
     obtain ⟨_, hh, ht⟩ := h.cut
     rw [budget, maxBound] at hd
     obtain ⟨hs, hq⟩ := Bool.and_eq_true_iff.mp hp
     rw [Boundary, ite_eq_left hs]
     intro m iv
     apply hh.label
-    apply ht.test iv hd.1 hy.target hend.target (fun _ => rfl)
+    apply ht.decision iv (noGuard hs) hd.1 hend.target
     rw [ite_eq_left hq]
     have atJump := again.move (i := _) (fun _ _ h' => hjmp.jmp hh.target h')
-    exact fun _ ht' => hy.label ((hb.region
-      (fun frag => body frag (fun _ => guardTrue hp) hd.2) atJump).resume hs _ ht')
+    exact (hb.region
+      (fun frag => body frag (fun _ => loopSafe inv hp) hd.2) atJump).resume hs
 
 /-- All input slots, buffers and tape words are represented in Kraken
 memory. The caller also provides the uninitialized work cells. -/
@@ -181,7 +158,7 @@ theorem Span.procedure {scratch : Bool} {plan : Plan} {name : String} {f : Entry
   apply hl.label
   apply hm.mov
   apply hz'.zero
-  have fall : Boundary { plan.allocate g with scratch } e last p k P := by
+  have fall : Boundary { plan.entryPins g with scratch } e last p k P := by
     have declared := f.exit_declared hs run
     have stopped : last.active = false := by
       cases hc : last.store.control <;> simp [State.active, hc, Control.declared] at declared ⊢

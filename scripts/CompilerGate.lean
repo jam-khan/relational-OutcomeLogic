@@ -414,9 +414,122 @@ private def checkBank : IO Unit := do
       let _ ← IO.ofExcept (checkCompiled k c plan)
       let _ ← IO.ofExcept (checkCompiled k c plan pruned true)
 
+-- A failed preheader test must preserve every write before a short
+-- destination faults. The fast version can use the same scaled index twice.
+private def copyRows : Entry 64 stressShape where
+  body := .seq (.loop (.lt (.slot i%0) (.len i%0)) (block [
+      .op (.load i%1 i%0 (.slot i%0)), .op (.store i%1 (.slot i%0) (.slot i%1)),
+      .op (.set i%0 (.add (.slot i%0) (.lit 1)))])) (done "Other" [])
+  checked := by rfl
+
+-- The first iteration invalidates the high endpoint. A check based only
+-- on the initial length would read beyond the table on iteration two.
+private def badHigh : Entry 64 weightedSig where
+  body := block [
+    .op (.set i%3 (.lit 0)), .op (.set i%4 (.len i%0)),
+    .loop (.lt (.slot i%3) (.slot i%4)) (block [
+      .op (.set i%5 (.add (.slot i%3) (.shr (.sub (.slot i%4) (.slot i%3)) 1))),
+      .op (.load i%6 i%0 (.slot i%5)), .op (.set i%4 (.lit 10))]),
+    done "Index" [.slot i%3]]
+  checked := by rfl
+
+private def checkLoopCode : IO Unit := do
+  let k := kernel "copy" copyRows ([0,1,3,top].flatMap fun i =>
+    [0,1,2,3,5].map fun n => {args := [i], buffers := [[9,8,7], List.replicate n 0]})
+  let opt : Passes := { stride := true, foldInputs := true }
+  let a ← IO.ofExcept (Kuno.Schedule.run k.entry [
+    .find "copy" "loop" 0, .delay "copy", .edit "copy" (.version 1), .edit "copy" .nonempty,
+    .ranges, .pin 0, .pin 1, .buffers 0 1, .defaults opt opt])
+  let code := a.code "copy"
+  unless code.contains (ins (.add (reg .r11) (lit 1))) &&
+      code.contains (ins (.mov (reg .rax) (.regOrMem (indexed .r12 .r11)))) &&
+      code.contains (ins (.mov (indexed .r13 .r11) (arg .r10))) do
+    throw (IO.userError "the fast loop lost an in-place increment or scaled access")
+  for c in k.trials do
+    let _ ← IO.ofExcept (checkCompiled k c a.plan a.entry)
+    let _ ← IO.ofExcept (checkCompiled k c a.plan (Kuno.Schedule.eliminate a.entry).entry true)
+  let m := kernel "badHigh" badHigh []
+  let invalid ← IO.ofExcept (checkCompiled m {args := [1,0], buffers := [[1,2]]}
+    {ranges := true, loops := opt, cache := some 5, writeBack := true})
+  unless invalid.control == .fault .bounds do throw (IO.userError "missed a broken invariant")
+  let bs ← IO.ofExcept (Kuno.Schedule.run weighted [.find "pair" "seq" 7, .edit "pair" .group,
+    .ranges, .defaults opt {opt with reorder := true}])
+  let fault := ins (.mov (reg .rax) (lit (faultId .bounds)))
+  unless (compileWith {bs.plan with ranges := false} "old" bs.entry).contains fault &&
+      !(bs.code "new").contains fault do
+    throw (IO.userError "the binary search still checks its proved midpoint")
+  for plan in [({ cache := some 0, second := some 0, writeBack := true } : Plan),
+      { cache := some 0 }, { second := some 0, writeBack := true }, { extra := [0,1] }] do
+    let _ ← IO.ofExcept (checkCompiled k {args := [0], buffers := [[13,11],[0,0]]}
+      {plan with loops := opt, ranges := true})
+
+-- RDX is live across a multiply, a division, and a checked load. Each
+-- successful path consumes the length again immediately after a clobber.
+private def clobber : Entry 64 exitShape where
+  body := block [
+    .op (.mulWide i%1 i%2 (.slot i%0) (.len i%0)),
+    .op (.set i%1 (.add (.slot i%1) (.len i%0))),
+    .op (.divRem i%2 i%3 (.slot i%0) (.slot i%1)),
+    .op (.set i%2 (.mask (.slot i%2) (.len i%0))),
+    .read i%3 "More" [.slot i%2],
+    .op (.load i%3 i%0 (.slot i%3)),
+    .op (.set i%3 (.sub (.slot i%3) (.len i%0))),
+    done "OK" [.slot i%2, .slot i%3]]
+  checked := by rfl
+
+-- The first pair may share its sum. The second pair changes an input.
+private def repeated : Entry 64 exitShape where
+  body :=
+    let rhs := Expr.add (.slot i%0) (.lit 7)
+    block [
+      .seq (.op (.set i%1 rhs)) (.op (.set i%2 rhs)),
+      .seq (.op (.set i%0 rhs)) (.op (.set i%3 rhs)),
+      done "OK" [.add (.slot i%1) (.slot i%2), .slot i%3]]
+  checked := by rfl
+
+private def repeatedGuard : Entry 64 stressShape where
+  body :=
+    let q := Test.lt (.slot i%0) (.len i%0)
+    .branch q (block [
+      .branch q (.op (.set i%0 (.add (.slot i%0) (.lit 1)))) (.op .skip),
+      .branch q (done "OK" [.slot i%0, .len i%0]) (done "Other" [])])
+      (done "Other" [])
+  checked := by rfl
+
+private def selected : Passes :=
+  { dest := true, inplace := true, flow := true, reuse := true, stride := true,
+    foldInputs := true, temps := true, reorder := true }
+
+private def checkSelection : IO Unit := do
+  let plan : Plan := {
+    outer := selected, loops := selected, writeBack := true,
+    cache := some 0, second := some 1, extra := [2,3], limit := some 0, ranges := true }
+  let sum := ins (.add (reg .rax) (arg .r11))
+  let compareLimit := ins (.cmp (reg .r11) (arg .rdx))
+  let direct := compileWith plan "clobber" clobber
+  unless direct.contains (ins (.mov (reg .r15) (.regOrMem (indexed .rsi .r9)))) &&
+      direct.contains (ins (.and (reg .r14) (arg .rdx))) &&
+      direct.contains (ins (.sub (reg .r15) (arg .rdx))) do
+    throw (IO.userError "lost direct tape read or destructive arithmetic")
+  let pair := compileWith plan "repeated" repeated
+  unless pair.count sum == 2 && pair.contains (ins (.add (reg .r11) (lit 7))) &&
+      (compileWith plan "guards" repeatedGuard).count compareLimit == 2 do
+    throw (IO.userError "a shared computation or a guard survived an input change")
+  let probes := [kernel "clobber" clobber ([[], [0], [1], [top]].flatMap fun tape =>
+      [[], [7], [0,top,3]].map fun xs => {args := [top], buffers := [xs], tape}),
+    kernel "repeated" repeated ([0,top].map fun x => {args := [x], buffers := [[]]}),
+    kernel "guards" repeatedGuard ([0,1,2,top].map fun x => {args := [x], buffers := [[0,1],[]]})]
+  for k in probes do
+    for c in k.trials do
+      let _ ← IO.ofExcept (checkCompiled k c plan)
+      let _ ← IO.ofExcept (checkCompiled k c plan (Kuno.Schedule.eliminate k.entry).entry true)
+  IO.println "Checked register destinations, RDX reloads, repeated expressions and guard invalidation"
+
 private def checkOptimizations : IO Unit := do
   checkTemporaries
   checkBank
+  checkLoopCode
+  checkSelection
   let a ← IO.ofExcept (Kuno.Schedule.run exits [])
   let mul := ins (.mul (reg .rcx))
   unless (a.code "exits").contains mul && !(a.scratchCode "exits").contains mul do
@@ -441,6 +554,10 @@ private def checkOptimizations : IO Unit := do
     let wide := { both with extra := [2,3], outer := fused, loops := fused }
     for c in k.trials do
       let _ ← IO.ofExcept (checkCompiled k c wide pruned true)
+      let fast := { wide with outer := selected, loops := selected }
+      let _ ← IO.ofExcept (checkCompiled k c fast)
+      let _ ← IO.ofExcept (checkCompiled k c fast pruned true)
+      let _ ← IO.ofExcept (checkCompiled k c { fast with second := some 0, limit := some 0 })
       for candidate in plans do
         let _ ← IO.ofExcept (checkCompiled k c candidate)
   IO.println "Checked full and scratch exits, requests, faults, aliases and regional reallocations"
@@ -587,7 +704,8 @@ private def schedules (file : String) : IO Unit := do
       ("entry", toJson r.entry), ("id", toJson id), ("steps", toJson r.steps),
       ("allocations", toJson a.plan.allocations), ("guarded", toJson a.plan.guarded),
       ("writeBack", toJson a.plan.writeBack), ("buffer", toJson a.plan.buffer),
-      ("propagate", toJson a.plan.propagate),
+      ("propagate", toJson a.plan.propagate), ("ranges", toJson a.plan.ranges),
+      ("delayed", toJson a.plan.delayed), ("peer", toJson a.plan.peer), ("limit", toJson a.plan.limit),
       ("select", toJson a.plan.select), ("cache", toJson a.plan.cache), ("second", toJson a.plan.second),
       ("extra", toJson a.plan.extra), ("scratch", toJson r.scratch),
       ("cases", toJson k.trials.length), ("assembly", toJson (toATT prog))])

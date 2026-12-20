@@ -6,8 +6,6 @@ tree. Keep a named cursor across edits to follow the same occurrence. -/
 namespace Kuno.Schedule
 open Lang
 
-deriving instance DecidableEq for Expr
-
 inductive Side where
   | left | right | body
   deriving BEq, Repr, DecidableEq
@@ -16,6 +14,7 @@ abbrev Path := List Side
 
 inductive Action where
   | peel | unroll | group | swap | forward | dead | hoist
+  | nonempty | unswitch | version (peer : Nat)
   deriving BEq, Repr
 
 structure Edit where
@@ -42,6 +41,7 @@ def Action.forwardPath (act : Action) (path : Path) : Except String Path :=
   | .hoist, [.body] => throw "hoist would destroy a named sequence"
   | .hoist, .body :: .left :: r => pure (.left :: .left :: r)
   | .hoist, .body :: .right :: r => pure (.left :: .right :: .body :: r)
+  | .nonempty, r | .unswitch, r | .version _, r => pure (.left :: r)
   | .peel, r => pure (.left :: .right :: r)
   | .unroll, .body :: r => pure (.body :: .left :: r)
   | .group, .left :: r => pure (.left :: .left :: r)
@@ -106,6 +106,16 @@ private def motion (p : Test 64 g) (x : Slot g) (e : Expr 64 g) (body : Code g) 
 
 def Action.run (act : Action) (c : Code g) : Except String (Change c) :=
   match c, act with
+  | .loop p a, .nonempty => pure ⟨_, enterLoop p a⟩
+  | .loop _ (.branch (.both p r) a b), .unswitch =>
+    if h : ∀ x ∈ writes (.branch (.both p r) a b), x ∉ testInputs p then
+      pure ⟨_, Schedule.unswitch h⟩
+    else throw "loop changes an input to the invariant test"
+  | .loop (.lt (.slot _) (.len a)) _, .version i =>
+    if ok : i < g.buffers.length then
+      if i == a.val then throw "version requires two distinct buffers"
+      else pure ⟨_, Schedule.version (.neg (.lt (.len ⟨i, ok⟩) (.len a))) _⟩
+    else throw "second buffer outside entry"
   | .loop p a, .peel => pure ⟨_, Schedule.peel p a⟩
   | .loop p a, .unroll => pure ⟨_, Schedule.unroll p a⟩
   | .seq a (.seq b d), .group => pure ⟨_, Schedule.group a b d⟩
@@ -117,6 +127,8 @@ def Action.run (act : Action) (c : Code g) : Except String (Change c) :=
   | _, .swap => throw "swap requires two scalar assignments. Group adjacent assignments first"
   | _, .forward => throw "forward requires a load or store followed by a load"
   | _, .dead => throw "dead requires two adjacent scalar assignments"
+  | _, .unswitch => throw "unswitch requires a loop starting with a conjunctive branch"
+  | _, .version _ => throw "version requires a loop guarded by index < length"
   | _, .hoist => throw "hoist requires a loop starting with a scalar assignment"
   | _, .group => throw "group requires a right-nested sequence"
   | _, _ => throw "expected a loop"

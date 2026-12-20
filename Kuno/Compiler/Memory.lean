@@ -297,11 +297,15 @@ theorem Image.consume (h : Image e s m pending loan bank) {u : Fin (2 ^ 64)} {us
     rw [show s.cursor + (i+1) = s.cursor + 1 + i by omega] at load
     exact load
 
-/-- Model the descriptor in R12 and R13 while their original values reside
+def Loan.value (l : Loan g) (e : Env g) := match l.peer with
+  | none => num (e.size l.buf)
+  | some a => e.base a
+
+/-- Model the cached buffer data in R12 and R13 while the original values reside
 in protected frame cells. `Held` separately accounts for the scalar registers. -/
 def Env.expected (e : Env g) : Option (Loan g) → MachineData
   | none => e.entry
-  | some l => set (set e.entry .r12 (e.base l.buf)) .r13 (num (e.size l.buf))
+  | some l => set (set e.entry .r12 (e.base l.buf)) .r13 (l.value e)
 
 def Regs (e : Env g) (cursor : Nat) (s : MachineData) (loan : Option (Loan g) := none) :=
   val s .rdi = val e.entry .rdi ∧ val s .rsi = val e.entry .rsi ∧
@@ -313,10 +317,15 @@ def Mirrors (slot : Option (Slot g)) (buf : Option (Buffer g)) (value : Buffer g
   (∀ x : Slot g, slot = some x → v = st.store.slot[x.val]) ∧
   (slot = none → ∀ a, buf = some a → v = value a)
 
+def HoldsLimit (e : Env g) : Option (Buffer g) → W → Prop
+  | none => fun _ => True
+  | some a => fun v => v = num (e.size a)
+
 /-- The allocation describes both scalar values and immutable buffer metadata. -/
 def Cached (pin : Pins g) (e : Env g) (st : State 64 g) (t : MachineData) :=
   Mirrors pin.first pin.buffer (fun a => num (e.size a)) st (val t .r11) ∧
-  Mirrors pin.second pin.buffer e.base st (val t .r10)
+  Mirrors pin.second pin.buffer e.base st (val t .r10) ∧
+  HoldsLimit e pin.bound (val t .rdx)
 
 /-- The extra four registers are accounted for separately by Held. -/
 def masked (e : Env g) (t : MachineData) :=
@@ -367,6 +376,14 @@ theorem Inv.extra {pin : Pins g} {t : MachineData} {i : Slot g} {r : Home}
     val t r.reg = s.store.slot[i.val] := by
   rw [← view_eq]
   exact iv.2.2.2.1 i r (bank_hit h)
+
+theorem Inv.loose {pin : Pins g} {t : MachineData} (h : Inv pin e s t) :
+    Inv pin.loose e s t :=
+  ⟨h.1, h.2.1, ⟨h.2.2.1.1, h.2.2.1.2.1, trivial⟩, h.2.2.2⟩
+
+theorem Inv.scratchDX {pin : Pins g} {t : MachineData} (h : Inv pin e s t)
+    (free : pin.bound = none) (v : W) : Inv pin e s (set t .rdx v) :=
+  ⟨h.1, h.2.1, ⟨h.2.2.1.1, h.2.2.1.2.1, by simp [free, HoldsLimit]⟩, h.2.2.2⟩
 
 theorem Inv.control {pin : Pins g} {t : MachineData} (h : Inv pin e s t)
     (ctrl : Control 64) :

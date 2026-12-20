@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "slot3",
+  "cached_bound": "direct",
+  "gcc_pair": "sched_p97_global",
+  "mul_pair": "fast",
+  "gcc_shuffle": "sched_p911_stride_scratch",
+  "mul_shuffle": "sched_p911_swaps_scratch",
+  "weighted": "sched_p911_ranges_scratch",
+  "inverse": "sched_p910_fold",
+  "speculative": "sched_p911_late_scan_scratch",
+  "spec_cdf": "sched_p911_ranges_scratch",
+  "spec_reuse": "sched_p911_ranges_scratch"
+}

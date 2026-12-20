@@ -1,0 +1,13 @@
+{
+  "gcc_bound": "direct",
+  "cached_bound": "direct",
+  "gcc_pair": "sched_p912_scalar_scratch",
+  "mul_pair": "sched_p910_fold",
+  "gcc_shuffle": "sched_p912_all_scratch",
+  "mul_shuffle": "sched_p912_all_scratch",
+  "weighted": "sched_p912_dest_scratch",
+  "inverse": "sched_p910_fold",
+  "speculative": "sched_p912_early_scratch",
+  "spec_cdf": "sched_p912_table6_scratch",
+  "spec_reuse": "sched_p912_search6_scratch"
+}

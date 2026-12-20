@@ -11,12 +11,50 @@ set_option maxRecDepth 1000
 variable {g : Shape} {pin : Pins g} {e : Env g} {st last : State 64 g} {i j : Nat}
   {p : Program} [WellFormedLayout p] {P : MachineState → Prop}
 
-theorem Span.indexedLoad {a b : Stmt 64 g} {opt : Passes} {l : String} {normal : Program}
-    (h : Span p i j ((Compiler.indexedLoad pin opt l a b).getD normal))
+theorem Span.common {opt : Passes} {a b : Stmt 64 g} {normal : Program}
+    (h : Span p i j ((commonCode pin opt a b).getD normal))
     (run : Exec (.seq a b) st last) (hd : budget (.seq a b) ≤ e.cap)
     (next : Boundary pin e last p j P)
     (fallback : Span p i j normal → Boundary pin e st p i P) : Boundary pin e st p i P := by
-  cases eq : Compiler.indexedLoad pin opt l a b with
+  cases eq : commonCode pin opt a b <;> rw [eq] at h
+  · exact fallback h
+  unfold commonCode at eq
+  split at eq <;> try contradiction
+  rename_i x a y b
+  split at eq <;> try contradiction
+  rename_i ok
+  obtain ⟨_, rfl, clean⟩ := ok
+  cases eq
+  cases run with
+  | seq left right =>
+    cases left
+    cases right
+    cases hs : st.active with
+    | false => simpa [Boundary, State.perform, hs] using next
+    | true =>
+      have ha : (st.perform (.set x a)).active = true := by
+        rw [State.perform, ite_eq_left hs]; exact hs
+      rw [State.perform, ite_eq_left ha, State.perform, ite_eq_left hs] at next
+      simp only [Op.eval, independent clean] at next
+      rw [Boundary, ite_eq_left hs]
+      intro s iv
+      obtain ⟨_, h, second⟩ := h.cut
+      obtain ⟨_, eval, first⟩ := h.cut
+      rw [budget, maxBound] at hd
+      apply evalExpr opt a st (Nat.zero_add _ ▸ hd.1) eval iv
+      intro t ht _ ax _
+      apply first.assign ht ax
+      intro u hu same
+      apply second.assign hu (same.1.trans ax)
+      exact fun _ hv _ => next.resume hs _ hv
+
+theorem Span.indexedLoad {fact : Guard g} {ranges enabled propagate : Bool} {a b : Stmt 64 g} {opt : Passes} {l : String} {normal : Program}
+    (h : Span p i j ((Compiler.indexedLoad pin opt (nextFacts ranges enabled propagate fact a) l a b).getD normal))
+    (safe : st.active = true → ValidGuard fact st)
+    (run : Exec (.seq a b) st last) (hd : budget (.seq a b) ≤ e.cap)
+    (next : Boundary pin e last p j P)
+    (fallback : Span p i j normal → Boundary pin e st p i P) : Boundary pin e st p i P := by
+  cases eq : Compiler.indexedLoad pin opt (nextFacts ranges enabled propagate fact a) l a b with
   | none => rw [eq] at h; exact fallback h
   | some code =>
     rw [eq] at h
@@ -27,10 +65,12 @@ theorem Span.indexedLoad {a b : Stmt 64 g} {opt : Passes} {l : String} {normal :
     split at eq <;> try contradiction
     rename_i same
     have := beq_iff_eq.mp (Bool.and_eq_true_iff.mp same).2
+    have free := Option.isNone_iff_eq_none.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp same).1).2
     subst idx
     cases eq
     cases run with
     | seq r q =>
+      have bound := guardAfter (ranges := ranges) (enabled := enabled) (propagate := propagate) safe r
       cases r
       cases q
       cases hs : st.active with
@@ -39,6 +79,8 @@ theorem Span.indexedLoad {a b : Stmt 64 g} {opt : Passes} {l : String} {normal :
         have active : (st.perform (.set x value)).active = true := by
           rw [State.perform, ite_eq_left hs]
           exact hs
+        have valid := bound active
+        rw [State.perform, ite_eq_left hs] at valid
         rw [State.perform, ite_eq_left active, State.perform, ite_eq_left hs] at next
         rw [Boundary, ite_eq_left hs]
         intro m iv
@@ -50,15 +92,15 @@ theorem Span.indexedLoad {a b : Stmt 64 g} {opt : Passes} {l : String} {normal :
         apply store.assign ht hx
         intro z hz regs
         refine read.loadAt (st := { st with store := st.store.put x (value.eval st.store) })
-          (noGuard (by exact hs)) hz (by exact hs) ?_ next
+          valid free hz (by exact hs) ?_ next
         rw [regs.1, hx]
         simp [Store.put, Expr.eval]
 
 private theorem putSame (s : Store 64 g) (x : Slot g) : s.put x s.slot[x.val] = s := by
   simp [Store.put]
 
-private theorem Span.updates {a b x u y v : Slot g} {k : W}
-    (h : Span p i j (selectUpdates pin a b x u y v k))
+private theorem Span.slowUpdates {a b x u y v : Slot g} {k : W}
+    (free : pin.bound = none) (h : Span p i j (selectUpdates pin a b x u y v k))
     (next : Continue pin e { st with store := (
       if BitVec.ult st.store.slot[a.val] st.store.slot[b.val] then st.store.put x st.store.slot[u.val]
       else st.store.put y (st.store.slot[v.val] + k)) } p j P) : Continue pin e st p i P := by
@@ -79,16 +121,17 @@ private theorem Span.updates {a b x u y v : Slot g} {k : W}
   apply add.add (v := k) (.imm rfl)
   intro flags
   apply mov.mov
-  apply la.slotRead (st := st) (e := e) (by exact iv)
-  apply lb.slotRead (st := st) (e := e) (by exact iv)
+  have ivd := iv.scratchDX free (st.store.slot[v.val] + k)
+  apply la.slotRead (st := st) (e := e) (by exact ivd)
+  apply lb.slotRead (st := st) (e := e) (by exact ivd)
   apply cmp.cmp
   intro f _ cf
   change f.cf = BitVec.ult st.store.slot[a.val] st.store.slot[b.val] at cf
-  apply lx.slotRead (st := st) (e := e) (by exact iv)
-  apply lu.slotRead (st := st) (e := e) (by exact iv)
+  apply lx.slotRead (st := st) (e := e) (by exact ivd)
+  apply lu.slotRead (st := st) (e := e) (by exact ivd)
   apply cx.cmov
   let first := if f.cf then st.store.slot[u.val] else st.store.slot[x.val]
-  refine sx.assign (st := st) (e := e) (v := first) (by exact iv) rfl ?_
+  refine sx.assign (st := st) (e := e) (v := first) (by exact ivd) rfl ?_
   intro t ht regs
   have ry : val t .rdx = st.store.slot[v.val] + k := regs.2.1
   have fs : t.status = f := regs.2.2
@@ -105,13 +148,73 @@ private theorem Span.updates {a b x u y v : Slot g} {k : W}
   rw [← cf]
   cases hc : f.cf <;> simpa [second, updated, first, hc, putSame] using hz
 
+private theorem keepAccumulator {x : Slot g} {r : Reg64} (ok : counterReg pin x = some r)
+    (s : MachineData) (v : W) : val (set s r v) .rax = val s .rax := by
+  unfold counterReg at ok
+  split at ok
+  · split at ok <;> cases ok <;> rfl
+  split at ok
+  · split at ok <;> cases ok <;> rfl
+  obtain ⟨home, _, rfl⟩ := Option.map_eq_some_iff.mp ok
+  cases home <;> rfl
+
+private theorem Span.updates {opt : Passes} {a b x u y v : Slot g} {k : W}
+    (free : pin.bound = none)
+    (h : Span p i j ((directUpdates pin opt a b x u y v k).getD (selectUpdates pin a b x u y v k)))
+    (next : Continue pin e { st with store := (
+      if BitVec.ult st.store.slot[a.val] st.store.slot[b.val] then st.store.put x st.store.slot[u.val]
+      else st.store.put y (st.store.slot[v.val] + k)) } p j P) : Continue pin e st p i P := by
+  cases eq : directUpdates pin opt a b x u y v k <;> rw [eq] at h
+  · exact h.slowUpdates free next
+  unfold directUpdates at eq
+  split at eq <;> try contradiction
+  split at eq <;> try contradiction
+  rename_i ra rb rx ru ry ea eb ex eu ey
+  cases eq
+  simp only [Option.getD_some] at h
+  intro s iv
+  obtain ⟨_, h, cy⟩ := h.cut
+  obtain ⟨_, h, cx⟩ := h.cut
+  obtain ⟨_, h, cmp⟩ := h.cut
+  obtain ⟨_, lv, add⟩ := h.cut
+  apply lv.slotRead iv
+  apply add.add (v := k) (.imm rfl)
+  intro flags
+  apply cmp.cmp
+  intro f _ cf
+  let t := { set s .rax (st.store.slot[v.val] + k) with status := f }
+  have ht : Inv pin e st t := iv
+  change f.cf = (val t ra).ult (val t rb) at cf
+  rw [resident_value ea ht, resident_value eb ht] at cf
+  change Go p _ t P
+  apply cx.cmov
+  let first := if f.cf then st.store.slot[u.val] else st.store.slot[x.val]
+  obtain ⟨ax, wx⟩ := ht.counter ex
+  have value : (if CondCode.c.interp t.status then val t ru else val t rx) = first := by
+    rw [ax, resident_value eu ht]
+    rfl
+  rw [value]
+  apply cy.cmov
+  obtain ⟨ay, wy⟩ := (wx first).counter ey
+  rw [keepAccumulator ex, ay]
+  let updated := st.store.put x first
+  let second := if !f.cf then st.store.slot[v.val] + k else updated.slot[y.val]
+  have both := wy second
+  change Inv pin e { st with store := updated.put y second } _ at both
+  change Go p j (set (set t rx first) ry second) P
+  apply next
+  change f.cf = BitVec.ult st.store.slot[a.val] st.store.slot[b.val] at cf
+  rw [← cf]
+  cases hc : f.cf <;> simp only [hc, first, updated, second, Bool.false_eq_true,
+    Bool.not_false, Bool.not_true, ↓reduceIte, putSame] at both ⊢ <;> exact both
+
 /-- Selection leaves the generic lowering available for every other branch.
 The argument applies even when source and destination slots alias. -/
-theorem Span.select {enabled : Bool} {q : Test 64 g} {a b : Stmt 64 g} {normal : Program}
-    (h : Span p i j ((selectCode enabled pin q a b).getD normal))
+theorem Span.select {opt : Passes} {enabled : Bool} {q : Test 64 g} {a b : Stmt 64 g} {normal : Program}
+    (h : Span p i j ((selectCode opt enabled pin q a b).getD normal))
     (run : Exec (.branch q a b) st last) (next : Boundary pin e last p j P)
     (fallback : Span p i j normal → Boundary pin e st p i P) : Boundary pin e st p i P := by
-  cases eq : selectCode enabled pin q a b with
+  cases eq : selectCode opt enabled pin q a b with
   | none => rw [eq] at h; exact fallback h
   | some code =>
     rw [eq] at h
@@ -119,13 +222,15 @@ theorem Span.select {enabled : Bool} {q : Test 64 g} {a b : Stmt 64 g} {normal :
     unfold selectCode at eq
     split at eq <;> try contradiction
     split at eq <;> try contradiction
+    rename_i enabled
+    have free := Option.isNone_iff_eq_none.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp enabled).1).2
     cases eq
     cases run with
     | yes hp r =>
       cases r
       obtain ⟨active, lt⟩ := Bool.and_eq_true_iff.mp hp
       rw [Boundary, ite_eq_left active]
-      apply h.updates
+      apply h.updates free
       simp only [Test.eval, Expr.eval] at lt
       rw [ite_eq_left lt]
       simp only [State.perform, active, ↓reduceIte] at next
@@ -136,7 +241,7 @@ theorem Span.select {enabled : Bool} {q : Test 64 g} {a b : Stmt 64 g} {normal :
       | false => simpa [Boundary, State.perform, active] using next
       | true =>
         rw [Boundary, ite_eq_left active]
-        apply h.updates
+        apply h.updates free
         simp only [Test.holds, active, Bool.true_and, Test.eval, Expr.eval] at hp
         rw [hp]
         simp only [State.perform, active, ↓reduceIte] at next

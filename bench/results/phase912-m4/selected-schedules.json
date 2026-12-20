@@ -1,0 +1,367 @@
+[
+  {
+    "entry": "gcc_pair",
+    "name": "p912_scalar_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+dest+inplace+flow+reuse",
+        "fast+temps+fold+dest+inplace+flow+reuse"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "mul_pair",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "compact+fold",
+        "compact+fold"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "allocate"
+      ]
+    ]
+  },
+  {
+    "entry": "gcc_shuffle",
+    "name": "p912_all_scratch",
+    "steps": [
+      [
+        "registers",
+        "4"
+      ],
+      [
+        "defaults",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse",
+        "fast+temps+fold+stride+dest+inplace+flow+reuse"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "guarded"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "buffer",
+        "0"
+      ],
+      [
+        "allocate"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "mul_shuffle",
+    "name": "p912_all_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse"
+      ],
+      [
+        "pin",
+        "0"
+      ],
+      [
+        "pin",
+        "2"
+      ],
+      [
+        "pin",
+        "6"
+      ],
+      [
+        "pin",
+        "7"
+      ],
+      [
+        "pin",
+        "8"
+      ],
+      [
+        "buffer",
+        "0"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "weighted",
+    "name": "p912_dest_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "defaults",
+        "fast+fold+dest",
+        "fast+fold+dest"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold+dest"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "inverse",
+    "name": "p910_fold",
+    "steps": [
+      [
+        "defaults",
+        "fast+fold",
+        "fast+fold"
+      ]
+    ]
+  },
+  {
+    "entry": "speculative",
+    "name": "p912_early_scratch",
+    "steps": [
+      [
+        "find",
+        "hot",
+        "loop",
+        "0"
+      ],
+      [
+        "version",
+        "hot",
+        "1"
+      ],
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "defaults",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse",
+        "compact+temps+fold+stride+dest+inplace+flow+reuse"
+      ],
+      [
+        "buffers",
+        "0",
+        "1"
+      ],
+      [
+        "limit",
+        "0"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "spec_cdf",
+    "name": "p912_table6_scratch",
+    "steps": [
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "defaults",
+        "fast+fold+dest+inplace+flow+reuse",
+        "fast+fold+dest+inplace+flow+reuse"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+fold+dest+inplace+flow+reuse"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "5"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ],
+      [
+        "buffer",
+        "2"
+      ]
+    ],
+    "scratch": true
+  },
+  {
+    "entry": "spec_reuse",
+    "name": "p912_search6_scratch",
+    "steps": [
+      [
+        "defaults",
+        "fast+dest+inplace+flow+reuse",
+        "fast+dest+inplace+flow+reuse"
+      ],
+      [
+        "registers",
+        "6"
+      ],
+      [
+        "find",
+        "bs",
+        "search",
+        "0"
+      ],
+      [
+        "promote",
+        "bs",
+        "lo"
+      ],
+      [
+        "promote",
+        "bs",
+        "hi"
+      ],
+      [
+        "lower",
+        "bs",
+        "compact+dest+inplace+flow+reuse"
+      ],
+      [
+        "find",
+        "body",
+        "seq",
+        "7"
+      ],
+      [
+        "group",
+        "body"
+      ],
+      [
+        "select"
+      ],
+      [
+        "write-back"
+      ],
+      [
+        "propagate"
+      ],
+      [
+        "allocate"
+      ],
+      [
+        "ranges"
+      ]
+    ],
+    "scratch": true
+  }
+]

@@ -198,6 +198,122 @@ def register_policies(trees, scratch):
                 yield dict(entry=entry, name="p910c_" + name, steps=steps, scratch=True)
 
 
+def loop_policies(trees):
+    """Offer independent controls, then combine the passes on hot paths."""
+    previous = ROOT / "bench/results/phase910bc-m4/selected-schedules.json"
+    winners = {r["entry"]: r["steps"] for r in json.loads(previous.read_text())}
+    for entry, rows in trees.items():
+        loops = [r for r in rows if "loop" in r["find"] and r["loads"]]
+        if not loops:
+            continue
+        loop = loops[-1]
+        find = [["find", "hot", "loop", str(loop["find"]["loop"])]]
+        buf = str(loop["loads"][0])
+        base = winners[entry]
+        stride = [[s[0], s[1] + "+stride", s[2] + "+stride"] if s[0] == "defaults" else s
+                  for s in base]
+        common = [["registers", "6"], ["ranges"], ["allocate"],
+                  ["defaults", "compact+temps+fold+stride", "compact+temps+fold+stride"]]
+        cached = [["buffer", buf]]
+        late = [["delay", "hot"]]
+        variants = {}
+        if "search" in loop["find"]:
+            # Use the same search tree with and without a register for the table.
+            search = base + [["ranges"]]
+            variants["ranges"] = search
+            variants["ranges_ptr"] = search + cached
+            variants["late_search"] = find + search + cached + late
+            variants["branch"] = [s for s in search if s[0] != "select"] + cached
+            variants["late_branch"] = find + variants["branch"] + late
+            variants["search6"] = find + common + cached + [["select"]]
+            variants["late6"] = variants["search6"] + late
+        elif loop["stores"]:
+            swaps = sorted({i for r in rows if "load" in r["find"] for i in r["writes"]})
+            indices = sorted({i for r in rows if "load" in r["find"] for i in r["reads"]})
+            pins = [["pin", str(i)] for i in (indices + swaps)[:6]]
+            variants["stride"] = stride
+            variants["swaps"] = common + pins + cached
+            variants["late"] = find + variants["swaps"] + late
+            if loop["unswitch"] or loop["hoist"]:
+                motion = find + [["licm", "hot"]]
+                variants["licm"] = motion + base
+                variants["licm_stride"] = motion + stride
+                variants["licm_swaps"] = motion + variants["swaps"]
+                variants["late_nonempty"] = motion + [["nonempty", "hot"]] + variants["swaps"] + late
+        elif len(loop["loads"]) == 2:
+            peer = str(loop["loads"][1])
+            pointers = [["buffers", buf, peer]]
+            version = find + [["version", "hot", peer]]
+            variants["two_ptr"] = [s for s in base if s[0] != "buffer"] + pointers
+            variants["stride"] = stride
+            variants["version"] = version + base + [["ranges"]]
+            variants["scan"] = version + common + pointers
+            variants["scan_one"] = version + common + cached
+            variants["late"] = find + common + pointers + late
+            variants["late_scan"] = variants["scan"] + late
+            variants["late_one"] = variants["scan_one"] + late
+            variants["late_nonempty"] = variants["scan"] + [["nonempty", "hot"]] + late
+        for key, steps in variants.items():
+            for scratch in (False, True):
+                name = "p911_" + key + ("_scratch" if scratch else "")
+                yield dict(entry=entry, name=name, steps=steps, scratch=scratch)
+
+
+def instruction_policies(trees, recipes):
+    """Ablate individual instruction choices on the previous winners, then
+    vary loop allocations to make the new instructions available."""
+    earlier = ROOT / "bench/results/phase911-m4"
+    choices = json.loads((earlier / "selection.json").read_text())
+    known = {(r["entry"], "sched_" + r["name"]): r["steps"] for r in recipes}
+
+    def lower(steps, suffix):
+        result = []
+        if not any(cmd[0] == "defaults" for cmd in steps):
+            steps = [["defaults", "fast", "fast"], *steps]
+        for cmd in steps:
+            first = {"defaults": 1, "lower": 2}.get(cmd[0], len(cmd))
+            result.append(cmd[:first] + [mode + suffix for mode in cmd[first:]])
+        return result
+
+    all_passes = "+dest+inplace+flow+reuse"
+    for entry, choice in choices.items():
+        if choice.startswith("slot"):
+            base = [["pin", choice.removeprefix("slot")]]
+        elif choice in ("fast", "direct"):
+            base = [["defaults", choice, choice]]
+        else:
+            base = known[entry, choice]
+        variants = {"dest": lower(base, "+dest"), "all": lower(base, all_passes)}
+        loops = [r for r in trees[entry] if "loop" in r["find"] and r["loads"]]
+        if not loops:
+            mode = "fast+temps+fold" + all_passes
+            variants["scalar"] = [["registers", "4"], ["allocate"], ["defaults", mode, mode]]
+        elif "search" in loops[-1]["find"]:
+            for width in ("4", "6"):
+                wide = [["registers", width] if s[0] == "registers" else s for s in base]
+                wide = lower(wide, all_passes)
+                variants["search" + width] = wide
+                variants["table" + width] = wide + [["buffer", str(loops[-1]["loads"][0])]]
+        elif loops[-1]["stores"]:
+            variants["inplace"] = lower(base, "+inplace")
+            variants["flow"] = lower(base, "+flow")
+            for key in ("swaps", "licm_swaps", "late"):
+                if steps := known.get((entry, "sched_p911_" + key)):
+                    variants[key] = lower(steps, all_passes)
+        elif len(loops[-1]["loads"]) == 2:
+            limit = [["limit", str(loops[-1]["loads"][0])]]
+            for flag in ("inplace", "flow", "reuse"):
+                variants[flag] = lower(base, "+" + flag)
+            variants["limit"] = base + limit
+            variants["cached"] = variants["all"] + limit
+            variants["cached_moves"] = variants["dest"] + limit
+            variants["early"] = [s for s in variants["cached"] if s[0] != "delay"]
+        for key, steps in variants.items():
+            for scratch in (False, True):
+                name = "p912_" + key + ("_scratch" if scratch else "")
+                yield dict(entry=entry, name=name, steps=steps, scratch=scratch)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inspect", metavar="ENTRY", help="inspect one entry instead of making recipes")
@@ -206,8 +322,11 @@ if __name__ == "__main__":
     parser.add_argument("--phase910", action="store_true", help="include 9.8 plus paired operand policies")
     parser.add_argument("--phase910b", action="store_true", help="include allocations of up to six registers")
     parser.add_argument("--phase910c", action="store_true", help="also include private scratch-cell schedules")
+    parser.add_argument("--phase911", action="store_true", help="include loop optimizations and controls")
+    parser.add_argument("--phase912", action="store_true", help="include instruction selection and controls")
     args = parser.parse_args()
-    wide = args.phase910b or args.phase910c
+    loops = args.phase911 or args.phase912
+    wide = args.phase910b or args.phase910c or loops
     if args.inspect:
         result = inspect(args.inspect)
     else:
@@ -221,5 +340,9 @@ if __name__ == "__main__":
             if args.phase910 or wide:
                 result.extend(operand_policies())
             if wide:
-                result.extend(register_policies(trees, args.phase910c))
+                result.extend(register_policies(trees, args.phase910c or loops))
+            if loops:
+                result.extend(loop_policies(trees))
+            if args.phase912:
+                result.extend(instruction_policies(trees, result))
     print(json.dumps(result, indent=2))

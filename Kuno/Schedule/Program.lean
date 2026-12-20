@@ -57,6 +57,10 @@ structure Session (f : Entry 64 g) where
   select : Bool := false
   writeBack : Bool := false
   buffer : Option Nat := none
+  peer : Option Nat := none
+  limit : Option Nat := none
+  ranges : Bool := false
+  delayed : Option String := none
   propagate : Bool := false
   regions : List (String × Passes) := []
   outer : Passes := {}
@@ -91,6 +95,22 @@ def edit (s : Session f) (name : String) (act : Action) : Except String (Session
     return (key, dest)
   return { s with tree := ⟨change.out, s.tree.sound.trans change.sound⟩, cursors }
 
+/-- Hoist a maximal prefix of invariant assignments, then unswitch an
+invariant test when possible. Each successful edit rebases all live cursors. -/
+def licm (s : Session f) (name : String) : Except String (Session f) := do
+  let c ← s.focus name
+  unless kind c == "loop" do throw "licm requires a loop"
+  let mut current := s
+  for _ in [: (walk [] c).length] do
+    let body ← current.focus name
+    if (Action.hoist.run body).toOption.isSome then
+      current ← current.edit name .hoist
+    else
+      if (Action.unswitch.run body).toOption.isSome then
+        return ← current.edit name .unswitch
+      break
+  return current
+
 def pin (s : Session f) (i : Nat) : Except String (Session f) := do
   if i ≥ g.slots then throw s!"slot {i} outside entry of {g.slots} slots"
   if s.registers.contains i then throw s!"slot {i} already has a register"
@@ -117,17 +137,29 @@ def finish (s : Session f) : Except String (Artifact f) := do
     if a ≥ g.buffers.length then throw s!"buffer {a} outside entry of {g.buffers.length} buffers"
     if s.registers.length > 1 && !s.writeBack then
       throw "caching a buffer alongside two scalar pins needs write-back"
+  let delayPath ← s.delayed.mapM s.path
+  if let some path := delayPath then
+    if path.isEmpty then throw "delay requires a proper subregion"
+    if localPaths.any (fun p => !(path.isPrefixOf p)) then
+      throw "explicit loop allocation outside the delayed region"
   let capacity := if s.buffer.isSome && !s.writeBack then 1 else s.capacity
   let mut allocations := []
   for (path, code) in walk [] s.tree.out do
-    if !path.isEmpty && kind code == "loop" && (s.regional || localPaths.contains path) then
+    let within := delayPath.all (fun start => start.isPrefixOf path && start != path)
+    if within && !path.isEmpty && kind code == "loop" && (s.regional || localPaths.contains path) then
       allocations := (pathString path, allocateSlots code [] capacity) :: allocations
-  let registers := if s.auto || localPaths.contains [] then
-    allocateSlots s.tree.out s.registers capacity else s.registers
+  let scope ← match s.delayed with
+    | none => pure s.tree.out
+    | some name => s.focus name
+  let registers := if s.auto || localPaths.contains (delayPath.getD []) then
+    allocateSlots scope s.registers capacity else s.registers
+  if s.peer.isSome && registers.length < 2 then
+    throw "two buffer pointers need two scalar pins to save registers"
   let plan : Plan := {
     outer := s.outer, loops := s.loops, cache := registers[0]?
     second := registers[1]?, extra := registers.drop 2, regions, allocations
-    guarded := s.guarded || s.propagate, select := s.select
+    guarded := s.guarded || s.propagate || s.ranges, select := s.select
+    peer := s.peer, limit := s.limit, delayed := delayPath.map pathString, ranges := s.ranges
     writeBack := s.writeBack, buffer := s.buffer, propagate := s.propagate }
   if ok : s.tree.out.valid = true then
     if small : budget s.tree.out ≤ budget f.body then
@@ -142,12 +174,17 @@ inductive Command where
   | edit (name : String) (action : Action)
   | registers (count : Nat)
   | allocate
+  | licm (name : String)
   | allocateLoops
   | allocateAt (name : String)
   | guarded
   | propagate
   | writeBack
   | buffer (index : Nat)
+  | limit (index : Nat)
+  | buffers (first second : Nat)
+  | ranges
+  | delay (name : String)
   | select
   | pin (slot : Nat)
   | promote (name role : String)
@@ -165,6 +202,7 @@ def Command.apply (s : Session f) : Command → Except String (Session f)
       throw "choose 2 to 6 registers with room for all existing pins"
     return { s with capacity := count, writeBack := true }
   | .allocate => pure { s with auto := true }
+  | .licm key => s.licm key
   | .allocateLoops => pure { s with regional := true }
   | .allocateAt key => do
     unless kind (← s.focus key) == "loop" do throw s!"'{key}' must point to a loop"
@@ -172,6 +210,22 @@ def Command.apply (s : Session f) : Command → Except String (Session f)
   | .guarded => pure { s with guarded := true }
   | .propagate => pure { s with propagate := true }
   | .writeBack => pure { s with writeBack := true }
+  | .delay key => do
+    if s.delayed.isSome then throw "a delayed region is already selected"
+    let c ← s.focus key
+    unless ["loop", "seq", "branch"].contains (kind c) do
+      throw "delay targets a loop, sequence or branch"
+    return { s with delayed := some key }
+  | .ranges => pure { s with ranges := true, propagate := true }
+  | .buffers a b => do
+    if s.buffer.isSome then throw "a buffer is already cached"
+    if a == b then throw "choose distinct buffer pointers"
+    if b ≥ g.buffers.length then throw "second buffer outside entry"
+    return { s with buffer := some a, peer := some b, writeBack := true }
+  | .limit i => do
+    if s.limit.isSome then throw "a length is already cached"
+    if i ≥ g.buffers.length then throw "length outside entry"
+    return { s with limit := some i }
   | .buffer i => do
     if s.buffer.isSome then throw "a buffer is already cached"
     return { s with buffer := some i }

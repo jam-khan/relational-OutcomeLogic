@@ -179,6 +179,49 @@ private def deadTrial : Entry 64 { trialShape with requests := [("More", 1)] } w
     .op (.divRem i y (.slot x) (.slot y)), done "OK" [.slot x]]
   checked := by rfl
 
+private def checkLoopPolicies : IO Unit := do
+  let h ← IO.ofExcept (Kuno.Schedule.run loopEntry [
+    .find "loop" "loop" 0, .licm "loop", .edit "loop" .nonempty, .allocate, .delay "loop"])
+  unless h.plan.delayed == some "aaba" && (h.plan.entryPins trialShape).first.isNone do
+    throw (IO.userError "delayed allocation lost its cursor through loop motion")
+  for n in [0,1,3] do
+    for tape in [[], [0], [1,2,3]] do
+      let buf := #[Array.replicate n 0]
+      let before := loopEntry.run 128 [0] tape buf
+      unless before.isSome && h.entry.run 128 [0] tape buf == before do
+        throw (IO.userError "delayed motion changed a zero-trip execution or tape request")
+  let branch (v : Slot trialShape) : Code trialShape :=
+    .loop (.lt (.slot i) (.len a))
+      (.branch (.both (.lt (.slot v) (.len a)) (.lt (.slot i) (.lit 3)))
+        (.op (.set i (.add (.slot i) (.lit 1)))) (.op (.set i (.len a))))
+  let _ ← IO.ofExcept (Action.unswitch.run (branch x))
+  bad (Action.unswitch.run (branch i)) "invariant"
+  bad (Kuno.Schedule.run speculative [.buffers 0 0]) "distinct"
+  bad (Kuno.Schedule.run speculative [.buffers 0 2]) "outside"
+  bad (Kuno.Schedule.run speculative [.buffers 0 1, .pin 0]) "two scalar pins"
+  bad (Kuno.Schedule.run speculative [.limit 2]) "outside"
+  bad (Kuno.Schedule.run speculative [.limit 0, .limit 1]) "already cached"
+  bad (parseCommand ["defaults", "fast+unrecognized", "fast"]) "modifier"
+  let commands ← IO.ofExcept ([["limit", "0"], ["defaults", "fast", "fast+dest+inplace+flow+reuse"]].mapM parseCommand)
+  let choice ← IO.ofExcept (Kuno.Schedule.run speculative commands)
+  unless choice.plan.limit == some 0 && choice.plan.loops.dest && choice.plan.loops.inplace &&
+      choice.plan.loops.flow && choice.plan.loops.reuse && !choice.plan.outer.dest do
+    throw (IO.userError "instruction selection lost its allocation or regional scope")
+  bad (Kuno.Schedule.run speculative [.find "scan" "loop" 0, .edit "scan" (.version 0)]) "distinct"
+  bad (Kuno.Schedule.run weighted [.find "bs" "search" 0, .edit "bs" (.version 0)]) "index"
+  bad (Kuno.Schedule.run weighted [.find "root" "seq" 0, .delay "root"]) "subregion"
+  let localPlan ← IO.ofExcept (Kuno.Schedule.run weighted [
+    .find "bs" "search" 0, .allocateAt "bs", .delay "bs", .registers 6])
+  unless localPlan.plan.extra.length > 0 && localPlan.plan.allocations.isEmpty do
+    throw (IO.userError "the named allocation was lost or applied twice")
+  let scan ← IO.ofExcept (Kuno.Schedule.run speculative [
+    .find "scan" "loop" 0, .delay "scan", .edit "scan" (.version 1),
+    .ranges, .registers 6, .allocate, .buffers 0 1])
+  let pin := scan.plan.allocate speculativeSig
+  unless scan.plan.delayed == some "bbabbaa" && pin.hasPointer ⟨0, by decide⟩ &&
+      pin.hasPointer ⟨1, by decide⟩ && !pin.hasLength ⟨0, by decide⟩ do
+    throw (IO.userError "versioned scan lost a base address or reused R13 as a length")
+
 private def checkDead : IO Unit := do
   let trimmed := (eliminate deadTrial).entry
   let kinds := (walk [] trimmed.body).map fun (_, c) => kind c
@@ -216,6 +259,7 @@ def main : IO Unit := do
   checkLegality
   checkEdits
   checkAllocation
+  checkLoopPolicies
   checkDead
   checkLaw
   IO.println "Schedules checked: cursors, data flow, allocation, dead writes, motion, faults and packing"

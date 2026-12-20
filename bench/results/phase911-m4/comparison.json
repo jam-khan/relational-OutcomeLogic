@@ -1,0 +1,108 @@
+{
+  "gcc_bound": {
+    "control": "slot3",
+    "selected": "slot3",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "cached_bound": {
+    "control": "direct",
+    "selected": "direct",
+    "workloads": {
+      "bound_10": 1.0,
+      "bound_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_pair": {
+    "control": "sched_p97_global",
+    "selected": "sched_p97_global",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "mul_pair": {
+    "control": "fast",
+    "selected": "fast",
+    "workloads": {
+      "pair_1000": 1.0,
+      "pair_hard": 1.0
+    },
+    "speedup": 1.0
+  },
+  "gcc_shuffle": {
+    "control": "sched_p910c_global4",
+    "selected": "sched_p911_stride_scratch",
+    "workloads": {
+      "shuffle_1024": 0.9994320523890889,
+      "shuffle_31": 0.9941528607213952,
+      "shuffle_32768": 0.9990328548098901
+    },
+    "speedup": 0.9975363654551103
+  },
+  "mul_shuffle": {
+    "control": "sched_p910c_global6",
+    "selected": "sched_p911_swaps_scratch",
+    "workloads": {
+      "shuffle_1024": 1.0003671457167678,
+      "shuffle_31": 1.0181210256410256,
+      "shuffle_32768": 1.0662449664831215
+    },
+    "speedup": 1.0278709848592786
+  },
+  "weighted": {
+    "control": "sched_p910c_global6",
+    "selected": "sched_p911_ranges_scratch",
+    "workloads": {
+      "weighted_16384": 1.002197616198376,
+      "weighted_256": 1.0014605390698477,
+      "weighted_8": 1.166953220581136
+    },
+    "speedup": 1.0540961275824572
+  },
+  "inverse": {
+    "control": "sched_p910_fold",
+    "selected": "sched_p910_fold",
+    "workloads": {
+      "weighted_16384": 1.0,
+      "weighted_256": 1.0,
+      "weighted_8": 1.0
+    },
+    "speedup": 1.0
+  },
+  "speculative": {
+    "control": "sched_p910c_hot",
+    "selected": "sched_p911_late_scan_scratch",
+    "workloads": {
+      "spec_256": 1.3197245160652962,
+      "spec_4096": 1.4070523095206928,
+      "spec_8": 1.1124564411941753
+    },
+    "speedup": 1.27357789998243
+  },
+  "spec_cdf": {
+    "control": "sched_p910c_global4",
+    "selected": "sched_p911_ranges_scratch",
+    "workloads": {
+      "spec_256": 1.0751635702515174,
+      "spec_4096": 1.0600506036272481,
+      "spec_8": 1.0530943076150354
+    },
+    "speedup": 1.062729659121719
+  },
+  "spec_reuse": {
+    "control": "sched_p910c_global4",
+    "selected": "sched_p911_ranges_scratch",
+    "workloads": {
+      "spec_256": 1.0428106059802436,
+      "spec_4096": 1.011631201570411,
+      "spec_8": 1.03752303117168
+    },
+    "speedup": 1.0305643946497594
+  }
+}

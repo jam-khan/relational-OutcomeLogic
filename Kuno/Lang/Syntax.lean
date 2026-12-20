@@ -34,6 +34,7 @@ inductive Expr (w : Nat) (g : Shape) where
   | sub (a b : Expr w g)
   | mask (a b : Expr w g)
   | shr (a : Expr w g) (bits : Fin w)
+  deriving DecidableEq
 
 inductive Test (w : Nat) (g : Shape) where
   | eq (a b : Expr w g)

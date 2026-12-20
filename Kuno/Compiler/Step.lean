@@ -171,8 +171,22 @@ inductive Source (s : MachineData) (src : Operand .W64) (v : W) : Prop where
 
 variable {src : Operand .W64} {v : W}
 
-theorem Span.add (h : Span p i j (one (.add (reg .rax) src))) (hv : Source s src v)
-    (next : ∀ f, Go p j { set s .rax (val s .rax + v) with status := f } P) :
+theorem Span.moveSource (h : Span p i j (one (.mov (reg r) src))) (hv : Source s src v)
+    (next : Go p j (set s r v) P) : Go p i s P := by
+  rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩ <;> exec_one h
+  · exact next
+  · exact next
+  · addr
+    exact load cell next
+
+theorem Span.addImm (h : Span p i j (one (.add (reg r) (lit v))))
+    (next : ∀ f, Go p j { set s r (val s r + v) with status := f } P) : Go p i s P := by
+  exec_one h
+  rw [BitVec.add_comm v]
+  exact next _
+
+theorem Span.add (h : Span p i j (one (.add (reg r) src))) (hv : Source s src v)
+    (next : ∀ f, Go p j { set s r (val s r + v) with status := f } P) :
     Go p i s P := by
   rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩ <;> exec_one h
   · rw [BitVec.add_comm (s.regs.get64 reg')]
@@ -184,8 +198,8 @@ theorem Span.add (h : Span p i j (one (.add (reg .rax) src))) (hv : Source s src
     rw [BitVec.add_comm v]
     exact next _
 
-theorem Span.sub (h : Span p i j (one (.sub (reg .rax) src))) (hv : Source s src v)
-    (next : ∀ f, Go p j { set s .rax (val s .rax - v) with status := f } P) :
+theorem Span.sub (h : Span p i j (one (.sub (reg r) src))) (hv : Source s src v)
+    (next : ∀ f, Go p j { set s r (val s r - v) with status := f } P) :
     Go p i s P := by
   rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩ <;> exec_one h
   · exact next _
@@ -194,8 +208,8 @@ theorem Span.sub (h : Span p i j (one (.sub (reg .rax) src))) (hv : Source s src
     apply load cell
     exact next _
 
-theorem Span.mask (h : Span p i j (one (.and (reg .rax) src))) (hv : Source s src v)
-    (next : ∀ f, Go p j { set s .rax (val s .rax &&& v) with status := f } P) :
+theorem Span.mask (h : Span p i j (one (.and (reg r) src))) (hv : Source s src v)
+    (next : ∀ f, Go p j { set s r (val s r &&& v) with status := f } P) :
     Go p i s P := by
   rcases hv with ⟨reg', rfl, rfl⟩ | ⟨rfl⟩ | ⟨n, rfl, cell⟩ <;> exec_one h
   · intro; exact next _
@@ -350,17 +364,17 @@ theorem Span.put {n : Nat} (h : Span p i j (Compiler.put n r))
   apply store hm
   exact next
 
-theorem Span.fetch (h : Span p i j (one (.mov (reg .rax) (.regOrMem (indexed r u)))))
+theorem Span.fetch {dst : Reg64} (h : Span p i j (one (.mov (reg dst) (.regOrMem (indexed r u)))))
     (hm : Has s.dmem (index (val s r) (val s u)) x)
-    (next : Go p j (set s .rax x) P) : Go p i s P := by
+    (next : Go p j (set s dst x) P) : Go p i s P := by
   exec_one h
   addr
   apply load hm
   exact next
 
-theorem Span.save (h : Span p i j (one (.mov (indexed r .rax) (arg .rcx))))
-    (hm : Has s.dmem (index (val s r) (val s .rax)) x)
-    (next : Go p j { s with dmem := write s.dmem (index (val s r) (val s .rax)) (val s .rcx) } P) :
+theorem Span.save {v : Reg64} (h : Span p i j (one (.mov (indexed r u) (arg v))))
+    (hm : Has s.dmem (index (val s r) (val s u)) x)
+    (next : Go p j { s with dmem := write s.dmem (index (val s r) (val s u)) (val s v) } P) :
     Go p i s P := by
   exec_one h
   addr
