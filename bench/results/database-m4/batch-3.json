@@ -1,0 +1,102 @@
+{
+  "schedule": "p913_r4_plain_scratch",
+  "flags": [
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-std=c++17",
+    "-fPIC",
+    "-dynamiclib"
+  ],
+  "object_sha256": "5addffae4466869301e025e7060cf915b38334f51db114a1c47aa48dbf0d3360",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "rounds": 9,
+  "seed": 1803,
+  "threads": 1,
+  "duckdb": "2.0.1",
+  "python": "3.12.13",
+  "numpy": "2.5.5",
+  "machine": "arm64",
+  "system": "macOS-26.2-arm64-arm-64bit",
+  "cpu": "Apple M4",
+  "table_cap": 4294967296,
+  "inputs": {
+    "dblp": "9eb0bd30312ddd04e2624f7c36c0983a2e99b116f0385be5a7fce6d6170f4cb3",
+    "tpch": "222f94a739d0bd063b9cbd01680cc95ed9e12385aedca891712d81e08573d318"
+  },
+  "tables": [
+    {
+      "name": "dblp",
+      "n": 1049866,
+      "width": 16,
+      "guard_ns": 818834
+    },
+    {
+      "name": "tpch",
+      "n": 6001215,
+      "width": 32,
+      "guard_ns": 3664833
+    },
+    {
+      "name": "synthetic",
+      "n": 100000,
+      "width": 8,
+      "guard_ns": 254625
+    },
+    {
+      "name": "synthetic",
+      "n": 100000,
+      "width": 64,
+      "guard_ns": 212917
+    },
+    {
+      "name": "synthetic",
+      "n": 100000,
+      "width": 256,
+      "guard_ns": 269166
+    },
+    {
+      "name": "synthetic",
+      "n": 1000000,
+      "width": 8,
+      "guard_ns": 751792
+    },
+    {
+      "name": "synthetic",
+      "n": 1000000,
+      "width": 64,
+      "guard_ns": 810417
+    },
+    {
+      "name": "synthetic",
+      "n": 1000000,
+      "width": 256,
+      "guard_ns": 869542
+    },
+    {
+      "name": "synthetic",
+      "n": 10000000,
+      "width": 8,
+      "guard_ns": 5874125
+    },
+    {
+      "name": "synthetic",
+      "n": 10000000,
+      "width": 64,
+      "guard_ns": 6000583
+    },
+    {
+      "name": "synthetic",
+      "n": 10000000,
+      "width": 256,
+      "guard_ns": 6469167
+    },
+    {
+      "name": "synthetic",
+      "n": 100000000,
+      "width": 8,
+      "guard_ns": 57188042
+    }
+  ]
+}

@@ -107,6 +107,39 @@ example : ¬ Draws
 
 end SamplerChecks
 
+section DatabaseChecks
+open Kuno.Database Kuno.Subset RelOL.Prob
+
+-- Equal values in different rows survive a full sample. Repeating an ID
+-- would also repeat its payload, so the buffer proof matters.
+example : sample (fun _ => 7) 2 2 = Weight.pure ({7, 7} : Multiset ℕ) := by
+  rw [sample, full, pushforward_pure]
+  congr 1
+
+example : fetch {(0, 7)} {0, 0} = ({7, 7} : Multiset ℕ) := by decide
+
+-- A hole, a nonunique key, and a stale payload each invalidate the rewrite.
+example : pushforward (fun ids : Finset ℕ => fetch {(0, 7), (2, 7)} ids.val)
+    (uniformSet 2 2) ≠ sample (fun _ => 7) 2 2 :=
+  full_distinguishes (by decide)
+
+-- Count, minimum and maximum all pass here. Key uniqueness is essential.
+example : pushforward (fun ids : Finset ℕ => fetch {(0, 7), (0, 7), (2, 9)} ids.val)
+    (uniformSet 3 3) ≠ sample (fun i => 7 + i) 3 3 :=
+  full_distinguishes (by decide)
+
+example : pushforward (fun ids : Finset ℕ => fetch {(0, 99)} ids.val)
+    (uniformSet 1 1) ≠ sample (fun _ => 7) 1 1 :=
+  full_distinguishes (by decide)
+
+-- A fixed split loses outcomes even if both halves contribute equally.
+example {law : Weight (Multiset ℕ)}
+    (split : ∀ ids ∈ Weight.support law, (ids.filter (2048 ≤ ·)).card = 5) :
+    law ≠ sample id 4096 10 :=
+  fixed_quota_ne (by decide) (by decide) (by decide) split
+
+end DatabaseChecks
+
 open Lean
 
 -- Traverse types and proofs, including private helpers. Semantic clients may
@@ -175,7 +208,7 @@ run_cmd Elab.Command.liftCoreM do
     for rule in required do
       unless used.contains rule do throwError "{proof} no longer uses {rule}"
   for proof in [``Kuno.Subset.compiled, ``Kuno.Subset.Bits.compiled,
-      ``Kuno.Subset.replacement, ``Kuno.Subset.Bits.client] do
+      ``Kuno.Subset.replacement, ``Kuno.Subset.Bits.client, ``Kuno.Database.compiled] do
     let used ← dependencies env proof false
     for rule in [``Kuno.Subset.floydTickets, ``Kuno.Subset.slotTickets,
         ``Kuno.Subset.complementTickets] do

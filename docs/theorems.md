@@ -31,6 +31,17 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Alias.compiled`](../Kuno/Samplers/Alias.lean) | Relate integer alias construction and scheduled lookup to the weighted index law. |
 | [`Kuno.Speculative.ranked_compiled`](../Kuno/Samplers/Recovery.lean) | Preserve acceptance and token jointly when the proposal is private. |
 
+## Sampling table rows
+
+| Result | Guarantee and assumptions |
+|---|---|
+| [`Kuno.Database.certify`](../Kuno/Applications/Database.lean) | Check coverage using the count and bounds when physical IDs are unique and payloads are stable. |
+| [`Kuno.Database.keys_valid`](../Kuno/Applications/Database.lean) | Each successful buffer exposes exactly the sampled positions, once each, without scratch words. |
+| [`Kuno.Database.equivalent`](../Kuno/Applications/Database.lean) | The scan and the ID join give the same distribution of unordered rows on a dense snapshot, including repeated values. |
+| [`Kuno.Database.prefix_probability`](../Kuno/Applications/Database.lean) | Compute the exact probability that every sampled ID falls within a given prefix. |
+| [`Kuno.Database.fixed_quota_ne`](../Kuno/Applications/Database.lean) | A fixed count from a suffix cannot be uniform when a nonempty sample can fit in the prefix. |
+| [`Kuno.Database.compiled`](../Kuno/Applications/Database.lean) | Connect the scheduled Kraken returns to the mathematical join under fresh independent refill. |
+
 ## Compilation
 
 | Result | Guarantee and assumptions |

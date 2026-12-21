@@ -1,6 +1,6 @@
 # Kuno research roadmap
 
-**Next is Phase 18.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
+**Next is Phase 18b.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
 
 ## 17c · Completed
 
@@ -10,7 +10,11 @@ The [selection experiment](evaluation/selection.md) separates the algorithm, com
 
 ## 18 · Applications
 
-Integrate the [data-loader epoch](samplers/shuffle.md) into a caller and select a second application from [weighted choice or speculative recovery](samplers/weighted-recovery.md). Measure full caller costs, including setup and random generation. Freeze workloads, held-out inputs, library versions, public interfaces and proof boundaries before the final evaluation.
+**18a · DuckDB completed.** The [table sampling proof](../Kuno/Applications/Database.lean) connects a scheduled position sampler to a bag join on a dense, immutable table. The [experiment](evaluation/database.md) measures the full query through result retrieval and separates the cost of checking the snapshot.
+
+**18b · Graph sampling.** Specify the observable edges and exclusion rules for a PyTorch Geometric caller. Include construction of the eligible population and output conversion when comparing with the original operation.
+
+Other targets include a distributed [data-loader epoch](samplers/shuffle.md), llama.cpp and CUDA multinomial sampling. Freeze workloads, held-out inputs, library versions, public interfaces and proof boundaries before the final evaluation.
 
 ## 19 · Agent evaluation
 

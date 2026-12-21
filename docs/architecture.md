@@ -28,6 +28,7 @@ When a replacement changes the buffer layout, use [Schedule.Call and Schedule.Ch
 | [`Kuno.Compiler`](../Kuno/Compiler.lean) | Compile to Kraken and recover the exact source result for each tape. |
 | [`Kuno.Schedule`](../Kuno/Schedule.lean) | Check edits, allocate registers and compose a rewrite with a schedule. |
 | [`Kuno.Samplers`](../Kuno/Samplers.lean) | Load the sampler case studies. Import one file below for a particular algorithm. |
+| [`Kuno.Applications.Database`](../Kuno/Applications/Database.lean) | Replace reservoir sampling with a row-ID join and preserve duplicate values in the result. |
 | [`Kuno`](../Kuno.lean) | Load the whole library, including the handwritten x86-64 contracts. |
 
 The language and per-tape compiler are independent of the case studies. The proof interfaces work without Kraken. The [import checker](../scripts/check-structure.py) checks those boundaries on every build of the test suite.
