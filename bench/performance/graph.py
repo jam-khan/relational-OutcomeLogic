@@ -15,7 +15,7 @@ from statistics import median
 import sys
 import time
 
-from paths import BUILD
+from paths import BUILD, digest
 import positions
 
 WORK = BUILD / "graph"
@@ -95,7 +95,6 @@ class Complement:
 def datasets(folder):
     import numpy as np
     import torch
-    from upstream import digest
     for name, sha in INPUTS.items():
         path = folder / (name + ".gz")
         if digest(path) != sha:
@@ -403,7 +402,6 @@ def collect(args):
     import torch
     import torch_geometric
     import numpy as np
-    from upstream import digest
     torch.set_num_threads(1)
     torch.set_num_interop_threads(1)
     if args.batches <= 0 or args.rounds <= 0:

@@ -12,9 +12,9 @@ import struct
 import subprocess
 from statistics import median
 
-from upstream import GSL, digest, gsl
+from upstream import GSL, gsl
 from subsets import reference
-from paths import BUILD, HERE, RESULTS, ROOT, UPSTREAM
+from paths import BUILD, HERE, RESULTS, ROOT, UPSTREAM, digest
 
 WORK = BUILD / "stage-x64"
 PORTS = BUILD / "ports"

@@ -12,12 +12,9 @@ import platform
 import random
 from statistics import median
 import subprocess
-import sys
 
-import arm64
-from run import W, assemble, replay
-from schedules import compile_recipes
-from paths import BUILD, HERE, RESULTS, ROOT, UPSTREAM
+from run import W, compile_batch, replay
+from paths import BUILD, HERE, RESULTS, ROOT, UPSTREAM, digest
 
 WORK = BUILD / "epochs"
 CLIENT = ROOT / "clients"
@@ -35,29 +32,11 @@ def kernels():
     prior = RESULTS / "phase914-m4/selected-schedules.json"
     template, = [r for r in json.loads(prior.read_text()) if r["entry"] == "mul_shuffle"]
     recipes = [dict(template, entry=name) for name in FEEDS]
-    path = WORK / "recipes.json"
-    path.write_text(json.dumps(recipes, indent=2) + "\n")
-    image = {}
-    for r in compile_recipes(path):
-        symbol = "kuno_gen_" + r["entry"]
-        label, *body = r["assembly"].splitlines()
-        if label != symbol + ":" or not body or not r["scratch"] or symbol in image:
-            raise ValueError(f"Bad scheduled entry {symbol}")
-        image[symbol] = body
-    if set(image) != {"kuno_gen_" + k for k in FEEDS}:
-        raise ValueError("Missing scheduled shuffles")
-    native = WORK / "selected.S"
-    assemble(image, native)
-    if platform.machine() in ("arm64", "aarch64"):
-        native = WORK / "arm64.S"
-        native.write_text(arm64.translate(image, "", promote=False))
-        run("clang", "-c", native, "-o", native.with_suffix(".o"))
-    elif (sys.platform, platform.machine()) != ("linux", "x86_64"):
-        raise ValueError("Need ARM64 or x86-64 Linux")
-    objects = [native.with_suffix(".o"), WORK / "epoch.o"]
+    obj, groups = compile_batch(WORK, recipes)
+    objects = [obj, WORK / "epoch.o"]
     run("clang", "-O3", "-Wall", "-Werror", "-fPIC", "-std=c11", "-DKUNO_EPOCH_COMPARE",
         "-I", BUILD, "-c", CLIENT / "epoch.c", "-o", objects[1])
-    replay({name: [name] for name in image}, objects, WORK, VECTORS)
+    replay(groups, objects, WORK, VECTORS)
     check_client(ct.CDLL(str(WORK / "check.so")))
     return objects, recipes
 
@@ -139,13 +118,14 @@ def build(objects, recipes, fetch, unbiased):
     exe = target / "release/kuno-epochs"
     files = [*libs, *objects, exe, UPSTREAM / "Cargo.lock", UPSTREAM / "Cargo.toml", UPSTREAM / "epochs.rs",
              UPSTREAM / "ffi.rs", CLIENT / "epoch.c", CLIENT / "epoch.h", WORK / "selected.S",
-             BUILD / "kuno-epochs.h", VECTORS, Path(__file__), HERE / "arm64.py"]
+             BUILD / "kuno-epochs.h", VECTORS, Path(__file__), HERE / "arm64.py",
+             HERE / "schedules.py", HERE / "run.py"]
     info = dict(platform=platform.platform(), machine=platform.machine(),
                 gsl=upstream.URL, gsl_sha256=upstream.SHA256,
                 clang=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
                 rustc=subprocess.check_output(["rustc", "-V"], text=True).strip(),
                 schedules=recipes, rng="rand 0.9.2 SmallRng", seed=1213, batch=64,
-                rand_unbiased=unbiased, hashes={p.name: upstream.digest(p) for p in files})
+                rand_unbiased=unbiased, hashes={p.name: digest(p) for p in files})
     return exe, info
 
 

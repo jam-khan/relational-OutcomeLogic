@@ -8,9 +8,7 @@ set_option maxHeartbeats 8000000
 set_option maxRecDepth 4000
 
 def main (args : List String) : IO Unit := do
-  if args == ["--choices"] then
-    return ← samplerCatalog "choices" ((production ++ tuned).filter (fun k =>
-      ["weighted", "inverse", "spec_cdf"].contains k.name) ++ [integerAlias, rankedKernel])
+  if args == ["--choices"] then return ← samplerCatalog "choices" choices
   if args == ["--rewrites"] then
     return ← samplerCatalog "rewrites" ((production ++ tuned).filter (fun k =>
       ["weighted", "inverse", "speculative", "spec_cdf"].contains k.name) ++ [rankedKernel])
@@ -43,7 +41,10 @@ def main (args : List String) : IO Unit := do
     return ← schedules file
   unless args == [] || args == ["--all-plans"] do
     throw (IO.userError "expected --inspect ENTRY, --schedules FILE, --all-plans, --transfer, --choices, --rewrites, --epochs, --subsets, --select or no arguments")
-  checkPack
+  let packing ← checkPack
+  let names := (suite ++ scheduled).map Kernel.name ++ packing
+  unless names.eraseDups.length == names.length do throw (IO.userError "duplicate sampler name")
+  IO.FS.writeFile ".lake/build/kuno-samplers.txt" (String.intercalate "\n" names ++ "\n")
   checkOptimizations
   checkVector
   catalog (args == ["--all-plans"])

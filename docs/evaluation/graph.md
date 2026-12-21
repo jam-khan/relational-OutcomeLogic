@@ -2,7 +2,7 @@
 
 A graph autoencoder learns from observed edges and from *negatives*, ordered pairs of distinct vertices where the directed edge is absent. **A sampler can return ten valid negatives every time and still make ten of the eleven possible samples unreachable.** We reproduced this on four vertices with both PyTorch Geometric (PyG) sampling methods.
 
-Kuno numbers the missing edges and samples their positions without replacement. Lean proves that every legal set has the same probability. Reusing the index across ten training epochs gave a **2.42× speedup on Email-Eu-core** and a **2.61× speedup on Wiki-Vote** over the faster PyG method, including the initial build.
+The host builds an index of missing edges. Kuno samples positions without replacement and Lean proves that the resulting sets are uniform. Reusing the index over ten epochs, including construction, gave **2.42× on Email-Eu-core** and **2.61× on Wiki-Vote** over the faster PyG method. The same index with a C++ sampler was slightly faster still, taking 39.48 and 169.61 ms against Kuno's 39.88 and 169.82 ms. [Matched controls](audit.md#applications) separate the gain from index reuse.
 
 [Counterexample](#a-four-vertex-counterexample) · [Kuno integration](#sampling-by-rank) · [Proof](#what-lean-verifies) · [Verification effort](#verification-effort) · [Training](#training-results) · [Sampler timings](#sampler-performance) · [Reproduction](#reproduction)
 

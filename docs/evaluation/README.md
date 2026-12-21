@@ -26,6 +26,8 @@ With Clang, the script assembles the x86-64 listings and builds the epoch client
 
 | Question | Report |
 |---|---|
+| What did the verified code contribute to each speedup? | [Matched controls and proof coverage](audit.md) |
+| Where can CUDA categorical sampling lose support? | [Source audit and precision experiments](multinomial.md) |
 | What does pRelOL save on finite ticket proofs? | [Ticket study](proof-study.md) |
 | What changes with state carried between calls? | [Recycling proof](../proofs.md) |
 | What do algorithm and compiler choices cost? | [Kernels](kernels.md) · [Fixed plans](plans.md) · [Schedules](schedules.md) · [Ten additional kernels](transfer.md) |
@@ -41,14 +43,15 @@ Keep the hardware and input policy attached to each result. A prefilled tape omi
 
 ## Sampling bugs and caller errors
 
-**Two of the three applications studied in Phases 18a–18c exposed library-side sampling bias.** In both cases, valid calls returned the requested number of items while excluding outcomes that uniform sampling must allow. Phase 18d uncovered a separate numerical issue in a weighted sampler. We count each application once, even when several probes expose the same problem.
+**DuckDB and PyG both excluded legal samples under the uniform-subset specification.** The distributed case demonstrates a caller error. The two weighted examples concern numerical precision. Only the first four studies ran the application code here.
 
 | Application | What the audit reproduced | Classification |
 |---|---|---|
 | [DuckDB 2.0.1](database.md#why-sampling-stops-after-40960-rows) | All 3,240 IDs in 324 samples of ten came from the first 40,960 positions. Rounding the replacement count to zero excluded later rows. | Reservoir sampling bug |
 | [PyTorch Geometric 2.6.1 and 2.8.1](graph.md#a-four-vertex-counterexample) | Both methods returned the same ten of eleven eligible edges across 512 seeds. Ordered truncation always excluded `3 → 2`. | Distributional bug under the uniform-subset specification |
 | [PyTorch 2.8.0 DistributedSampler](distributed.md#why-epoch-agreement-matters) | Aligned ranks covered all 1,024 IDs in every trial. Deliberately mismatched epochs lost an average of 256.12 IDs per trial. | Caller error, excluded from the bug count |
-| [llama.cpp at 18e1bd7](llama.md#a-change-of-order-can-remove-a-token) | Rearranging the same 40 scores changed top-p at 0.95 from two candidates to one. The excluded token had about 5% mass. | Numerical discrepancy under the exact-prefix specification, counted separately |
+| [llama.cpp at 18e1bd7](llama.md#a-change-of-order-can-remove-a-token) | Rearranging the same 40 scores changed top-p at 0.95 from two candidates to one. The excluded token had about 5% mass. | Numerical discrepancy under the exact-prefix specification |
+| [CUDA multinomial](multinomial.md) | Storing the float16 cumulative table for [2048, 1, 2047] in the PyTorch 2.8 model erases the middle interval. | Version-specific arithmetic example, untested on a GPU |
 
 The top-p discrepancy did not recur in 576 recorded nucleus decisions. PyG [documents an approximate count](https://pytorch-geometric.readthedocs.io/en/2.6.1/_modules/torch_geometric/utils/_negative_sampling.html) and gives no explicit guarantee of uniform subsets. Its finding concerns which sets are reachable, even when the count is exact. These selected case studies give no estimate of how often sampling bugs occur across libraries.
 
@@ -76,13 +79,13 @@ python3 bench/performance/cross.py --report bench/results/stage-x64
 python3 bench/performance/choices.py --report bench/results/choices-m4
 python3 bench/performance/selection.py --report bench/results/selection-m4
 python3 bench/performance/selection.py --report bench/results/selection-m4/standard
-python3 bench/performance/database.py --report bench/results/database-m4
-python3 bench/performance/graph.py --report bench/results/graph-m4
-python3 bench/performance/distributed.py --report bench/results/distributed-m4
-python3 bench/performance/tokens.py --report bench/results/llama-m4
+python3 bench/performance/audit.py
+python3 bench/performance/multinomial.py
 python3 bench/proofs/run.py --report bench/results/proof-study
 python3 bench/proofs/run.py --reservoir --report bench/results/reservoir-proofs
 ```
+
+The [audit](audit.md) recomputes all four application summaries from the archived trials before comparing them. The [multinomial check](multinomial.md) computes the precision cases locally. The full check also compares them to the stored CSV and tests the exact boundaries against Kraken.
 
 The proof snapshots match `df37765` and `4c184e4` respectively. The runner compares a hash of the source paths and contents, so it reports a different fingerprint on the reorganized tree. The two `--check` commands above recheck the current proofs. The archived medians still describe their original declarations.
 

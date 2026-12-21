@@ -1,37 +1,30 @@
 # Kuno research roadmap
 
-**Next is Phase 18e.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
+**Next is a two-to-three-week [research review](guide.md).** Use the [evidence audit](evaluation/audit.md) to choose which claims deserve more work. The main question is whether Kuno can justify a useful change to a sampler and compile the part of the implementation responsible for the saving.
 
-## 17c · Completed
+## Through Phase 18
 
-[Call chains](../Kuno/Schedule.lean) check a public observation, random supply and caller memory budget through a sequence of replacements and schedules. The [subset selector](samplers/subsets.md#choosing-with-a-memory-budget) chooses among reservoir sampling, two versions of Floyd and partial Fisher–Yates. Its end-to-end theorem relates the final uniform set law to the chosen scheduled implementation under Kraken’s semantics.
+[Call chains and subset selection](samplers/subsets.md#choosing-with-a-memory-budget) closed Phase 17. They let a caller change the algorithm and buffer layout under a common public observation, source of randomness and memory budget. [The selection experiment](evaluation/selection.md) separately measures the effects of the algorithm, schedule, dispatch and allocation.
 
-The [selection experiment](evaluation/selection.md) separates the algorithm, compiler schedule, dispatch and allocation effects across 20 workloads. The [ticket comparison](evaluation/proof-study.md) and [recycling loop](proofs.md) support keeping the proof method optional.
+| Phase | Result | Boundary |
+|---|---|---|
+| 18a · [DuckDB](evaluation/database.md) | Sample row IDs and join on a dense, immutable table. Preserve duplicate values. | DuckDB runs the join. Snapshot validation can change the winner. |
+| 18b · [PyTorch Geometric](evaluation/graph.md) | Map uniform ranks to sets of missing directed edges. | The host constructs and reuses a complement index and maps ranks to edges. |
+| 18c · [DistributedSampler](evaluation/distributed.md) | Derive all ranks from one permutation and account for padding and dropping. | The caller must publish the same epoch and permutation to every rank. |
+| 18d · [llama.cpp](evaluation/llama.md) | Prove a pruning condition, an exact nucleus identity and a compiled grid draw. | The host prunes and prepares floating-point tables. Pruning accounts for most of the measured gain. |
+| 18e · [CUDA multinomial](evaluation/multinomial.md) | Identify precision loss in a versioned prefix-table model and prove a four-lane rewrite under independent uniform inputs. | Offline investigation only. Device execution, RNG state and GPU lowering remain open. |
+| 18f · [Evidence audit](evaluation/audit.md) | Inventory the generated samplers and compare application results with matched C++ controls. | Archive replay checks the reported comparisons. Causal claims still require controlled experiments. |
+| 18g · [Consolidation](evaluation/README.md) | Share schedule validation, assembly and provenance code. Check the entry inventory, application summaries, proof dependencies and arithmetic examples in the regression suite. | Tests and checked theorems have different scopes. |
+| 18h · [Researcher's guide](guide.md) | Trace a complete example from contract to assembly and plan a manual review. | The review and the choice of paper claims belong to the researcher. |
 
-## 18 · Applications
+## After the review
 
-The [findings across 18a–18d](evaluation/README.md#sampling-bugs-and-caller-errors) distinguish sampling bias in DuckDB and PyTorch Geometric from an epoch mismatch introduced by the distributed caller and numerical sensitivity in llama.cpp.
+| Phase | Deliverable | Decision to make |
+|---|---|---|
+| 19 · Refine the framework | Address concrete gaps found in the review. Keep direct proofs available alongside [relational rules](proofs.md). | Which repeated obligations merit new rules or language features? |
+| 20 · Verify 3–5 examples end to end | Start with [paired shuffle](samplers/shuffle.md) and [subset selection](samplers/subsets.md). For each candidate, trace the mathematical specification through the rewrite, generated routine and caller. Compare with the same host code and a matched manual implementation. | Which examples demonstrate a verified optimization in the part that saves time or random words? |
+| 21 · Evaluate agents | Compare direct Lean with Kuno on the same goals, model and budget. Use several related tasks per session. Measure first-use and amortized tokens, retries, time, proof acceptance and performance of accepted programs. | Does reuse pay for learning the framework? |
+| 22 · Measure on physical x86-64 | Freeze public interfaces, workloads, held-out inputs, versions, metrics and tuning budgets before evaluation. Measure matched algorithms and real libraries, with setup, allocation, random generation, counters, uncertainty and regressions. | Which [model predictions](evaluation/models.md) and M4 observations survive on the target? |
+| 23 · Paper and artifact | Publish a claim-to-theorem and claim-to-experiment index, pinned inputs, scripts, raw observations and reproduction instructions. | Which results survive independent reproduction? |
 
-**18a · DuckDB completed.** The [table sampling proof](../Kuno/Applications/Database.lean) connects a scheduled position sampler to a bag join on a dense, immutable table. The [experiment](evaluation/database.md) measures the full query through result retrieval and separates the cost of checking the snapshot.
-
-**18b · Graph sampling completed.** The [graph proof](../Kuno/Applications/Graph.lean) connects the position sampler to uniform sets of absent directed edges. The [PyTorch Geometric study](evaluation/graph.md) covers index construction, reuse, dense and sparse graphs, and ten epochs of graph autoencoder training. The large sparse graph exposes the cost of linear membership checks.
-
-**18c · Distributed data loading completed.** The [distributed proof](../Kuno/Applications/Distributed.lean) gives the joint rank order, coverage and exact copy counts under padding or dropping. The [PyTorch study](evaluation/distributed.md) measures local and shared shuffles through complete loader epochs on one CPU host.
-
-**18d · llama.cpp completed.** The [token proof](../Kuno/Applications/Tokens.lean) covers safe top-k pruning, exact-real nucleus selection and the scheduled grid draw. The [experiment](evaluation/llama.md) measures sampling and live decoding, separates pruning from lookup, and reproduces order-sensitive top-p truncation.
-
-**18e · CUDA multinomial sampling.** Investigate the distribution and implementation of GPU multinomial sampling. Freeze workloads, held-out inputs, library versions, public interfaces and proof boundaries before the final evaluation.
-
-## 19 · Agent evaluation
-
-Compare agents working in direct Lean and with Kuno. Give each agent several related tasks in one session, matching goals, models, budgets and proof obligations. Measure first-use and amortized tokens, elapsed time, retries, proof acceptance and speed of accepted programs. Keep held-out workloads private during search.
-
-## 20 · Native evaluation and paper
-
-Use physical x86-64 hardware for timing and counters. Compare the [model predictions](evaluation/models.md) with measured results against [upstream C and Rust](evaluation/upstream.md) and matched algorithms. Report setup costs, memory, words consumed, object size, kernel and application time, uncertainty and regressions.
-
-## Separate investigations
-
-- [Compiler experiments](compiler-backlog.md) cover branches, counted loops and SIMD.
-- Hypergeometric sampling needs an exact integer alternative to simulating every draw, or a numerical analysis of the rejection method.
-- Evaluate a fast loaded dice roller when measurements identify a workload dominated by random bit generation.
+[Compiler experiments](compiler-backlog.md), verified parallel execution, GPU lowering and new sampling algorithms are separate research directions. None is a prerequisite for starting the review.

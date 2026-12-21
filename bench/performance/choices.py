@@ -16,14 +16,11 @@ from random import Random
 from statistics import median
 import struct
 import subprocess
-import sys
 
-import arm64
-from run import assemble, replay
-from schedules import compile_recipes
+from run import compile_batch, replay
 from stress import Native, RADIX, draw
-from upstream import digest, gsl, SHA256
-from paths import BUILD, HERE, RESULTS, UPSTREAM
+from upstream import gsl, SHA256
+from paths import BUILD, HERE, RESULTS, UPSTREAM, digest
 
 WORK = BUILD / "choices"
 HEADER = BUILD / "kuno-choices.h"
@@ -38,29 +35,8 @@ def kernels():
     # Reuse the same plans on both table lookups and on both recovery searches.
     plans = [dict(frozen[{"integer_alias": "inverse", "ranked": "spec_cdf"}.get(e, e)], entry=e)
              for e in ENTRIES]
-    path = WORK / "recipes.json"
-    path.write_text(json.dumps(plans, indent=2) + "\n")
-    image = {}
-    scheduled = compile_recipes(path)
-    if len(scheduled) != len(plans):
-        raise ValueError("Incomplete schedules")
-    for r, plan in zip(scheduled, plans):
-        if (r["id"], r["entry"], r["scratch"]) != ("sched_" + plan["name"], plan["entry"], True):
-            raise ValueError("Unexpected schedule")
-        name, *body = r["assembly"].splitlines()
-        if name != "kuno_gen_" + r["entry"] + ":" or not body:
-            raise ValueError(name)
-        image[name[:-1]] = body
-    native = WORK / "selected.S"
-    assemble(image, native)
-    if platform.machine() in ("arm64", "aarch64"):
-        native = WORK / "arm64.S"
-        native.write_text(arm64.translate(image, "", promote=False))
-        subprocess.run(["clang", "-c", native, "-o", native.with_suffix(".o")], check=True)
-    elif (sys.platform, platform.machine()) != ("linux", "x86_64"):
-        raise ValueError("Need ARM64 or x86-64 Linux")
-    obj = native.with_suffix(".o")
-    replay({name: [name] for name in image}, [obj], WORK, VECTORS)
+    obj, groups = compile_batch(WORK, plans)
+    replay(groups, [obj], WORK, VECTORS)
     cpu = Native(WORK / "check.so", HEADER)
     for name in ENTRIES:
         if name in ENTRIES[:3]:

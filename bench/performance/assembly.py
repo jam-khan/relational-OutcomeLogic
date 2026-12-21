@@ -6,7 +6,6 @@ from collections import Counter
 from importlib.metadata import version
 import csv
 import gzip
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -17,15 +16,11 @@ import sys
 
 from optimize import CONTRACTS, TRANSFER
 from run import CC, TARGET, text_sizes
-from paths import BUILD, HERE, RESULTS, ROOT
+from paths import BUILD, HERE, RESULTS, ROOT, digest
 
 DEFAULT = RESULTS / "phase97-m4/selection.json"
 CFLAGS = [*CC, *TARGET, "-march=x86-64", "-ffreestanding", "-fPIC"]
 PREFIXES = {"kuno": "kuno_gen_", "clang": "c_"}
-
-
-def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def save_json(path, value):
@@ -259,7 +254,7 @@ def main():
                     c_flags=[".lake/build" if arg == str(BUILD) else arg for arg in CFLAGS[1:]],
                     compiler=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
                     disassembler=subprocess.check_output([tool, "--version"], text=True).splitlines()[0],
-                    object_sha256={k: sha(v) for k, v in objects.items()})
+                    object_sha256={k: digest(v) for k, v in objects.items()})
     if args.trace or args.mca:
         files += ([BUILD / "kuno-transfer.jsonl", BUILD / "kuno-transfer-probes.jsonl"]
                   if args.transfer else [BUILD / "kuno-compiled.jsonl"])
@@ -272,7 +267,7 @@ def main():
             manifest["iterations"] = 1
             manifest["noalias"] = [True, False]
             manifest["cpus"] = args.cpus
-    manifest["sha256"] = {p.name: sha(p) for p in files}
+    manifest["sha256"] = {p.name: digest(p) for p in files}
     save_json(out / "manifest.json", manifest)
     print(f"Saved comparison in {out}")
 

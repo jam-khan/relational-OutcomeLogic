@@ -10,7 +10,7 @@ import random
 import subprocess
 
 import numpy as np
-from paths import BUILD, RESULTS
+from paths import BUILD, RESULTS, digest
 
 CACHE = BUILD / "spec-data"
 SOURCE = "https://huggingface.co/karpathy/tinyllamas/resolve/0bd21da7698eaf29a0d7de3992de8a46ef624add"
@@ -43,7 +43,7 @@ class Story:
             CACHE.mkdir(parents=True, exist_ok=True)
             subprocess.run(["curl", "-fLsS", "--retry", "2", "-o", path, SOURCE + "/" + name],
                            check=True)
-        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != FILES[name]:
+        if not path.exists() or digest(path) != FILES[name]:
             raise ValueError(f"Missing or unrecognized checkpoint {name}. See --fetch")
         with path.open("rb") as f:
             def read(*shape):

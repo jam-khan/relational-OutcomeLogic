@@ -2,7 +2,7 @@ import Kuno.Schedule
 import Kraken.X64.Parser
 import Kraken.X64.SIMD
 
-/-! # Two 32-bit draws from one word -/
+/-! # Packing independent draws -/
 
 /-!
 ## Contract, proof and compilation
@@ -278,6 +278,34 @@ def select (capacity : Nat) (publicCursor : Bool) (script : Script) :
     if ok : 2 ≤ capacity then return ⟨← run packed script, ok, hidden⟩
     else throw "packing requires at least two words. One word exposes different exhaustion"
   else throw "packing changes the public cursor from two to one"
+
+/-! ## Four-lane draws
+
+A caller may consume the first lane of each of four independent vectors,
+or all four lanes of one vector. The proof uses a uniform product space.
+It does not assume that a particular generator realizes this space.
+-/
+
+/-- Four lanes in output order. -/
+abbrev Quad (α : Type) := α × α × α × α
+
+/-- Take lane zero from each successive vector. -/
+def firstLanes {α : Type} (v : Quad (Quad α)) : Quad α :=
+  (v.1.1, v.2.1.1, v.2.2.1.1, v.2.2.2.1)
+
+private def columns {α : Type} (v : Quad (Quad α)) : Quad (Quad α) :=
+  (firstLanes v,
+   (v.1.2.1, v.2.1.2.1, v.2.2.1.2.1, v.2.2.2.2.1),
+   (v.1.2.2.1, v.2.1.2.2.1, v.2.2.1.2.2.1, v.2.2.2.2.2.1),
+   (v.1.2.2.2, v.2.1.2.2.2, v.2.2.1.2.2.2, v.2.2.2.2.2.2))
+
+/-- Transposing a four-by-four array exhibits the twelve discarded lanes.
+An arbitrary decoder sees the same joint law, even when it observes order.
+The generator cursor and seeded replay are outside this observation. -/
+theorem four_lanes {α β : Type} [Fintype α] [Nonempty α] (decode : Quad α → β) :
+    Draws (decode ∘ firstLanes) decode := by
+  let swap : Quad (Quad α) ≃ Quad (Quad α) := ⟨columns, columns, fun _ => rfl, fun _ => rfl⟩
+  exact Draws.of_equiv (C := Quad α × Quad α × Quad α) swap (fun _ => rfl)
 
 end Kuno.Schedule.Pack
 

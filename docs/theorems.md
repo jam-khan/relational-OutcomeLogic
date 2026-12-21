@@ -22,6 +22,7 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.UniformState.step`](../Kuno/Samplers/Recycling.lean) | Preserve uniformity of the residual conditional on the public history, including rejection. |
 | [`Kuno.redraw_eq_iff`](../Kuno/Samplers/Recycling.lean) | Characterize exactly when redrawing the private integer preserves the joint law. |
 | [`Kuno.Schedule.Pack.compiled_saving`](../Kuno/Samplers/Packing.lean) | Save one word on every admitted packed call while hiding the cursor. |
+| [`Kuno.Schedule.Pack.four_lanes`](../Kuno/Samplers/Packing.lean) | Using all four independent lanes preserves the joint decoded result under a uniform product law. |
 | [`Kuno.Shuffle.compiled`](../Kuno/Samplers/Shuffle.lean) | Give each permutation of positions equal weight under independent refill. |
 | [`Kuno.Subset.compiled`](../Kuno/Samplers/Subset.lean) | Return a uniform unordered subset with reservoir sampling or Floyd’s algorithm. |
 | [`Kuno.Subset.Partial.execute`](../Kuno/Samplers/Selection.lean) | Relate the shuffle suffix and cursor to the complementary reservoir on every tape. |

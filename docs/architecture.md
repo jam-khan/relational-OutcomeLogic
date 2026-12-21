@@ -2,6 +2,8 @@
 
 A sampler reads words from a tape. Its caller may supply a specific tape for replay, a finite buffer of independent words, or an unlimited independent source. This choice determines which transformations are legal.
 
+The [researcher's guide](guide.md) works through a concrete input, the proof and the generated assembly. The [evidence audit](evaluation/audit.md) lists every generated entry and its proof coverage.
+
 ## Follow one replacement
 
 [Word packing](../Kuno/Samplers/Packing.lean) replaces two reads with one. Suppose the first program returns the low halves of two words. Transposing the middle two halves of the input pair is a bijection. The replacement can now return the two halves of the first word. The caller sees the same distribution of pairs and the implementation consumes one fewer word.
@@ -54,9 +56,3 @@ Start with [Programs](../Kuno/Samplers/Programs.lean) to run the shared entry po
 - [Core](../Kuno/Core) contains weights, relations, the calculus, probability and retry costs. These definitions retain their `RelOL` names. The standalone pRelOL development remains on `main` at `694a0c3`.
 - [Emit](../Kuno/Compiler/Emit.lean) generates assembly. The [compiler guide](compiler.md) maps each lowering step to its proof. The independent [handwritten kernels](../Kuno/X64/Kernels.lean) have their own [contracts](../Kuno/X64/Contracts.lean).
 - [Tests](../tests) check declarations, proofs and generated code. [Evaluation](evaluation/README.md) covers the benchmark tools, client programs and archived measurements.
-
-## Updating old imports
-
-Theorem and namespace names are unchanged. Import `Kuno.Samplers.Shuffle` for the former shuffle program, step, loop and compiled files. The former `Kuno.Logic.Bounded` rules are in `Kuno.Rewrite` for retry laws and `Kuno.Logic` for `Draws.divide` and `Draws.bounded`. Use `Kuno.Samplers.Packing` to access `Kuno.Schedule.Pack`.
-
-For the compiler tests, build `CompilerTests` and run [`tests/CompilerGate.lean`](../tests/CompilerGate.lean). Performance tools live in [`bench/performance`](../bench/performance) and the proof-study runner is [`bench/proofs/run.py`](../bench/proofs/run.py).

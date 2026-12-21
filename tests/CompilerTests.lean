@@ -290,10 +290,29 @@ def singleKernel : Kernel :=
   kernel "single_shuffle" Kuno.Shuffle.singleShuffle
     ((production.filter (·.name == "gcc_shuffle")).flatMap (·.trials))
 
+/-- The scheduled entries have one name each. Reservoir also has
+independent boundary trials in the subset catalog. -/
+def scheduled : List Kernel := production ++ tuned ++ transfer ++
+  [singleKernel, rankedKernel, integerAlias] ++ subsets.filter (·.name != "reservoir")
+
+/-- Exact grids for the three multinomial precision probes. Exercise
+both sides of both boundaries through the ordinary weighted entry. -/
+private def gridTrials : List Trial :=
+  ([8, 11, 24] : List Nat).flatMap fun bits =>
+    let width : UInt64 := 2 ^ (52 - bits)
+    let mid : UInt64 := 2 ^ 63
+    let next := mid + width * 2048
+    [mid - 1, mid, next - 1, next].map fun word =>
+      {args := [2 ^ 53, 0], tape := [word], buffers := [[2 ^ 52, 2 ^ 52 + width]]}
+
+def choices : List Kernel :=
+  let base := (production ++ tuned).filter fun k =>
+    ["weighted", "inverse", "spec_cdf"].contains k.name
+  base.map (fun k => if k.name == "weighted" then {k with trials := k.trials ++ gridTrials}
+    else k) ++ [integerAlias, rankedKernel]
+
 def findKernel (name : String) : IO Kernel := do
-  let entries := production ++ tuned ++ transfer ++
-    [singleKernel, rankedKernel, integerAlias] ++ subsets
-  let some k := entries.find? fun k => k.name == name |
+  let some k := scheduled.find? fun k => k.name == name |
     throw (IO.userError s!"unknown scheduled entry '{name}'")
   return k
 
@@ -1015,7 +1034,7 @@ run_meta do
       throwError "AT&T changed the length of {k.name}"
 
 open Kuno.Schedule in
-def checkPack : IO Unit := do
+def checkPack : IO (List String) := do
   let choice ← IO.ofExcept (Pack.select 2 false [.pin 0, .pin 1])
   let trials : List Trial := [[], [0], [top], [0,top], [top,0], [2^32,1],
     [0x12345678abcdef01,0x44444444,0]].map fun tape => {args := [], tape}
@@ -1032,6 +1051,7 @@ def checkPack : IO Unit := do
   IO.FS.writeFile ".lake/build/kuno-pack-x64.S" asm
   IO.FS.writeFile ".lake/build/kuno-pack.jsonl" ("\n".intercalate cases.toList ++ "\n")
   IO.println s!"Checked {cases.size} packing calls including short tapes"
+  return pairs.map (·.1.name)
 
 open Kuno.Schedule in
 def checkVector : IO Unit := do

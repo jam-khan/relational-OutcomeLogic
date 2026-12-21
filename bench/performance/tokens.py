@@ -5,7 +5,6 @@ import argparse
 import csv
 from fractions import Fraction
 import gzip
-from hashlib import sha256
 from itertools import accumulate, product
 import json
 import math
@@ -17,7 +16,7 @@ from struct import pack, unpack
 import subprocess
 import sys
 
-from paths import BUILD, HERE
+from paths import BUILD, HERE, digest
 
 WORK = BUILD / "llama"
 REVISION = "18e1bd7e513971330432b4d0f5b217cf5237dbc1"
@@ -26,10 +25,6 @@ ARMS = ("llama", "pruned", "direct", "cpp", "kuno")
 CONFIGS = ("top40", "nucleus", "full")
 STEPS = 64
 GRID = 1 << 53
-
-
-def digest(path):
-    return sha256(path.read_bytes()).hexdigest()
 
 
 def build(assets):

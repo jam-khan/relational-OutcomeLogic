@@ -250,6 +250,7 @@ run_cmd Elab.Command.liftCoreM do
   -- Check that the actual sampler derivations use the local rules and never
   -- appeal to semantics, soundness or the relative completeness theorem.
   let samplers := [
+    (``Kuno.Schedule.Pack.four_lanes, [``Kuno.Logic.Draws.of_equiv, ``Kuno.Logic.fuseTickets]),
     (``Kuno.Schedule.Pack.proof, [``Kuno.Logic.inputs_pair, ``Kuno.Logic.Align.fuse]),
     (``Kuno.Logic.ModMul.proof, [``Kuno.Logic.Align.retry, ``Prob.coupled_observe_iff]),
     (``Kuno.Subset.floydTickets, [``Kuno.Logic.fuseTickets]),

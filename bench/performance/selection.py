@@ -11,10 +11,9 @@ import random
 from statistics import median
 import subprocess
 
-from paths import ROOT
+from paths import ROOT, digest
 from schedules import GATE
 import subsets
-from upstream import digest
 
 # First the previous subset suite, then nine additional sizes fixed before timing.
 ORIGINAL = [(64, 1), (64, 16), (64, 63), (4096, 32), (4096, 512), (4096, 2048),

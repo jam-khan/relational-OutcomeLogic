@@ -13,7 +13,7 @@ from statistics import median
 import sys
 import time
 
-from paths import BUILD
+from paths import BUILD, digest
 from positions import build, indices, native, plans
 
 WORK = BUILD / "database"
@@ -49,7 +49,6 @@ def certify(db):
 
 
 def populate(db, table, n, width, path):
-    from upstream import digest
     if table == "dblp":
         if digest(path) != DBLP_SHA:
             raise ValueError("Unexpected SNAP DBLP input")
@@ -208,7 +207,6 @@ def measure(db, fn, key, k, plan, rounds, rng, writer):
 
 def audit(fn, directory, paths, choices, info):
     """Replay small samples and measure the number drawn from the second half."""
-    from upstream import digest
     import duckdb
     import numpy as np
     info.update(inputs={k: digest(v) for k, v in paths.items()}, duckdb=duckdb.__version__,
@@ -250,7 +248,6 @@ def audit(fn, directory, paths, choices, info):
 def collect(args):
     import duckdb
     import numpy as np
-    from upstream import digest
     WORK.mkdir(exist_ok=True, parents=True)
     info = build()
     fn = native()

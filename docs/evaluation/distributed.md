@@ -1,8 +1,8 @@
 # Phase 18c · Distributed sampling in PyTorch
 
-Two ranks can each see a uniform first row and still read the same row. What matters is the **joint order across ranks**. Kuno shuffles the dataset IDs once, checks that every rank requested the same epoch and lets each rank read a stride of the shared array.
+Two ranks can each see a uniform first row and still read the same row. What matters is the **joint order across ranks**. Kuno shuffles the dataset IDs once. The host checks epoch agreement and publishes the shared array. Each rank reads a stride. The proof assumes successful publication.
 
-On one Apple M4 with eight CPU processes, a full PyTorch data-loader epoch over 1,049,866 DBLP edges took **18.26 ms with Kuno and 56.28 ms with stock PyTorch**. The same sharing strategy with PyTorch's shuffle took 18.54 ms. Sharing helped on large inputs and cost more than repeating the shuffle on small ones.
+On one Apple M4 with eight CPU processes, a full PyTorch data-loader epoch over 1,049,866 DBLP edges took **18.26 ms with Kuno and 56.28 ms with stock PyTorch**. The same sharing strategy took 18.54 ms with PyTorch's shuffle and 17.15 ms with C++. The [matched controls](audit.md#applications) show how much time sharing saves. Sharing helped on large inputs and cost more than repeating the shuffle on small ones.
 
 [Example](#one-permutation-for-all-ranks) · [Proof](#what-lean-verifies) · [Epoch timings](#full-data-loader-epochs) · [Sampling alone](#sampling-alone) · [Memory](#memory-and-synchronization) · [Reproduction](#reproduction)
 

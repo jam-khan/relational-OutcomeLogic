@@ -2,7 +2,7 @@
 
 We tested a simple rewrite. **Sample distinct row IDs uniformly, then join them back to the table.** Kuno verifies the distribution of the rows returned by this plan. DuckDB executes the join.
 
-Two findings matter for using this in practice.
+Across all 69 workloads the join won 34 times, or 25 with one snapshot check charged. Generating IDs took a median 0.70% of the call for `k ≥ 100`. The [matched comparison](audit.md#applications) attributes most of the saving to the query plan.
 
 - **Correctness.** In DuckDB 2.0.1, all 324 reservoir samples of ten rows came from the first 40,960 positions, even on a table with 100 million rows. A second test exposed a bias that survives a check of the average row counts.
 - **Performance.** For 100,000 or one million rows drawn from a larger table, the join won **14 of 15** workloads with a **4.71×** median speedup. For 100 or 1,000 rows it won **8 of 24**. The same strategy in optimized C++ ran within 1% of Kuno at the median across the 57 workloads with `k ≥ 100`.

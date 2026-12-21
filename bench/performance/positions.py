@@ -1,11 +1,10 @@
 """Generated position samplers and matched controls for application benchmarks."""
 
 import ctypes as ct
-import platform
 import subprocess
 import sys
 
-from paths import BUILD, HERE, ROOT
+from paths import BUILD, HERE, ROOT, digest
 from schedules import GATE
 
 WORK = BUILD / "positions"
@@ -28,7 +27,6 @@ def plans(shapes):
 
 def build():
     import subsets
-    from upstream import digest
     WORK.mkdir(exist_ok=True, parents=True)
     subsets.WORK.mkdir(exist_ok=True, parents=True)
     obj, recipes = subsets.kernels()

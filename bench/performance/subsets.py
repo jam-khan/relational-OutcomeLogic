@@ -13,13 +13,9 @@ import random
 import re
 from statistics import median
 import subprocess
-import sys
 
-import arm64
-from run import W, Result, assemble, replay
-from schedules import compile_recipes
-from upstream import digest
-from paths import BUILD, HERE, RESULTS, UPSTREAM
+from run import W, Result, compile_batch, replay
+from paths import BUILD, HERE, RESULTS, UPSTREAM, digest
 
 WORK = BUILD / "subsets"
 HEADER = BUILD / "kuno-subsets.h"
@@ -41,31 +37,7 @@ def recipes():
 
 def kernels():
     plans = recipes()
-    path = WORK / "recipes.json"
-    path.write_text(json.dumps(plans, indent=2) + "\n")
-    image, groups = {}, {}
-    scheduled = compile_recipes(path)
-    if len(scheduled) != len(plans):
-        raise ValueError("Incomplete schedules")
-    for i, (r, plan) in enumerate(zip(scheduled, plans)):
-        if (r["id"], r["entry"], r["scratch"]) != ("sched_" + plan["name"], plan["entry"], True):
-            raise ValueError("Unexpected schedule")
-        orig = "kuno_gen_" + r["entry"]
-        symbol = orig + SUFFIXES[i // len(ENTRIES)]
-        label, *body = r["assembly"].replace(orig, symbol).splitlines()
-        if label != symbol + ":" or not body:
-            raise ValueError(symbol)
-        image[symbol] = body
-        groups.setdefault(orig, []).append(symbol)
-    native = WORK / "selected.S"
-    assemble(image, native)
-    if platform.machine() in ("arm64", "aarch64"):
-        native = WORK / "arm64.S"
-        native.write_text(arm64.translate(image, "", promote=False))
-        subprocess.run(["clang", "-c", native, "-o", native.with_suffix(".o")], check=True)
-    elif (sys.platform, platform.machine()) != ("linux", "x86_64"):
-        raise ValueError("Need ARM64 or x86-64 Linux")
-    obj = native.with_suffix(".o")
+    obj, groups = compile_batch(WORK, plans, SUFFIXES)
     replay(groups, [obj], WORK, VECTORS)
     check(ct.CDLL(str(WORK / "check.so")), groups)
     return obj, plans

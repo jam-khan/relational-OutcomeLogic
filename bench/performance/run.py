@@ -5,7 +5,6 @@ import argparse
 from collections import Counter
 import csv
 import gzip
-import hashlib
 import ctypes as ct
 import json
 from pathlib import Path
@@ -15,7 +14,7 @@ import subprocess
 import sys
 
 import arm64
-from paths import BUILD, HERE
+from paths import BUILD, HERE, digest
 
 OUT = BUILD / "bench"
 CC = ["clang", "-O3", "-Wall", "-Werror", "-std=c11", "-I", str(BUILD)]
@@ -55,6 +54,47 @@ def assemble(functions, x86):
     elf.append('.section .note.GNU-stack,"",@progbits')
     x86.write_text("\n".join(elf) + "\n")
     subprocess.run(["clang", *TARGET, "-c", x86, "-o", x86.with_suffix(".o")], check=True)
+
+
+def scheduled_object(image, folder):
+    """Always assemble the x86 image. ARM uses the measurement-only translation."""
+    native = folder / "selected.S"
+    assemble(image, native)
+    if platform.machine() in ("arm64", "aarch64"):
+        native = folder / "arm64.S"
+        native.write_text(arm64.translate(image, "", promote=False))
+        subprocess.run(["clang", "-c", native, "-o", native.with_suffix(".o")], check=True)
+    elif (sys.platform, platform.machine()) != ("linux", "x86_64"):
+        raise ValueError("Need ARM64 or x86-64 Linux")
+    return native.with_suffix(".o")
+
+
+def compile_batch(folder, plans, suffixes=("",)):
+    """Check scheduled scratch entries and keep every variant in its replay group."""
+    from schedules import compile_recipes
+
+    path = folder / "recipes.json"
+    path.write_text(json.dumps(plans, indent=2) + "\n")
+    scheduled = compile_recipes(path)
+    if not plans or len(scheduled) != len(plans):
+        raise ValueError("Incomplete schedules")
+    groups, image = {}, {}
+    for r, plan in zip(scheduled, plans):
+        if (r["id"], r["entry"], r["scratch"]) != ("sched_" + plan["name"], plan["entry"], True):
+            raise ValueError(f"Unexpected schedule for {plan['entry']}")
+        original = "kuno_gen_" + r["entry"]
+        variants = groups.setdefault(original, [])
+        if len(variants) >= len(suffixes):
+            raise ValueError(f"Extra schedule for {original}")
+        symbol = original + suffixes[len(variants)]
+        label, *body = r["assembly"].replace(original, symbol).splitlines()
+        if label != symbol + ":" or not body or symbol in image:
+            raise ValueError(f"Invalid symbol {symbol}")
+        image[symbol] = body
+        variants.append(symbol)
+    if any(len(v) != len(suffixes) for v in groups.values()):
+        raise ValueError("Missing schedule variant")
+    return scheduled_object(image, folder), groups
 
 
 def native_image(functions, header, x86):
@@ -103,9 +143,9 @@ def replay(groups, objects, out, vectors=BUILD / "kuno-compiled.jsonl"):
             arrays = list(map(words, c["buffers"]))
             for i, a in enumerate(arrays):
                 frame[c["slots"] + len(arrays) + i] = ct.addressof(a)
-            out = f(frame, tape, len(tape))
+            reply = f(frame, tape, len(tape))
             fields = [frame[c["pos"] + 2*i] for i in range(len(c["fields"]))]
-            actual = out.status, out.cursor, fields, list(map(list, arrays)), list(tape)
+            actual = reply.status, reply.cursor, fields, list(map(list, arrays)), list(tape)
             want = c["status"], c["cursor"], c["fields"], c["after"], c["tape"]
             if actual != want:
                 raise ValueError(f"{symbol} returned {actual}, expected {want} on {line}")
@@ -144,7 +184,7 @@ def main():
         "platform": platform.system(), "release": platform.release(),
         "machine": platform.machine(), "rounds": options.rounds,
         "compiler": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
-        "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in
+        "sha256": {p.name: digest(p) for p in
                    [BUILD / "kuno-compiled-x64.S", BUILD / "kuno-ports.h", HERE / "kernels.c",
                     HERE / "kernels.h", HERE / "measure.c", HERE / "arm64.py", Path(__file__)]}}
     (out / "run.json").write_text(json.dumps(manifest, indent=2) + "\n")

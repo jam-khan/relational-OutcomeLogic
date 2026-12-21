@@ -1,6 +1,6 @@
 # Token sampling in llama.cpp
 
-On an Apple M4, the top-40 sampler ran **2.64× faster** and generation after prefill ran **1.045× faster**. With temperature and top-p the ratios were **2.77×** and **1.047×**. Most of the saving came from eliminating low scores before ranking. The generated draw and a matched C++ lookup delivered nearly identical generation throughput.
+On an Apple M4, the top-40 sampler ran **2.64× faster** and generation after prefill ran **1.045× faster**. With temperature and top-p the ratios were **2.77×** and **1.047×**. Most of the saving came from eliminating low scores before ranking. The generated draw and a [matched C++ lookup](audit.md#applications) delivered nearly identical generation throughput. Without pruning, Kuno took 18.641 µs for top-40 sampling against 18.440 µs upstream.
 
 We also found [a numerical counterexample](#a-change-of-order-can-remove-a-token). At top-p 0.95, rearranging the same 40 scores can exclude a token with about 5% probability. None of the 576 recorded nucleus decisions exhibited that problem.
 

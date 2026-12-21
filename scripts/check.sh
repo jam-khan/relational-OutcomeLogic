@@ -24,6 +24,8 @@ lake env lean --run tests/CompilerGate.lean --transfer
 lake env lean --run tests/CompilerGate.lean --rewrites
 lake env lean --run tests/CompilerGate.lean --epochs
 lake env lean --run tests/CompilerGate.lean --choices
+python3 bench/performance/multinomial.py --vectors .lake/build/kuno-choices.jsonl > .lake/build/check-precision.csv
+cmp bench/results/multinomial/precision.csv .lake/build/check-precision.csv
 lake env lean --run tests/CompilerGate.lean --subsets
 if command -v clang >/dev/null 2>&1; then
   clang -target x86_64-unknown-linux-gnu -c .lake/build/kuno-compiled-x64.S \
@@ -78,14 +80,7 @@ python3 bench/performance/cross.py --report bench/results/stage-x64
 python3 bench/performance/choices.py --report bench/results/choices-m4
 python3 bench/performance/selection.py --report bench/results/selection-m4
 python3 bench/performance/selection.py --report bench/results/selection-m4/standard
-python3 bench/performance/database.py --report bench/results/database-m4 > .lake/build/check-database.csv
-cmp bench/results/database-m4/summary.csv .lake/build/check-database.csv
-python3 bench/performance/graph.py --report bench/results/graph-m4 > .lake/build/check-graph.csv
-cmp bench/results/graph-m4/summary.csv .lake/build/check-graph.csv
-python3 bench/performance/distributed.py --report bench/results/distributed-m4 > .lake/build/check-distributed.csv
-cmp bench/results/distributed-m4/summary.csv .lake/build/check-distributed.csv
-python3 bench/performance/tokens.py --report bench/results/llama-m4 > .lake/build/check-llama.csv
-cmp bench/results/llama-m4/summary.csv .lake/build/check-llama.csv
+python3 bench/performance/audit.py --check .lake/build/kuno-samplers.txt
 python3 bench/proofs/run.py --report bench/results/proof-study
 python3 bench/proofs/run.py --reservoir --report bench/results/reservoir-proofs
 python3 scripts/check-docs.py

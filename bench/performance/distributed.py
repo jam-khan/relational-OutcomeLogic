@@ -17,7 +17,7 @@ import subprocess
 import sys
 from time import perf_counter_ns as clock
 
-from paths import BUILD, HERE, ROOT
+from paths import BUILD, HERE, ROOT, digest
 
 WORK = BUILD / "distributed"
 SEED = 180300
@@ -35,7 +35,6 @@ FIELDS = ("group", "world", "rank", "task", "n", "drop", "round", "epoch", "orde
 
 def build():
     import epochs
-    from upstream import digest
     WORK.mkdir(parents=True, exist_ok=True)
     epochs.WORK.mkdir(parents=True, exist_ok=True)
     objects, recipes = epochs.kernels()
@@ -381,7 +380,6 @@ def spawn_group(ctx, world, target, *inputs):
 def collect(args):
     import numpy as np
     import torch
-    from upstream import digest
     threads()
     target = args.output
     target.mkdir(parents=True, exist_ok=True)

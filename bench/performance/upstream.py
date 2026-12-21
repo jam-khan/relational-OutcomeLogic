@@ -4,7 +4,6 @@
 import argparse
 import csv
 import gzip
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -13,13 +12,11 @@ import random
 import re
 from statistics import median
 import subprocess
-import sys
 
-import arm64
 from optimize import functions
-from run import assemble, replay
+from run import replay, scheduled_object
 from schedules import compile_recipes
-from paths import BUILD, RESULTS, UPSTREAM
+from paths import BUILD, HERE, RESULTS, UPSTREAM, digest
 
 WORK = BUILD / "upstream"
 GSL = WORK / "gsl-2.8"
@@ -30,10 +27,6 @@ SUITES = [
     ("phase914-m4", "ports", "compiled", ["cached_bound", "weighted", "inverse", "mul_shuffle"]),
     ("transfer-m4", "transfer", "transfer", ["reservoir", "urn"]),
 ]
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def run(*cmd, **kw):
@@ -78,16 +71,7 @@ def kernels():
         raise ValueError("Selected schedules do not match the archived choices")
     image = functions(plans, selected)
     (WORK / "api.rs").write_text("\n".join(api) + "\n")
-    x86 = WORK / "selected.S"
-    assemble(image, x86)
-    native = x86
-    if platform.machine() in ("arm64", "aarch64"):
-        native = WORK / "arm64.S"
-        native.write_text(arm64.translate(image, "", promote=False))
-        run("clang", "-c", native, "-o", native.with_suffix(".o"))
-    elif (sys.platform, platform.machine()) != ("linux", "x86_64"):
-        raise ValueError("Need ARM64 or x86-64 Linux")
-    obj = native.with_suffix(".o")
+    obj = scheduled_object(image, WORK)
     for _, _, vectors, entries in SUITES:
         names = ["kuno_gen_" + e for e in entries]
         replay({s: [s] for s in names}, [obj], WORK, BUILD / f"kuno-{vectors}.jsonl")
@@ -111,7 +95,8 @@ def build(fetch, standard):
         env=dict(os.environ, KUNO_API=str(WORK / "api.rs")))
     exe = target / "release/kuno-upstream"
     files = [*libs, WORK / "selected.S", obj, exe, UPSTREAM / "Cargo.lock", UPSTREAM / "Cargo.toml",
-             UPSTREAM / "main.rs", UPSTREAM / "ffi.rs", WORK / "api.rs", Path(__file__)]
+             UPSTREAM / "main.rs", UPSTREAM / "ffi.rs", WORK / "api.rs", Path(__file__),
+             HERE / "arm64.py", HERE / "schedules.py", HERE / "run.py"]
     info = dict(platform=platform.platform(), numpy=np.__version__, gsl=URL, gsl_sha256=SHA256,
                 clang=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
                 rustc=subprocess.check_output(["rustc", "-V"], text=True).strip(),

@@ -4,7 +4,6 @@
 import argparse
 import csv
 import gzip
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -16,7 +15,7 @@ import sys
 import arm64
 import schedules
 from run import CC, assemble, replay, text_sizes
-from paths import BUILD, HERE, ROOT
+from paths import BUILD, HERE, ROOT, digest
 
 CATALOG = BUILD / "kuno-plans.jsonl"
 # These describe the caller's inputs. A search never crosses entry boundaries.
@@ -263,9 +262,9 @@ def search(args, catalog):
         "workloads": args.workloads, "plans": args.plans, "platform": platform.platform(),
         "candidates": len(plans), "entry_points": entries, "duplicates": duplicates,
         "scratch": args.scratch, "transfer": args.transfer,
-        "image_sha256": hashlib.sha256((out / "candidates.S").read_bytes()).hexdigest(),
+        "image_sha256": digest((out / "candidates.S")),
         "compiler": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
-        "sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}})
+        "sha256": {p.name: digest(p) for p in sources}})
     return selection
 
 

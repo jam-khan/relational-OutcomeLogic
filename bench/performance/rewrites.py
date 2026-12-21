@@ -5,7 +5,6 @@ import argparse
 from bisect import bisect_right
 from collections import Counter
 import csv
-import hashlib
 import json
 from itertools import accumulate, product
 from pathlib import Path
@@ -19,7 +18,7 @@ import sys
 import arm64
 from run import CC, assemble, replay
 from stress import Native, RADIX, draw
-from paths import BUILD, HERE
+from paths import BUILD, HERE, digest
 
 WORK = BUILD / "rewrites"
 HEADER = BUILD / "kuno-rewrites.h"
@@ -137,7 +136,7 @@ def report(rows, out):
         ["clang", "--version"], text=True).splitlines()[0],
         "target": "experimental ARM64 translation" if platform.machine() in ("aarch64", "arm64")
                   else "native x86-64", "plan": "fast", "rounds": len({r["round"] for r in rows}),
-        "assembly_sha256": hashlib.sha256((BUILD / "kuno-rewrites.S").read_bytes()).hexdigest(),
+        "assembly_sha256": digest((BUILD / "kuno-rewrites.S")),
         "cases": cases}
     out.with_suffix(".json").write_text(json.dumps(data, indent=2) + "\n")
 

@@ -60,7 +60,12 @@ def check_structure():
         "Kuno.Lang.Distributions": backend,
         "Kuno.Rewrite": (*backend, "Kuno.Logic", "Kuno.Completeness"),
         "Kuno.Logic": (*backend, "Kuno.Completeness"),
+        "Kuno.Completeness": backend,
         "Kuno.Compiler": ("Kuno.Core", "Kuno.Samplers", "Kuno.Logic"),
+        # Rewrite rules use the arithmetic of bounded draws. The concrete
+        # program catalog, applications and completeness proof are independent.
+        "Kuno.Schedule": ("Kuno.Samplers.Programs", "Kuno.Applications", "Kuno.Completeness"),
+        "Kuno.Samplers": ("Kuno.Applications", "Kuno.Completeness"),
         "Kuno.Samplers.Programs": (*backend, "Kuno.Core"),
         "Kuno.X64.Kernels": ("Kuno.Compiler", "Kuno.Core"),
     }
