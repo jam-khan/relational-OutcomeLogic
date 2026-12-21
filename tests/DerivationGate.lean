@@ -180,6 +180,21 @@ example : publish (fun r : Fin 2 => r.val) #[0, 1] false = fun _ => none := by
 
 end DistributedChecks
 
+section TokenChecks
+open Kuno.Tokens
+
+-- Keep the whole tie class before taking the same ordered prefix.
+example : (([7, 5, 5, 1] : List ℕ).filter (fun x => decide (5 ≤ x))).take 2 =
+    [7, 5, 5, 1].take 2 :=
+  prune id 5 (witnesses := [7, 5]) (by decide) (by decide) (by decide) (by decide)
+
+-- A masked leading candidate and a repeated interior cut receive no ticket.
+example (p : ℝ) (h : p ≤ 1) :
+    (Finset.range grid).filter (fun j : ℕ => p ≤ (j : ℝ) / grid ∧ (j : ℝ) / grid < p) = ∅ := by
+  rw [interval h, Finset.Ico_self]
+
+end TokenChecks
+
 open Lean
 
 -- Traverse types and proofs, including private helpers. Semantic clients may
@@ -240,6 +255,7 @@ run_cmd Elab.Command.liftCoreM do
     (``Kuno.Subset.floydTickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Subset.slotTickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Shuffle.tickets, [``Kuno.Logic.fuseTickets]),
+    (``Kuno.Tokens.tickets, [``Kuno.Logic.Draws.divide, ``Kuno.Logic.fuseTickets]),
     (``Kuno.Distributed.subsetTickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Speculative.rankedProof, [``Kuno.Logic.fuseTickets, ``Kuno.Speculative.trade]),
     (``Kuno.Lang.Programs.Weighted.Blocks.tickets, [``Kuno.Logic.Draws.divide, ``Kuno.Logic.compress]),
@@ -261,6 +277,10 @@ run_cmd Elab.Command.liftCoreM do
   for proof in [``Kuno.Distributed.pad_probability, ``Kuno.Distributed.drop_probability] do
     unless (← dependencies env proof false).contains ``Kuno.Distributed.subsetTickets do
       throwError "{proof} lost the uniform subset argument"
+  let tokenProof ← dependencies env ``Kuno.Tokens.compiled false
+  for rule in [``Kuno.Tokens.tickets, ``Kuno.Tokens.valid, ``Kuno.Lang.Programs.Weighted.execute,
+      ``Kuno.Schedule.Artifact.scratch_correct] do
+    unless tokenProof.contains rule do throwError "token draw lost {rule}"
   for proof in [``Kuno.Alias.compiled, ``Kuno.Alias.alternatives, ``Kuno.Alias.cumulative_law,
       ``Kuno.Speculative.recovery_compiled,
       ``Kuno.Speculative.ranked_compiled, ``Kuno.Lang.Programs.Weighted.Blocks.compiled,

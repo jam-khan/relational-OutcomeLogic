@@ -1,0 +1,31 @@
+{
+  "revision": "18e1bd7e513971330432b4d0f5b217cf5237dbc1",
+  "model_sha256": "66967fbece6dbe97886593fdbb73589584927e29119ec31f08090732d1861739",
+  "vocab": 32000,
+  "steps": 64,
+  "prompts": 3,
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "flags": [
+    "-O3",
+    "-std=c++17",
+    "-Wall",
+    "-Wextra",
+    "-Werror"
+  ],
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "library_sha256": "4933e218fa55dff497de9e7bddd95d2b7b4cc837cdc6466f49aec120c9c6904c",
+  "client_sha256": "1ab1059407908b266f9f5130580da30f01e3c2eaa28afac15513854a825141ea",
+  "object_sha256": "057bda7bb11d277986e10aecfdb2037e896c3021cd0c39fb8d517d1ec93cd50b",
+  "schedule": "p914_draw_scratch",
+  "threads": 1,
+  "warmups": 2,
+  "cpu": "Apple M4",
+  "groups": 3,
+  "rounds": 9,
+  "sha256": {
+    "audit.csv.gz": "d63aa6009080411286ee9a00c4a4b5d2343042d1024a0f0f8d3acd6a1ba77a55",
+    "trials.csv.gz": "d10b942b33adbf7029d1f38852ce914f2316f3cfaec51883c9cfd35ec397245f",
+    "cases.csv": "465eadad9fb79b10e1c125be1d1dd658cf392ef9d86786c11cdd6850d4e3ea69"
+  }
+}

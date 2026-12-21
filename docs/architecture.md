@@ -31,6 +31,7 @@ When a replacement changes the buffer layout, use [Schedule.Call and Schedule.Ch
 | [`Kuno.Applications.Database`](../Kuno/Applications/Database.lean) | Replace reservoir sampling with a row-ID join and preserve duplicate values in the result. |
 | [`Kuno.Applications.Distributed`](../Kuno/Applications/Distributed.lean) | Share a shuffle across ranks and prove which rows are repeated or dropped. |
 | [`Kuno.Applications.Graph`](../Kuno/Applications/Graph.lean) | Draw a uniform set of absent directed edges by looking up compressed positions in the graph complement. |
+| [`Kuno.Applications.Tokens`](../Kuno/Applications/Tokens.lean) | Prune low scores before top-k and sample a token using a 53-bit cumulative table. |
 | [`Kuno`](../Kuno.lean) | Load the whole library, including the handwritten x86-64 contracts. |
 
 The language and per-tape compiler are independent of the case studies. The proof interfaces work without Kraken. The [import checker](../scripts/check-structure.py) checks those boundaries on every build of the test suite.

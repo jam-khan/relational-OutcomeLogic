@@ -65,6 +65,18 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Distributed.pad_probability`](../Kuno/Applications/Distributed.lean) | The original IDs receiving an extra copy form a uniform subset. |
 | [`Kuno.Distributed.compiled`](../Kuno/Applications/Distributed.lean) | With independent refill, the scheduled shuffle and mathematical rank lookup induce the joint law of all ordered streams. |
 
+## Token sampling
+
+| Result | Guarantee and assumptions |
+|---|---|
+| [`Kuno.Tokens.prune`](../Kuno/Applications/Tokens.lean) | Keeping all scores at or above a threshold witnessed by k positions preserves the first k under a fixed ranking. |
+| [`Kuno.Tokens.nucleus`](../Kuno/Applications/Tokens.lean) | With exact real arithmetic, the shortest top-p prefix and the renormalized probabilities can use the same unnormalized prefix sums. |
+| [`Kuno.Tokens.crossing`](../Kuno/Applications/Tokens.lean) | Compare a ticket with a rounded cut using the strict inverse-CDF test. |
+| [`Kuno.Tokens.interval`](../Kuno/Applications/Tokens.lean) | Each row receives a half-open interval of tickets. Equal endpoints give an empty interval. |
+| [`Kuno.Tokens.error`](../Kuno/Applications/Tokens.lean) | Rounding changes the probability of any cumulative interval by less than one part in 2⁵³. |
+| [`Kuno.Tokens.valid`](../Kuno/Applications/Tokens.lean) | Build a valid weighted table from ordered cumulative probabilities in the unit interval. |
+| [`Kuno.Tokens.compiled`](../Kuno/Applications/Tokens.lean) | The scheduled Kraken entry consumes one word and returns the grid index. Looking up its token ID gives the uniform-ticket law. |
+
 ## Compilation
 
 | Result | Guarantee and assumptions |

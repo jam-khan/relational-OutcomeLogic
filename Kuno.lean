@@ -1,6 +1,7 @@
 import Kuno.Applications.Database
 import Kuno.Applications.Distributed
 import Kuno.Applications.Graph
+import Kuno.Applications.Tokens
 import Kuno.Completeness
 import Kuno.Samplers
 import Kuno.X64.Contracts

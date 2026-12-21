@@ -1,6 +1,6 @@
 # Kuno research roadmap
 
-**Next is Phase 18d.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
+**Next is Phase 18e.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
 
 ## 17c · Completed
 
@@ -10,7 +10,7 @@ The [selection experiment](evaluation/selection.md) separates the algorithm, com
 
 ## 18 · Applications
 
-The [findings across 18a–18c](evaluation/README.md#sampling-bugs-and-caller-errors) distinguish sampling bias in DuckDB and PyTorch Geometric from an epoch mismatch introduced by the distributed caller.
+The [findings across 18a–18d](evaluation/README.md#sampling-bugs-and-caller-errors) distinguish sampling bias in DuckDB and PyTorch Geometric from an epoch mismatch introduced by the distributed caller and numerical sensitivity in llama.cpp.
 
 **18a · DuckDB completed.** The [table sampling proof](../Kuno/Applications/Database.lean) connects a scheduled position sampler to a bag join on a dense, immutable table. The [experiment](evaluation/database.md) measures the full query through result retrieval and separates the cost of checking the snapshot.
 
@@ -18,7 +18,7 @@ The [findings across 18a–18c](evaluation/README.md#sampling-bugs-and-caller-er
 
 **18c · Distributed data loading completed.** The [distributed proof](../Kuno/Applications/Distributed.lean) gives the joint rank order, coverage and exact copy counts under padding or dropping. The [PyTorch study](evaluation/distributed.md) measures local and shared shuffles through complete loader epochs on one CPU host.
 
-**18d · llama.cpp.** Identify the token sampling contract and measure the cost of sampling within generation.
+**18d · llama.cpp completed.** The [token proof](../Kuno/Applications/Tokens.lean) covers safe top-k pruning, exact-real nucleus selection and the scheduled grid draw. The [experiment](evaluation/llama.md) measures sampling and live decoding, separates pruning from lookup, and reproduces order-sensitive top-p truncation.
 
 **18e · CUDA multinomial sampling.** Investigate the distribution and implementation of GPU multinomial sampling. Freeze workloads, held-out inputs, library versions, public interfaces and proof boundaries before the final evaluation.
 
