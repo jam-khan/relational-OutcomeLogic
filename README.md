@@ -7,7 +7,7 @@ The same command rules work for nondeterministic and probabilistic programs.
 [Soundness](RelationalOutcomeLogic/Generic/ProofSystem.lean) (`Derives.sound`) turns a command proof into a valid semantic judgment.
 [Relative completeness](RelationalOutcomeLogic/Generic/Completeness.lean) (`derives_iff_quad`) gives the converse for iteration models with arbitrary semantic assertions.
 
-Logic library is still under-development.
+This is an exploratory project.
 
 ## Ten case studies
 
