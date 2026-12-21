@@ -82,6 +82,8 @@ python3 bench/performance/database.py --report bench/results/database-m4 > .lake
 cmp bench/results/database-m4/summary.csv .lake/build/check-database.csv
 python3 bench/performance/graph.py --report bench/results/graph-m4 > .lake/build/check-graph.csv
 cmp bench/results/graph-m4/summary.csv .lake/build/check-graph.csv
+python3 bench/performance/distributed.py --report bench/results/distributed-m4 > .lake/build/check-distributed.csv
+cmp bench/results/distributed-m4/summary.csv .lake/build/check-distributed.csv
 python3 bench/proofs/run.py --report bench/results/proof-study
 python3 bench/proofs/run.py --reservoir --report bench/results/reservoir-proofs
 python3 scripts/check-docs.py

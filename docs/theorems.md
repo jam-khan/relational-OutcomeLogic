@@ -53,6 +53,18 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Graph.prefix_ne`](../Kuno/Applications/Graph.lean) | Taking a fixed nonempty proper prefix of the missing edges violates uniformity. |
 | [`Kuno.Graph.compiled`](../Kuno/Applications/Graph.lean) | The scheduled Kraken position sampler followed by mathematical rank lookup implements the edge law under independent refill. |
 
+## Distributed epochs
+
+| Result | Guarantee and assumptions |
+|---|---|
+| [`Kuno.Distributed.share`](../Kuno/Applications/Distributed.lean) | Reading one published permutation gives exactly the rank streams of identical local replays, including padding or dropping. |
+| [`Kuno.Distributed.synchronized`](../Kuno/Applications/Distributed.lean) | On one immutable snapshot of requests, every rank rejects disagreement or receives its requested stream. |
+| [`Kuno.Distributed.balanced`](../Kuno/Applications/Distributed.lean) | Every rank receives the same number of positions. |
+| [`Kuno.Distributed.multiplicity`](../Kuno/Applications/Distributed.lean) | Count all copies of a position even when padding cycles through the data multiple times. |
+| [`Kuno.Distributed.drop_probability`](../Kuno/Applications/Distributed.lean) | Dropping the shuffled tail keeps a uniform subset of the required size. |
+| [`Kuno.Distributed.pad_probability`](../Kuno/Applications/Distributed.lean) | The original IDs receiving an extra copy form a uniform subset. |
+| [`Kuno.Distributed.compiled`](../Kuno/Applications/Distributed.lean) | With independent refill, the scheduled shuffle and mathematical rank lookup induce the joint law of all ordered streams. |
+
 ## Compilation
 
 | Result | Guarantee and assumptions |

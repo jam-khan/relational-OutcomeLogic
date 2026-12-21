@@ -1,0 +1,36 @@
+{
+  "schedule": "p914_all_scratch",
+  "flags": [
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-std=c++17",
+    "-fPIC",
+    "-dynamiclib"
+  ],
+  "objects": [
+    "6a738c1fe124c9970024b3ab2ec1b6c62aafcb7b85b4a5269c59cef022f8f2ab",
+    "c5f22074e2ab2bf052051e70bea364ea9a1ecf2d4e3eb3d0aece2653a1be013d"
+  ],
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "torch": "2.8.0",
+  "numpy": "2.5.5",
+  "cpu": "Apple M4",
+  "threads": 1,
+  "python": "3.12.13",
+  "system": "macOS-26.2-arm64-arm-64bit",
+  "torch_source": "eecd72a5633082723e9c385f2e22039ca585384019e4bb085db7cc210a4a09e0",
+  "input_sha256": "9eb0bd30312ddd04e2624f7c36c0983a2e99b116f0385be5a7fce6d6170f4cb3",
+  "groups": 3,
+  "rounds": 7,
+  "seed": 180300,
+  "ranks": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "batch_size": 1024,
+  "dataset_rows": 1049866
+}

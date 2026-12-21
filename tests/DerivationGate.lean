@@ -160,6 +160,26 @@ example : Weight.pure ((Finset.range 10).val.map (edgeAt 4 {(0, 1)})) ≠
 
 end GraphChecks
 
+section DistributedChecks
+open Kuno.Distributed
+
+-- Two rows over five ranks need more than one pass over the permutation.
+example : materialize 5 false #[7, 3] = #[7, 3, 7, 3, 7] := by decide
+example : materialize 5 true #[7, 3] = #[] := by decide
+example : materialize 2 false #[] = #[] := by decide
+example : streams 3 false #[4, 0, 2, 1, 3] 2 1 = some 4 := by decide
+example : streams 3 true #[4, 0, 2, 1, 3] 2 1 = none := by decide
+example : (visits 5 (0 : Fin 2)).card = 3 := by decide
+example : (visits 5 (1 : Fin 2)).card = 2 := by decide
+
+-- Different epochs can duplicate a row even without padding. All ranks reject.
+example : streams 2 false #[0, 1] 0 0 = streams 2 false #[1, 0] 1 0 := by decide
+example : publish (fun r : Fin 2 => r.val) #[0, 1] false = fun _ => none := by
+  rw [synchronized _ (fun _ => #[0, 1]) 0 false]
+  exact ite_eq_right (fun h => absurd (h 1) (by decide))
+
+end DistributedChecks
+
 open Lean
 
 -- Traverse types and proofs, including private helpers. Semantic clients may
@@ -220,6 +240,7 @@ run_cmd Elab.Command.liftCoreM do
     (``Kuno.Subset.floydTickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Subset.slotTickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Shuffle.tickets, [``Kuno.Logic.fuseTickets]),
+    (``Kuno.Distributed.subsetTickets, [``Kuno.Logic.fuseTickets]),
     (``Kuno.Speculative.rankedProof, [``Kuno.Logic.fuseTickets, ``Kuno.Speculative.trade]),
     (``Kuno.Lang.Programs.Weighted.Blocks.tickets, [``Kuno.Logic.Draws.divide, ``Kuno.Logic.compress]),
     (``Kuno.Logic.reuse_after_split, [``Kuno.redraw_eq_iff, ``Kuno.UniformState.step])]
@@ -234,9 +255,12 @@ run_cmd Elab.Command.liftCoreM do
     for rule in [``Kuno.Subset.floydTickets, ``Kuno.Subset.slotTickets,
         ``Kuno.Subset.complementTickets] do
       unless used.contains rule do throwError "{proof} lost {rule}"
-  for proof in [``Kuno.Shuffle.compiled, ``Kuno.Shuffle.fresh] do
+  for proof in [``Kuno.Shuffle.compiled, ``Kuno.Shuffle.fresh, ``Kuno.Distributed.compiled] do
     unless (← dependencies env proof false).contains ``Kuno.Shuffle.tickets do
       throwError "{proof} lost its paired index derivation"
+  for proof in [``Kuno.Distributed.pad_probability, ``Kuno.Distributed.drop_probability] do
+    unless (← dependencies env proof false).contains ``Kuno.Distributed.subsetTickets do
+      throwError "{proof} lost the uniform subset argument"
   for proof in [``Kuno.Alias.compiled, ``Kuno.Alias.alternatives, ``Kuno.Alias.cumulative_law,
       ``Kuno.Speculative.recovery_compiled,
       ``Kuno.Speculative.ranked_compiled, ``Kuno.Lang.Programs.Weighted.Blocks.compiled,

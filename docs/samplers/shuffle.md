@@ -1,5 +1,7 @@
 # A verified shuffle for data-loader epochs
 
+The [PyTorch application](../evaluation/distributed.md) extends this shuffle to equal-length ranks, padding, dropping and a shared permutation across processes.
+
 A worker permutes the row IDs, then reads every `workers`-th ID starting at its rank. The last batch can be short. There is no padding. Every rank must replay the **same permutation**. With two rows, rank 0 reading `[0, 1]` and rank 1 reading `[1, 0]` would both return row 0.
 
 ## What changes when we pair swaps

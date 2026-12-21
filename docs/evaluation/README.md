@@ -32,23 +32,37 @@ With Clang, the script assembles the x86-64 listings and builds the epoch client
 | How much does dispatch save once setup is charged? | [Subset selection and scheduling](selection.md) |
 | When does sampling IDs beat a database reservoir query? | [DuckDB, C++ and NumPy](database.md) |
 | Can a graph sampler return valid edges and still miss legal samples? | [PyTorch Geometric example](graph.md#a-four-vertex-counterexample) · [Kuno integration](graph.md#sampling-by-rank) · [Training results](graph.md#training-results) |
+| When should ranks share a shuffle? | [DistributedSampler](distributed.md) · [Epoch timings](distributed.md#full-data-loader-epochs) · [Proof](distributed.md#what-lean-verifies) |
 | Which x86-64 instructions execute? | [Assembly](assembly.md) · [CPU models](models.md) |
 | How do released libraries compare? | [GSL, NumPy and Rust](upstream.md) · [Shuffle](../samplers/shuffle.md) · [Subsets](../samplers/subsets.md) · [Weighted choice and recovery](../samplers/weighted-recovery.md) |
 
 Keep the hardware and input policy attached to each result. A prefilled tape omits random generation. A fresh call includes its provider. Table construction, workspace allocation and a full data-loading epoch can change which implementation wins.
 
+## Sampling bugs and caller errors
+
+**Two of the three applications studied in Phases 18a–18c exposed library-side sampling bias.** In both cases, valid calls returned the requested number of items while excluding outcomes that uniform sampling must allow. We count each application once, even when several probes expose the same problem.
+
+| Application | What the audit reproduced | Classification |
+|---|---|---|
+| [DuckDB 2.0.1](database.md#why-sampling-stops-after-40960-rows) | All 3,240 IDs in 324 samples of ten came from the first 40,960 positions. Rounding the replacement count to zero excluded later rows. | Reservoir sampling bug |
+| [PyTorch Geometric 2.6.1 and 2.8.1](graph.md#a-four-vertex-counterexample) | Both methods returned the same ten of eleven eligible edges across 512 seeds. Ordered truncation always excluded `3 → 2`. | Distributional bug under the uniform-subset specification |
+| [PyTorch 2.8.0 DistributedSampler](distributed.md#why-epoch-agreement-matters) | Aligned ranks covered all 1,024 IDs in every trial. Deliberately mismatched epochs lost an average of 256.12 IDs per trial. | Caller error, excluded from the bug count |
+
+The count uses Kuno's uniform sampling specification. PyG [documents an approximate count](https://pytorch-geometric.readthedocs.io/en/2.6.1/_modules/torch_geometric/utils/_negative_sampling.html) and gives no explicit guarantee of uniform subsets. Its finding concerns which sets are reachable, even when the count is exact. These three selected case studies give no estimate of how often sampling bugs occur across libraries.
+
 ## Verification effort per application
 
-Both applications reused Kuno's language, semantics, probabilistic rules, subset samplers, scheduler and compiler unchanged. Each added one Lean module and one import in [`Kuno.lean`](../../Kuno.lean).
+All three applications reused Kuno's language, semantics, probabilistic rules, sampling algorithms, scheduler and compiler unchanged. Each added one Lean module and one import in [`Kuno.lean`](../../Kuno.lean).
 
 | Application | Total Lean lines | Excluding blanks and comments | Public theorems | Private lemmas | Core lines changed |
 |---|---:|---:|---:|---:|---:|
 | [DuckDB row sampling](database.md#what-kuno-proves) | 255 | 194 | 11 | 2 | 0 |
 | [PyG negative sampling](graph.md#verification-effort) | 302 | 238 | 8 | 10 | 0 |
+| [PyTorch distributed sampling](distributed.md#verification-effort) | 342 | 261 | 15 | 10 | 0 |
 
-These counts measure the additional formalization for each application in development order. [Database.lean](../../Kuno/Applications/Database.lean) introduced the proof for reading sampled IDs from the output buffer. [Graph.lean](../../Kuno/Applications/Graph.lean) reused that proof, so the graph count assumes it was already available.
+These counts measure the additional formalization for each application in development order. [Database.lean](../../Kuno/Applications/Database.lean) introduced the proof for reading sampled IDs from the output buffer. [Graph.lean](../../Kuno/Applications/Graph.lean) reused that proof. [Distributed.lean](../../Kuno/Applications/Distributed.lean) builds directly on the verified shuffle.
 
-We counted definitions and proofs in each application module, excluding the top-level import, tests and benchmark code. The baselines were `a7ab892` for DuckDB and `eddc890` for PyG. Line counts measure code size. We did not record authoring time.
+We counted definitions and proofs in each application module, excluding the top-level import, tests and benchmark code. The baselines were `a7ab892` for DuckDB, `eddc890` for PyG and `38dbf35` for distributed sampling. Line counts measure code size. We did not record authoring time.
 
 ## Recompute archived summaries
 
@@ -61,6 +75,7 @@ python3 bench/performance/selection.py --report bench/results/selection-m4
 python3 bench/performance/selection.py --report bench/results/selection-m4/standard
 python3 bench/performance/database.py --report bench/results/database-m4
 python3 bench/performance/graph.py --report bench/results/graph-m4
+python3 bench/performance/distributed.py --report bench/results/distributed-m4
 python3 bench/proofs/run.py --report bench/results/proof-study
 python3 bench/proofs/run.py --reservoir --report bench/results/reservoir-proofs
 ```

@@ -29,6 +29,7 @@ When a replacement changes the buffer layout, use [Schedule.Call and Schedule.Ch
 | [`Kuno.Schedule`](../Kuno/Schedule.lean) | Check edits, allocate registers and compose a rewrite with a schedule. |
 | [`Kuno.Samplers`](../Kuno/Samplers.lean) | Load the sampler case studies. Import one file below for a particular algorithm. |
 | [`Kuno.Applications.Database`](../Kuno/Applications/Database.lean) | Replace reservoir sampling with a row-ID join and preserve duplicate values in the result. |
+| [`Kuno.Applications.Distributed`](../Kuno/Applications/Distributed.lean) | Share a shuffle across ranks and prove which rows are repeated or dropped. |
 | [`Kuno.Applications.Graph`](../Kuno/Applications/Graph.lean) | Draw a uniform set of absent directed edges by looking up compressed positions in the graph complement. |
 | [`Kuno`](../Kuno.lean) | Load the whole library, including the handwritten x86-64 contracts. |
 

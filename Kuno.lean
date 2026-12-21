@@ -1,4 +1,5 @@
 import Kuno.Applications.Database
+import Kuno.Applications.Distributed
 import Kuno.Applications.Graph
 import Kuno.Completeness
 import Kuno.Samplers
@@ -9,6 +10,6 @@ import Kuno.X64.Contracts
 
 Import Kuno.Rewrite for observable laws, Kuno.Logic for relational rules,
 Kuno.Compiler for per-tape compilation or Kuno.Schedule for checked schedules.
-Kuno.Samplers collects the samplers. This import adds the database and graph applications,
+Kuno.Samplers collects the samplers. This import adds the applications,
 the completeness theorems and the handwritten x86-64 kernels.
 -/

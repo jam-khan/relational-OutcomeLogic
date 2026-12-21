@@ -34,5 +34,5 @@ The [test guide](docs/evaluation/README.md) lists the dependencies and checks fo
 | Verify a rewrite | [Contracts](docs/contracts.md) · [Proof methods](docs/proofs.md) · [Relational rules](docs/logic.md) |
 | Generate and check code | [Scheduling](docs/scheduling.md) · [Compiler and ABI](docs/compiler.md) |
 | Study a sampler | [Bounded draws](docs/samplers/bounded.md) · [Shuffle](docs/samplers/shuffle.md) · [Subsets](docs/samplers/subsets.md) · [Weighted choice and recovery](docs/samplers/weighted-recovery.md) |
-| Study an application | [DuckDB row sampling](docs/evaluation/database.md) · [PyTorch Geometric negative sampling](docs/evaluation/graph.md) |
+| Study an application | [DuckDB row sampling](docs/evaluation/database.md) · [PyTorch Geometric negative sampling](docs/evaluation/graph.md) · [PyTorch distributed sampling](docs/evaluation/distributed.md) |
 | Reproduce results | [Evaluation](docs/evaluation/README.md) · [Roadmap](docs/roadmap.md) |
