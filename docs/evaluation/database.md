@@ -63,7 +63,7 @@ SELECT d.rowid AS rid, d.*
 FROM data d JOIN picks p ON d.rowid = p.idx;
 ```
 
-The [Lean development](../../Kuno/Applications/Database.lean) adds 255 lines including comments and 13 theorems including two private helpers. It reuses the existing [four samplers and selector](../samplers/subsets.md#choosing-with-a-memory-budget), probability rules and compiler.
+The [Lean development](../../Kuno/Applications/Database.lean) adds 255 lines including comments, with 11 public theorems and two private lemmas. It reuses the existing [four samplers and selector](../samplers/subsets.md#choosing-with-a-memory-budget), probability rules and compiler. The [application comparison](README.md#verification-effort-per-application) shows which proofs carried over to graph sampling.
 
 | Theorem | Guarantee |
 |---|---|
@@ -173,7 +173,7 @@ Component medians need not sum to the median total. DuckDB's profiler measured b
 
 ## Reproduction
 
-[Benchmark runner](../../bench/performance/database.py) · [C++ control](../../bench/performance/database.cpp) · [Run metadata](../../bench/results/database-m4/batch-1.json) · [Raw data](../../bench/results/database-m4)
+[Benchmark runner](../../bench/performance/database.py) · [C++ control](../../bench/performance/positions.cpp) · [Run metadata](../../bench/results/database-m4/batch-1.json) · [Raw data](../../bench/results/database-m4)
 
 <details>
 <summary>Workloads, controls and timing protocol</summary>

@@ -140,6 +140,26 @@ example {law : Weight (Multiset ℕ)}
 
 end DatabaseChecks
 
+section GraphChecks
+open Kuno.Graph
+
+-- Removing the diagonal keeps the two directions distinct. Repeated
+-- positives and loops leave the same complement.
+example : blocked 3 ([(0, 1), (0, 1), (1, 1), (1, 0)] : List Edge).toFinset =
+    {0, 2} := by decide
+
+-- Three consecutive forbidden codes have identical adjusted offsets.
+example : edgeAt 3 {(0, 1), (0, 2), (1, 0)} 0 = (1, 2) := by decide
+example : (missing 1 {(0, 0)}).card = 0 := by decide
+example : (missing 2 {(0, 1), (1, 0)}).card = 0 := by decide
+
+-- The full-proposal branch on four vertices omits (3,2) every time.
+example : edgeAt 4 {(0, 1)} 10 = (3, 2) := by decide
+example : Weight.pure ((Finset.range 10).val.map (edgeAt 4 {(0, 1)})) ≠
+    law 4 {(0, 1)} 10 := prefix_ne (by decide) (by decide)
+
+end GraphChecks
+
 open Lean
 
 -- Traverse types and proofs, including private helpers. Semantic clients may
@@ -208,7 +228,8 @@ run_cmd Elab.Command.liftCoreM do
     for rule in required do
       unless used.contains rule do throwError "{proof} no longer uses {rule}"
   for proof in [``Kuno.Subset.compiled, ``Kuno.Subset.Bits.compiled,
-      ``Kuno.Subset.replacement, ``Kuno.Subset.Bits.client, ``Kuno.Database.compiled] do
+      ``Kuno.Subset.replacement, ``Kuno.Subset.Bits.client, ``Kuno.Database.compiled,
+      ``Kuno.Graph.compiled] do
     let used ← dependencies env proof false
     for rule in [``Kuno.Subset.floydTickets, ``Kuno.Subset.slotTickets,
         ``Kuno.Subset.complementTickets] do

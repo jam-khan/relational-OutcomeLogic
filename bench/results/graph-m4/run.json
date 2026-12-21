@@ -1,0 +1,260 @@
+{
+  "schedule": "p913_r4_plain_scratch",
+  "flags": [
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-std=c++17",
+    "-fPIC",
+    "-dynamiclib"
+  ],
+  "object_sha256": "5addffae4466869301e025e7060cf915b38334f51db114a1c47aa48dbf0d3360",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+  "torch": "2.8.0",
+  "pyg": "2.8.1",
+  "numpy": "2.5.5",
+  "system": "macOS-26.2-arm64-arm-64bit",
+  "python": "3.12.13",
+  "cpu": "Apple M4",
+  "threads": 1,
+  "inputs": {
+    "email": "4b47acdb80197b085fe63c819c357ae488131ee904ed93d1b219a68b0f9e245f",
+    "wiki": "7d3e53626e14b8b09fb3b396bece9d481ad606bd64ceab066349ff57d4ada7fc",
+    "dblp": "9eb0bd30312ddd04e2624f7c36c0983a2e99b116f0385be5a7fce6d6170f4cb3"
+  },
+  "tables": {
+    "email": {
+      "vertices": 1005,
+      "edges": 25571,
+      "eligible": 984091,
+      "layout": "gaps",
+      "index_bytes": 199432
+    },
+    "wiki": {
+      "vertices": 7115,
+      "edges": 103689,
+      "eligible": 50512421,
+      "layout": "gaps",
+      "index_bytes": 829512
+    },
+    "dblp": {
+      "vertices": 317080,
+      "edges": 2099732,
+      "eligible": 100537309588,
+      "layout": "gaps",
+      "index_bytes": 16797856
+    },
+    "synth-0": {
+      "vertices": 512,
+      "edges": 0,
+      "eligible": 261632,
+      "layout": "gaps",
+      "index_bytes": 0
+    },
+    "synth-100": {
+      "vertices": 512,
+      "edges": 2616,
+      "eligible": 259016,
+      "layout": "gaps",
+      "index_bytes": 20928
+    },
+    "synth-5000": {
+      "vertices": 512,
+      "edges": 130816,
+      "eligible": 130816,
+      "layout": "explicit",
+      "index_bytes": 1046528
+    },
+    "synth-9000": {
+      "vertices": 512,
+      "edges": 235468,
+      "eligible": 26164,
+      "layout": "explicit",
+      "index_bytes": 209312
+    },
+    "synth-9900": {
+      "vertices": 512,
+      "edges": 259015,
+      "eligible": 2617,
+      "layout": "explicit",
+      "index_bytes": 20936
+    },
+    "synth-9990": {
+      "vertices": 512,
+      "edges": 261370,
+      "eligible": 262,
+      "layout": "explicit",
+      "index_bytes": 2096
+    },
+    "synth-9999": {
+      "vertices": 512,
+      "edges": 261605,
+      "eligible": 27,
+      "layout": "explicit",
+      "index_bytes": 216
+    }
+  },
+  "batches": 3,
+  "rounds": 9,
+  "first_seed": 18020,
+  "plans": {
+    "27/1": [
+      "Scan",
+      0
+    ],
+    "27/13": [
+      "Partial",
+      14
+    ],
+    "27/25": [
+      "Reservoir",
+      0
+    ],
+    "262/1": [
+      "Scan",
+      0
+    ],
+    "262/128": [
+      "Partial",
+      134
+    ],
+    "262/131": [
+      "Partial",
+      131
+    ],
+    "262/248": [
+      "Reservoir",
+      0
+    ],
+    "2617/1": [
+      "Scan",
+      0
+    ],
+    "2617/128": [
+      "Bitmap",
+      105
+    ],
+    "2617/1024": [
+      "Partial",
+      1593
+    ],
+    "2617/1308": [
+      "Partial",
+      1309
+    ],
+    "2617/2486": [
+      "Reservoir",
+      0
+    ],
+    "26164/1": [
+      "Scan",
+      0
+    ],
+    "26164/128": [
+      "Bitmap",
+      473
+    ],
+    "26164/1024": [
+      "Bitmap",
+      473
+    ],
+    "26164/8192": [
+      "Partial",
+      17972
+    ],
+    "26164/13082": [
+      "Partial",
+      13082
+    ],
+    "26164/24855": [
+      "Reservoir",
+      0
+    ],
+    "130816/128": [
+      "Bitmap",
+      2109
+    ],
+    "130816/1024": [
+      "Bitmap",
+      2109
+    ],
+    "130816/8192": [
+      "Bitmap",
+      2109
+    ],
+    "259016/128": [
+      "Bitmap",
+      4112
+    ],
+    "259016/1024": [
+      "Bitmap",
+      4112
+    ],
+    "259016/8192": [
+      "Bitmap",
+      4112
+    ],
+    "261632/128": [
+      "Bitmap",
+      4153
+    ],
+    "261632/1024": [
+      "Bitmap",
+      4153
+    ],
+    "261632/8192": [
+      "Bitmap",
+      4153
+    ],
+    "984091/128": [
+      "Bitmap",
+      15441
+    ],
+    "984091/1024": [
+      "Bitmap",
+      15441
+    ],
+    "984091/10000": [
+      "Bitmap",
+      15441
+    ],
+    "984091/25571": [
+      "Bitmap",
+      15441
+    ],
+    "50512421/128": [
+      "Bitmap",
+      789321
+    ],
+    "50512421/1024": [
+      "Bitmap",
+      789321
+    ],
+    "50512421/10000": [
+      "Bitmap",
+      789321
+    ],
+    "50512421/103689": [
+      "Bitmap",
+      789321
+    ],
+    "100537309588/128": [
+      "Scan",
+      0
+    ],
+    "100537309588/1024": [
+      "Scan",
+      0
+    ],
+    "100537309588/4096": [
+      "Scan",
+      0
+    ],
+    "100537309588/8192": [
+      "Scan",
+      0
+    ]
+  },
+  "pyg_source": "8f1b26a6bc9ea134fca90aef207d75320ca18285b3bea3c6440715c94f395425"
+}

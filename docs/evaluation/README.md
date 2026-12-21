@@ -31,10 +31,24 @@ With Clang, the script assembles the x86-64 listings and builds the epoch client
 | What do algorithm and compiler choices cost? | [Kernels](kernels.md) · [Fixed plans](plans.md) · [Schedules](schedules.md) · [Ten additional kernels](transfer.md) |
 | How much does dispatch save once setup is charged? | [Subset selection and scheduling](selection.md) |
 | When does sampling IDs beat a database reservoir query? | [DuckDB, C++ and NumPy](database.md) |
+| Can a graph sampler return valid edges and still miss legal samples? | [PyTorch Geometric example](graph.md#a-four-vertex-counterexample) · [Kuno integration](graph.md#sampling-by-rank) · [Training results](graph.md#training-results) |
 | Which x86-64 instructions execute? | [Assembly](assembly.md) · [CPU models](models.md) |
 | How do released libraries compare? | [GSL, NumPy and Rust](upstream.md) · [Shuffle](../samplers/shuffle.md) · [Subsets](../samplers/subsets.md) · [Weighted choice and recovery](../samplers/weighted-recovery.md) |
 
 Keep the hardware and input policy attached to each result. A prefilled tape omits random generation. A fresh call includes its provider. Table construction, workspace allocation and a full data-loading epoch can change which implementation wins.
+
+## Verification effort per application
+
+Both applications reused Kuno's language, semantics, probabilistic rules, subset samplers, scheduler and compiler unchanged. Each added one Lean module and one import in [`Kuno.lean`](../../Kuno.lean).
+
+| Application | Total Lean lines | Excluding blanks and comments | Public theorems | Private lemmas | Core lines changed |
+|---|---:|---:|---:|---:|---:|
+| [DuckDB row sampling](database.md#what-kuno-proves) | 255 | 194 | 11 | 2 | 0 |
+| [PyG negative sampling](graph.md#verification-effort) | 302 | 238 | 8 | 10 | 0 |
+
+These counts measure the additional formalization for each application in development order. [Database.lean](../../Kuno/Applications/Database.lean) introduced the proof for reading sampled IDs from the output buffer. [Graph.lean](../../Kuno/Applications/Graph.lean) reused that proof, so the graph count assumes it was already available.
+
+We counted definitions and proofs in each application module, excluding the top-level import, tests and benchmark code. The baselines were `a7ab892` for DuckDB and `eddc890` for PyG. Line counts measure code size. We did not record authoring time.
 
 ## Recompute archived summaries
 
@@ -46,6 +60,7 @@ python3 bench/performance/choices.py --report bench/results/choices-m4
 python3 bench/performance/selection.py --report bench/results/selection-m4
 python3 bench/performance/selection.py --report bench/results/selection-m4/standard
 python3 bench/performance/database.py --report bench/results/database-m4
+python3 bench/performance/graph.py --report bench/results/graph-m4
 python3 bench/proofs/run.py --report bench/results/proof-study
 python3 bench/proofs/run.py --reservoir --report bench/results/reservoir-proofs
 ```

@@ -4,19 +4,17 @@
 import argparse
 from collections import defaultdict
 import csv
-import ctypes as ct
 import gzip
 import json
 from pathlib import Path
 import platform
 import random
 from statistics import median
-import subprocess
 import sys
 import time
 
-from paths import BUILD, HERE, ROOT
-from schedules import GATE
+from paths import BUILD
+from positions import build, indices, native, plans
 
 WORK = BUILD / "database"
 K = (10, 100, 1000, 10000, 100000, 1000000)
@@ -24,7 +22,6 @@ SIZES = (100000, 1000000, 10000000, 100000000)
 WIDTHS = (8, 64, 256)
 TABLE_CAP = 4 * 1024**3
 ARMS = ("duckdb", "numpy", "cpp", "kuno")
-METHODS = ("Reservoir", "Scan", "Bitmap", "Partial")
 DBLP_SHA = "9eb0bd30312ddd04e2624f7c36c0983a2e99b116f0385be5a7fce6d6170f4cb3"
 FIELDS = ("table", "width", "n", "k", "round", "order", "arm", "id_ns", "total_ns",
           "words", "method", "scratch", "peak_buffer_bytes", "spill_bytes")
@@ -34,34 +31,6 @@ JOIN = "SELECT d.rowid AS rid, d.* FROM data d JOIN picks p ON d.rowid = p.idx"
 def tables():
     synthetic = [("synthetic", n, w) for n in SIZES for w in WIDTHS if n*w <= TABLE_CAP]
     return [("dblp", 1049866, 16), ("tpch", 6001215, 32), *synthetic]
-
-
-def plans(shapes):
-    """Ask the Lean selector once at query planning time for each static shape."""
-    requests = sorted(set(shapes))
-    lines = "".join(f"{n} {k} {max(65 + n//64, n-k)}\n" for n, k in requests)
-    answers = subprocess.check_output([*GATE, "--select"], input=lines, cwd=ROOT, text=True)
-    if len(answers.splitlines()) != len(requests):
-        raise ValueError("Missing Lean choices")
-    result = {}
-    for pair, line in zip(requests, answers.splitlines()):
-        method, extra = line.split()
-        result[pair] = (method, int(extra))
-    return result
-
-
-def build():
-    import subsets
-    from upstream import digest
-    WORK.mkdir(exist_ok=True, parents=True)
-    subsets.WORK.mkdir(exist_ok=True, parents=True)
-    obj, recipes = subsets.kernels()
-    flags = ["-O3", "-Wall", "-Wextra", "-Werror", "-std=c++17", "-fPIC",
-             "-dynamiclib" if sys.platform == "darwin" else "-shared"]
-    subprocess.run(["clang++", *flags, "-iquote", BUILD, HERE/"database.cpp", obj,
-                    "-o", WORK/"ids.so"], check=True)
-    return dict(schedule=recipes[0]["name"], flags=flags, object_sha256=digest(obj),
-                compiler=subprocess.check_output(["clang++", "--version"], text=True).splitlines()[0])
 
 
 def connect():
@@ -104,26 +73,6 @@ def populate(db, table, n, width, path):
     if certify(db) != n:
         raise ValueError("Unexpected table size")
     return time.perf_counter_ns() - start
-
-
-def native():
-    fn = ct.CDLL(str(WORK/"ids.so")).draw_ids
-    w = ct.c_uint64
-    fn.argtypes = [ct.c_int, ct.c_int, w, w, w, ct.c_void_p, w]
-    fn.restype = w
-    return fn
-
-
-def indices(fn, arm, n, k, seed, plan):
-    import numpy as np
-    if arm == "numpy":
-        return np.random.default_rng(seed).choice(n, k, replace=False, shuffle=False), None
-    method, extra = plan
-    a = np.empty(k + extra, dtype=np.int64)
-    words = fn(arm == "kuno", METHODS.index(method), n, k, seed, a.ctypes.data, len(a))
-    if words == 2**64 - 1:
-        raise ValueError("Unexpected kernel reply")
-    return (a[n-k:] if method == "Partial" else a[:k]), words
 
 
 def execute(db, fn, arm, n, k, seed, plan):
@@ -302,6 +251,7 @@ def collect(args):
     import duckdb
     import numpy as np
     from upstream import digest
+    WORK.mkdir(exist_ok=True, parents=True)
     info = build()
     fn = native()
     if args.diagnose:

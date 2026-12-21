@@ -42,6 +42,17 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Database.fixed_quota_ne`](../Kuno/Applications/Database.lean) | A fixed count from a suffix cannot be uniform when a nonempty sample can fit in the prefix. |
 | [`Kuno.Database.compiled`](../Kuno/Applications/Database.lean) | Connect the scheduled Kraken returns to the mathematical join under fresh independent refill. |
 
+## Sampling negative edges
+
+| Result | Guarantee and assumptions |
+|---|---|
+| [`Kuno.Graph.skip_rank`](../Kuno/Applications/Graph.lean) | Recover a missing edge code by skipping sorted forbidden codes, including tied offsets. |
+| [`Kuno.Graph.position_edge`](../Kuno/Applications/Graph.lean) | Each rank maps to an absent, directed, non-loop edge with the same rank. |
+| [`Kuno.Graph.valid`](../Kuno/Applications/Graph.lean) | Every reply in the support has exactly the requested number of distinct eligible edges. |
+| [`Kuno.Graph.uniform`](../Kuno/Applications/Graph.lean) | Every eligible unordered sample has probability one over the number of such samples. |
+| [`Kuno.Graph.prefix_ne`](../Kuno/Applications/Graph.lean) | Taking a fixed nonempty proper prefix of the missing edges violates uniformity. |
+| [`Kuno.Graph.compiled`](../Kuno/Applications/Graph.lean) | The scheduled Kraken position sampler followed by mathematical rank lookup implements the edge law under independent refill. |
+
 ## Compilation
 
 | Result | Guarantee and assumptions |

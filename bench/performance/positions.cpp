@@ -1,5 +1,5 @@
-// CPU row-ID producers. The caller supplies the algorithm and workspace from
-// Kuno.Subset.select. Both paths use the same generator and draw in the same order.
+// CPU position samplers. The caller supplies a Kuno method and workspace.
+// Both paths use the same generator and draw in the same order.
 #include <algorithm>
 #include <cstdint>
 #include <numeric>

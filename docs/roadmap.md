@@ -1,6 +1,6 @@
 # Kuno research roadmap
 
-**Next is Phase 18b.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
+**Next is Phase 18c.** The [architecture](architecture.md) and [theorem guide](theorems.md) describe what is proved today.
 
 ## 17c · Completed
 
@@ -12,9 +12,11 @@ The [selection experiment](evaluation/selection.md) separates the algorithm, com
 
 **18a · DuckDB completed.** The [table sampling proof](../Kuno/Applications/Database.lean) connects a scheduled position sampler to a bag join on a dense, immutable table. The [experiment](evaluation/database.md) measures the full query through result retrieval and separates the cost of checking the snapshot.
 
-**18b · Graph sampling.** Specify the observable edges and exclusion rules for a PyTorch Geometric caller. Include construction of the eligible population and output conversion when comparing with the original operation.
+**18b · Graph sampling completed.** The [graph proof](../Kuno/Applications/Graph.lean) connects the position sampler to uniform sets of absent directed edges. The [PyTorch Geometric study](evaluation/graph.md) covers index construction, reuse, dense and sparse graphs, and ten epochs of graph autoencoder training. The large sparse graph exposes the cost of linear membership checks.
 
-Other targets include a distributed [data-loader epoch](samplers/shuffle.md), llama.cpp and CUDA multinomial sampling. Freeze workloads, held-out inputs, library versions, public interfaces and proof boundaries before the final evaluation.
+**18c · Distributed data loading.** Extend the [data-loader epoch](samplers/shuffle.md) to a distributed caller. Check partition consistency, padding and coverage across workers, then measure a full epoch.
+
+Other targets include llama.cpp and CUDA multinomial sampling. Freeze workloads, held-out inputs, library versions, public interfaces and proof boundaries before the final evaluation.
 
 ## 19 · Agent evaluation
 
