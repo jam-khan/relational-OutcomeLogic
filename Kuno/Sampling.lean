@@ -32,6 +32,26 @@ theorem Program.compiled {g : Shape} {p : Program 64 g} {extra : Option String}
   rw [← limit]
   exact ⟨lower_closed code t, fun one => lower_counting code one t⟩
 
+/-- Compile a loop-free optimized sampler against its reference. The same
+output function describes the optimized tape execution and every valid
+Kraken call. The reference law is recovered after independent refill. -/
+theorem Contract.Equivalent.compiled {g : Shape} {p q : Program 64 g} {extra : Option String}
+    {d : Entry 64 (frame g extra)} {ok : Store 64 g → Prop}
+    (same : (Contract.closed ok).Equivalent p q) (code : q.lower? extra = some d)
+    (finite : q.body.LoopFree) (t : Store 64 (frame g extra)) (live : t.control = .running)
+    (allowed : ok (trim t)) (fit : Compiler.TagsFit (frame g extra)) :
+    ∃ out : Tape 64 → Result 64,
+      (∀ xs, ∃ r, Exec d.body { store := t, tape := xs } r ∧ r.result = out xs) ∧
+      (∀ xs, Compiler.Implements d { store := t, tape := xs } (out xs)) ∧
+      pushforward Result.closed (completedLaw out) =
+        pushforward Result.closed (p.law (trim t)) := by
+  choose run exec using fun xs => Program.lower_total code finite { store := t, tape := xs }
+  let out := fun xs => (run xs).result
+  have spec : ∀ xs, ∃ r, Exec d.body { store := t, tape := xs } r ∧ r.result = out xs :=
+    fun xs => ⟨_, exec xs, rfl⟩
+  obtain ⟨machine, _, law, _⟩ := Program.compiled code t live fit out spec
+  exact ⟨out, spec, machine, law.trans (same _ allowed).symm⟩
+
 namespace Examples
 
 /-- The compiled pair sampler implements the exact finite replies, including
@@ -49,6 +69,26 @@ theorem draws_compiled (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat) :
   refine ⟨machine, law.trans ?_⟩
   rw [show trim t = arguments a b from trim_extend _, draws_law a b ha hb,
     pushforward_pushforward]
+
+/-- The 64-bit implementation of the dependent pair uses a factor of five.
+Each compiled plan realizes the optimized tape behavior, and completed
+outputs satisfy the two-draw reference law. -/
+theorem fused_compiled :
+    let source := dependentWith (w := 64) 3 (by decide) (by decide)
+    let target := fusedWith (w := 64) 3 5 (by decide) (by decide) (by decide)
+    let t := extend (extra := some "Empty") (initial (w := 64) (g := dependent.shape))
+    let d := target.lower (some "Empty")
+    ∃ out : Tape 64 → Result 64,
+      (∀ xs, ∃ r, Exec d.body { store := t, tape := xs } r ∧ r.result = out xs) ∧
+      (∀ xs, Compiler.Implements d { store := t, tape := xs } (out xs)) ∧
+      pushforward Result.closed (completedLaw out) =
+        pushforward Result.closed (source.law initial) := by
+  intro source target t d
+  have same := fusedWith_closed (w := 64) 3 5 (by decide) (by decide) (by decide)
+  have proof := same.compiled (target.lower_ok (some "Empty")) (by repeat' constructor)
+    t rfl trivial (by unfold Compiler.TagsFit; decide)
+  rw [show trim t = initial from trim_extend _] at proof
+  exact proof
 
 end Examples
 end Kuno.Sampling

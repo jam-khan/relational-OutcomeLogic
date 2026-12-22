@@ -18,11 +18,42 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Program.law_ofEntry`](../Kuno/Sampling/Semantics.lean) | Embedding a word entry preserves its full fresh law, including its cursor. |
 | [`Kuno.Sampling.Relates.loop`](../Kuno/Sampling/Semantics.lean) | Lift a body coupling through synchronized loops using an invariant. |
 | [`Kuno.Sampling.Relates.observe`](../Kuno/Sampling/Semantics.lean) | Relate public results across different local frames. |
+| [`Kuno.Sampling.Refines.exists_iff_quad`](../Kuno/Sampling/Refinement.lean) | Characterize transport of every common input mixture by a single abstract transition. |
+| [`Kuno.Sampling.relates_iff_refines`](../Kuno/Sampling/Refinement.lean) | Recover state couplings exactly when the rows are point masses on related pairs. |
+| [`Kuno.Sampling.Refines.reconstruct_iff`](../Kuno/Sampling/Refinement.lean) | Reduce a private reservoir on one side to a reconstruction equation. |
+| [`Kuno.Sampling.Refines.reconstructOn`](../Kuno/Sampling/Refinement.lean) | Restrict that equation to legal inputs and prove that every reachable exit is legal. |
+| [`Kuno.Sampling.Refines.seq`](../Kuno/Sampling/Refinement.lean) | Compose two steps that share the conditional laws at the intermediate boundary. |
+| [`Kuno.Sampling.Refines.ofCases`](../Kuno/Sampling/Refinement.lean) | Combine only the reachable conditional cases with their original probabilities. |
+| [`Kuno.Sampling.Refines.change`](../Kuno/Sampling/Refinement.lean) | Change the representation of both exit rows using the same random choice. |
+| [`Kuno.Sampling.Refines.loop`](../Kuno/Sampling/Refinement.lean) | Carry private distributions around a loop whose guard is determined by the shared index. |
+| [`Kuno.Sampling.Contract.Equivalent.ofRefines`](../Kuno/Sampling/Refinement.lean) | Close a proof by checking legal inputs and observable exits. |
 | [`Kuno.Sampling.Examples.draws_point`](../Kuno/Sampling/Examples.lean) | Give each legal pair probability 1/(ab) for arbitrary positive 64-bit bounds. |
+| [`Kuno.Sampling.Examples.packed_closed`](../Kuno/Sampling/Examples.lean) | Replace two positive draws by one when the product fits in a 64-bit bound. |
+| [`Kuno.Sampling.Examples.packed_cursors`](../Kuno/Sampling/Examples.lean) | Establish the exact source draw counts of two and one for that replacement. |
 | [`Kuno.Sampling.Examples.delay_closed`](../Kuno/Sampling/Examples.lean) | Preserve the reply and memory when the second draw is delayed. |
 | [`Kuno.Sampling.Examples.delay_counting`](../Kuno/Sampling/Examples.lean) | Distinguish the same programs by observing the cursor. |
 | [`Kuno.Sampling.Examples.delay_cost`](../Kuno/Sampling/Examples.lean) | Prove termination with probability one and compare expected source draws. |
 | [`Kuno.Sampling.Examples.shuffle_permutation`](../Kuno/Sampling/Examples.lean) | Produce each permutation of the three-element input with probability 1/6. |
+
+## Local replacement and draw rules
+
+| Result | Guarantee |
+|---|---|
+| [`Kuno.Sampling.Cmd.liveIn`](../Kuno/Sampling/Context.lean) | Compute the input slots demanded by the rest of the program, including later loop visits. |
+| [`Kuno.Sampling.Relates.frame`](../Kuno/Sampling/Context.lean) | Agreement on those inputs suffices to preserve control, buffers and live outputs. |
+| [`Kuno.Sampling.Relates.protect`](../Kuno/Sampling/Context.lean) | Preserve a relation on untouched slots or buffers through a local replacement. |
+| [`Kuno.Sampling.Draw.factor`](../Kuno/Sampling/Rules.lean) | Equal preimage counts give a private uniform offset conditional on the public label. |
+| [`Kuno.Sampling.Draw.label_mass`](../Kuno/Sampling/Rules.lean) | Recover each label’s probability from the same counts. |
+| [`Kuno.Sampling.Draw.residual`](../Kuno/Sampling/Rules.lean) | Characterize all fallback distributions that complete a given prefix. |
+| [`Kuno.Sampling.Draw.fallback_iff`](../Kuno/Sampling/Rules.lean) | Determine each required fallback probability and reject excess direct mass. |
+| [`Kuno.Sampling.Draw.recycle`](../Kuno/Sampling/Rules.lean) | Use whole blocks of saved ranks and redraw only on the tail. |
+| [`Kuno.Sampling.Draw.interval`](../Kuno/Sampling/Rules.lean) | Skip an independent draw when the two endpoints have the same monotone label. |
+| [`Kuno.Sampling.Fusion.packed`](../Kuno/Sampling/Fusion.lean) | Pack independent draws inside an arbitrary live frame. |
+| [`Kuno.Sampling.Fusion.dependentOn`](../Kuno/Sampling/Fusion.lean) | Fuse a pair under a precondition with a positive second bound on reachable states. |
+| [`Kuno.Sampling.Examples.fusedWith_closed`](../Kuno/Sampling/Examples.lean) | Prove the dependent pair optimization for any width and fitting positive bounds. |
+| [`Kuno.Sampling.Examples.collect_closed`](../Kuno/Sampling/Examples.lean) | Preserve the count and buffer together after an adaptive loop. |
+| [`Kuno.Sampling.Examples.Table.compress`](../Kuno/Sampling/Examples.lean) | Halve a weighted table’s ticket range while preserving the label distribution. |
+| [`Kuno.Sampling.Examples.recover_law`](../Kuno/Sampling/Examples.lean) | Use a three-bit wide multiply to recover a weighted answer while retaining the proposal. |
 
 ## From bounded draws to assembly
 
@@ -37,6 +68,8 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Contract.Equivalent.lower`](../Kuno/Sampling/Lowering.lean) | Carry a closed equivalence proof over to both lowered programs. |
 | [`Kuno.Sampling.Examples.delay_improves`](../Kuno/Sampling/Examples.lean) | Certify an expected saving of half a physical word per fresh call. |
 | [`Kuno.Sampling.Program.compiled`](../Kuno/Sampling.lean) | Combine a finite-tape specification with Kraken decoding and the abstract fresh law. |
+| [`Kuno.Sampling.Contract.Equivalent.compiled`](../Kuno/Sampling.lean) | Compile a loop-free optimized program against its reference law under independent refill. |
+| [`Kuno.Sampling.Examples.fused_compiled`](../Kuno/Sampling.lean) | Relate every valid Kraken plan for the 64-bit fused sampler to the two-draw source. |
 | [`Kuno.Sampling.Examples.draws_compiled`](../Kuno/Sampling.lean) | Implement both scans exactly on every tape and return a uniform pair under independent refill. |
 
 ## Replacing one sampler with another

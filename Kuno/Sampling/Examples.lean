@@ -1,13 +1,14 @@
 import Kuno.Sampling.Notation
 import Kuno.Sampling.Lowering
+import Kuno.Sampling.Fusion
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.FinCases
 
 /-!
 # Exact laws for named sampling programs
 
-These are equalities of distributions on complete results, including the
-number of source draws. Point probabilities follow by counting the preimages.
+Exact laws retain the number of source draws. Optimizations that change it
+are stated under a contract that specifies what the caller observes.
 -/
 
 namespace Kuno.Sampling.Examples
@@ -21,15 +22,11 @@ noncomputable section
 def initial {w : Nat} {g : Shape} : Store w g :=
   { slot := Vector.replicate g.slots 0, mem := Vector.replicate g.buffers.length #[] }
 
-private theorem flat_fin (n : Nat) : Logic.flat (Fin n) = Kuno.uniform n := by
-  funext i
-  simp [Logic.flat, Kuno.uniform]
-
 private theorem two_draws {m n : Nat} {B : Type} (out : Fin m × Fin n → B) :
     pushforward out (Logic.flat _) =
       Weight.bind (Kuno.uniform m) fun i =>
         Weight.bind (Kuno.uniform n) fun j => Weight.pure (out (i,j)) := by
-  rw [pushforward, Logic.flat_product, flat_fin, flat_fin]
+  rw [pushforward, Logic.flat_product, Draw.flat_fin, Draw.flat_fin]
 
 /-! ## One draw and two independent draws -/
 
@@ -101,6 +98,172 @@ theorem draws_point (a b : Word 64) (ij : Fin a.toNat × Fin b.toNat) :
   rw [draws_law a b (Fin.pos ij.1) (Fin.pos ij.2), pushforward_point _ inj]
   simp only [Logic.flat, Fintype.card_prod, Fintype.card_fin]
 
+/-! ## Packing with a private second coordinate
+
+After the first draw the reference has only x. The optimized program
+already has both answers in a single rank. The middle boundary retains
+the conditional law of that rank until division exposes both values.
+-/
+
+kuno sampler packed (a b : Word) given 64
+  returns Pair(Word, Word)
+  requests First(), Second(Word)
+where
+  var x y
+  (x, y) := mulWide(a, b)
+  x ← uniform(y) or need First()
+  (x, y) := divRem(x, b)
+  return Pair(x, y)
+
+namespace Packing
+open scoped Kuno.Lang.Slots
+
+private abbrev S := State 64 draws.shape
+private abbrev Code := Cmd 64 draws.shape
+private def start (a b : Word 64) : S := { store := arguments a b }
+private def product : Op 64 draws.shape := .mulWide i%2 i%3 v%0 v%1
+private def decode : Op 64 draws.shape := .divRem i%2 i%3 v%2 v%1
+private def reply : Op 64 draws.shape := .ret "Pair" [v%2, v%3]
+
+variable {a b : Word 64}
+
+private def rankState (a b : Word 64) (t : Fin (a.toNat * b.toNat)) : S :=
+  accept ((start a b).perform product) i%2 t.val
+
+/-- At fixed first answer i the packed rank is still uniform within block i. -/
+private def saved (a b : Word 64) (hb : 0 < b.toNat) : Boundary (Fin a.toNat) S S where
+  left i := Weight.pure (accept (start a b) i%2 i.val)
+  right i := pushforward (fun j => rankState a b (finProdFinEquiv (i,j))) (Kuno.uniform b.toNat)
+  left_prob _ := Weight.isProbability_pure _
+  right_prob _ := by
+    rw [Weight.IsProbability, mass_pushforward]
+    exact uniform_prob hb
+
+private def exits (a b : Word 64) : Boundary (Fin a.toNat × Fin b.toNat) S S :=
+  .points
+    (fun ij => (accept (accept (start a b) i%2 ij.1.val) i%3 ij.2.val).perform reply)
+    (fun ij => ((rankState a b (finProdFinEquiv ij)).perform decode).perform reply)
+
+private theorem first (ha : 0 < a.toNat) (hb : 0 < b.toNat) (fit : a.toNat * b.toNat < 2 ^ 64) :
+    Refines (.fixed (start a b) (start a b))
+      (Cmd.uniform i%2 v%0 (.need "First" []) : Code).run
+      (Cmd.seq (.op product) (.uniform i%2 v%3 (.need "First" [])) : Code).run
+      (saved a b hb) (fun _ => Kuno.uniform a.toNat) := by
+  refine ⟨fun _ => (uniform_prob ha).isSubprob, fun _ => ?_, fun _ => ?_⟩
+  · simp only [Boundary.fixed, Boundary.points, Weight.pure_bind]
+    rw [Cmd.run_uniform (by rfl)]
+    change below _ _ a.toNat = _
+    rw [below, ite_eq_right ha.ne']
+    rfl
+  · let f := fun t => (Weight.pure (rankState a b t) : Weight S)
+    have val : (Expr.eval ((start a b).perform product).store v%3).toNat = a.toNat * b.toNat :=
+      Nat.mod_eq_of_lt fit
+    simp only [Boundary.fixed, Boundary.points, Weight.pure_bind]
+    change (Cmd.op product).after _ (Cmd.uniform i%2 v%3 (.need "First" []) : Code).run = _
+    rw [Cmd.after_op, Cmd.run_uniform (by rfl), val, below, ite_eq_right (Nat.mul_pos ha hb).ne']
+    change Weight.bind (Kuno.uniform (a.toNat * b.toNat)) f = _
+    rw [Draw.fuse (n := a.toNat) (m := b.toNat)]
+    rfl
+
+private theorem second (a : Word 64) (hb : 0 < b.toNat) :
+    Refines (saved a b hb)
+      (Cmd.seq (.uniform i%3 v%1 (.need "Second" [v%2])) (.op reply) : Code).run
+      (Cmd.seq (.op decode) (.op reply) : Code).run (exits a b)
+      (fun i => pushforward (fun j => (i,j)) (Kuno.uniform b.toNat)) := by
+  refine ⟨fun _ => ?_, fun i => ?_, fun i => ?_⟩
+  · rw [Weight.IsSubprob, mass_pushforward]
+    exact (uniform_prob hb).isSubprob
+  · simp only [saved, Weight.pure_bind, bind_pushforward]
+    change (Cmd.uniform i%3 v%1 (.need "Second" [v%2]) : Code).after _ (Cmd.op reply).run = _
+    rw [Cmd.after_uniform _ (n := b.toNat) (by rfl) (by rfl) hb]
+    rfl
+  · simp only [saved, bind_pushforward, Cmd.run, Cmd.interpret, sem_seq, sem_assign,
+      Weight.pure_bind]
+    rfl
+
+private def joint (a b : Word 64) : Weight (Fin a.toNat × Fin b.toNat) :=
+  Weight.bind (Kuno.uniform a.toNat) fun i =>
+    pushforward (fun j => (i,j)) (Kuno.uniform b.toNat)
+
+private theorem certificate (ha : 0 < a.toNat) (hb : 0 < b.toNat)
+    (fit : a.toNat * b.toNat < 2 ^ 64) :
+    Refines (.fixed (start a b) (start a b)) draws.body.run packed.body.run
+      (exits a b) (fun _ => joint a b) := by
+  have proof := (first ha hb fit).seq (second a hb)
+  -- The cut on the right follows the first two instructions of a right-associated block.
+  refine ⟨proof.subprob, proof.left, fun u => Eq.trans ?_ (proof.right u)⟩
+  simp only [Boundary.fixed, Boundary.points, Weight.pure_bind, packed, Cmd.block, Cmd.done,
+    Cmd.run, Cmd.interpret, sem_seq, sem_assign]
+  rfl
+
+private theorem visible (hb : 0 < b.toNat) (fit : a.toNat * b.toNat < 2 ^ 64) :
+    (exits a b).Agrees (fun s => s.result.closed) (fun t => t.result.closed) := by
+  intro ij
+  let t := finProdFinEquiv ij
+  let z := BitVec.ofNat 64 t.val
+  have hz : z.toNat = t.val := Nat.mod_eq_of_lt (t.isLt.trans fit)
+  have coordinates := finProdFinEquiv.symm_apply_apply ij
+  have x : z / b = BitVec.ofNat 64 ij.1.val := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_udiv, hz, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ij.1.isLt.trans a.isLt)]
+    exact congrArg (fun p => p.1.val) coordinates
+  have y : z % b = BitVec.ofNat 64 ij.2.val := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_umod, hz, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ij.2.isLt.trans b.isLt)]
+    exact congrArg (fun p => p.2.val) coordinates
+  have nz : (b == 0) = false := by
+    apply beq_eq_false_iff_ne.mpr
+    intro eq
+    exact hb.ne' (congrArg BitVec.toNat eq)
+  let s := rankState a b t
+  have decoded : s.perform decode =
+      { s with store := (s.store.put i%2 (z / b)).put i%3 (z % b) } := by
+    change ({ s with store := if b == 0 then { s.store with control := .fault .divideZero }
+      else (s.store.put i%2 (z / b)).put i%3 (z % b) } : S) = _
+    rw [nz]
+    rfl
+  simp only [exits, Boundary.points, pushforward_pure]
+  rw [decoded, x, y]
+  rfl
+
+end Packing
+
+/-- Packing saves a source draw while preserving the joint reply under fresh
+input. The product must be representable as a positive word bound. -/
+theorem packed_closed (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat)
+    (fit : a.toNat * b.toNat < 2 ^ 64) :
+    (Sampling.Contract.closed (fun s => s = arguments a b)).Equivalent draws packed := by
+  refine Sampling.Contract.Equivalent.ofRefines (Packing.certificate ha hb fit) ?_
+    (Packing.visible hb fit)
+  rintro _ rfl
+  exact (Boundary.fixed (Packing.start a b) (Packing.start a b)).row ()
+
+/-- The same certificate exposes different source draw counts at every legal input. -/
+theorem packed_cursors (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat)
+    (fit : a.toNat * b.toNat < 2 ^ 64) :
+    pushforward Result.cursor (draws.law (arguments a b)) = Weight.pure 2 ∧
+    pushforward Result.cursor (packed.law (arguments a b)) = Weight.pure 1 := by
+  have cert := Packing.certificate ha hb fit
+  have total : Weight.IsProbability (Packing.joint a b) := by
+    refine (uniform_prob ha).bind (fun i => ?_)
+    rw [Weight.IsProbability, mass_pushforward]
+    exact uniform_prob hb
+  have left := cert.left ()
+  have right := cert.right ()
+  simp only [Boundary.fixed, Boundary.points, Weight.pure_bind] at left right
+  change pushforward Result.cursor (pushforward State.result
+      (draws.body.run (Packing.start a b))) = _ ∧
+    pushforward Result.cursor (pushforward State.result
+      (packed.body.run (Packing.start a b))) = _
+  rw [left, right, pushforward_pushforward, pushforward_pushforward, pushforward_bind,
+    pushforward_bind]
+  have cursor (s : Packing.S) (o : Op 64 draws.shape) : (s.perform o).cursor = s.cursor := by
+    unfold State.perform
+    split <;> rfl
+  simp only [Packing.exits, Boundary.points, pushforward_pure, State.result, cursor]
+  exact ⟨Weight.bind_const_of_isProbability _ total (Weight.pure 2),
+    Weight.bind_const_of_isProbability _ total (Weight.pure 1)⟩
+
 /-! ## Conditional sampling and an input-dependent second bound -/
 
 kuno sampler conditional given 4
@@ -167,17 +330,14 @@ theorem eager_law : eager.law initial =
   apply congrArg (Weight.bind (Kuno.uniform 2))
   funext i
   rw [Cmd.after_uniform _ (n := 2) (by rfl) (by rfl) (by decide)]
+  refine Eq.trans ?_ (Draw.delay (by decide : 0 < 2) (i = 0)
+    (Weight.pure { skipResult with cursor := 2 }) (fun j => Weight.pure (pick j)))
+  apply congrArg (Weight.bind (Kuno.uniform 2))
+  funext j
   fin_cases i
-  · rw [ite_eq_left (by rfl), ← Weight.bind_const_of_isProbability _
-      (uniform_prob (by decide : 0 < 2)) (Weight.pure _)]
-    apply congrArg (Weight.bind (Kuno.uniform 2))
-    funext j
-    rw [Cmd.after_branch_yes _ (by rfl), Cmd.after_op]
+  · rw [Cmd.after_branch_yes _ (by rfl), Cmd.after_op]
     rfl
-  · rw [ite_eq_right (by decide), pushforward]
-    apply congrArg (Weight.bind (Kuno.uniform 2))
-    funext j
-    rw [Cmd.after_branch_no _ (by rfl), Cmd.after_op]
+  · rw [Cmd.after_branch_no _ (by rfl), Cmd.after_op]
     rfl
 
 /-- Delaying the second draw preserves all visible exit fields and memory
@@ -252,10 +412,11 @@ theorem delay_cost :
 
 /-! ## Dependent draws -/
 
+-- Reserve two slots for the optimized implementation in the common frame.
 kuno sampler dependent given 4
   returns Pair(Word, Word)
 where
-  var x y
+  var x y r z
   x ← uniform(3)
   y ← uniform(x + 1)
   return Pair(x, y)
@@ -288,6 +449,271 @@ theorem dependent_point (i : Fin 3) (j : Fin (i.val + 1)) :
       intro h
       exact ne (Fin.ext (pair_inj (by omega) (by omega) (by omega) (by omega) h).1.symm)
     simp [Weight.pure_apply, diff]
+
+kuno sampler fused given 4
+  returns Pair(Word, Word)
+where
+  var x y r z
+  x ← uniform(15)
+  (x, r) := divRem(x, 5)
+  (z, y) := divRem(5, x + 1)
+  if r < 5 - y then
+    (z, y) := divRem(r, x + 1)
+  else
+    y ← uniform(x + 1)
+  return Pair(x, y)
+
+section
+open scoped Kuno.Lang.Slots
+variable {w : Nat}
+
+private abbrev secondBound : Expr w dependent.shape := .add v%0 (.lit 1)
+private def finishPair : Cmd w dependent.shape := .done "Pair" [v%0, v%1]
+
+private theorem validPair {n : Nat} (hn : 0 < n) (fit : n < 2 ^ w)
+    (tail : Cmd w dependent.shape) (ready : tail.check [i%0] = some none) :
+    (Cmd.seq (.uniform i%0 (.lit (.ofNat w n))) tail).valid = true := by
+  have hw : 0 < w := by
+    cases w
+    · simp at fit
+      omega
+    · exact Nat.succ_pos _
+  have nz : (BitVec.ofNat w n) ≠ 0 := by
+    intro h
+    have := congrArg BitVec.toNat h
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt fit] at this
+    exact hn.ne' this
+  have start : (Cmd.uniform (g := dependent.shape) i%0 (.lit (.ofNat w n))).check [] =
+      some (some [i%0]) :=
+    Cmd.check_uniform_iff.mpr ⟨fun h => nz (Expr.lit.inj h), by simp [inputs], trivial, rfl⟩
+  rw [Cmd.valid, Cmd.check, Bool.and_eq_true]
+  refine ⟨by simpa using hw, ?_⟩
+  change (Checker.seq _ tail.check [] == some none) = true
+  rw [Checker.seq, start]
+  change (tail.check [i%0] == some none) = true
+  rw [ready]
+  rfl
+
+/-- Two draws in a checked word frame at any width. -/
+def dependentWith (n : Nat) (hn : 0 < n) (fit : n < 2 ^ w) : Program w dependent.shape where
+  body := (Fusion.separate i%0 i%1 n secondBound).append finishPair
+  checked := validPair hn fit (.seq (.uniform i%1 secondBound) finishPair) rfl
+
+/-- Fuse with any positive factor whose product fits the word. -/
+def fusedWith (n k : Nat) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w) :
+    Program w dependent.shape where
+  body := (Fusion.fuse i%0 i%1 i%2 i%3 n k secondBound).append finishPair
+  checked := by
+    unfold Fusion.fuse Fusion.pack
+    simp only [Cmd.append]
+    apply validPair (Nat.mul_pos hn hk) fit
+    rfl
+
+/-- The factor affects the draw schedule and preserves the dependent pair law. -/
+theorem fusedWith_closed (n k : Nat) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w) :
+    (Sampling.Contract.closed (fun _ => True)).Equivalent
+      (dependentWith n hn ((Nat.le_mul_of_pos_right n hk).trans_lt fit))
+      (fusedWith n k hn hk fit) := by
+  let L : Slots dependent.shape := {i%0, i%1}
+  have edit : Fusion.separate i%0 i%1 n (secondBound (w := w)) ≃[L]
+      Fusion.fuse i%0 i%1 i%2 i%3 n k secondBound := by kuno_fuse
+  have tail : finishPair (w := w) ≃[L] finishPair := by kuno_frame
+  exact Relates.closed (L := L) (edit.append tail)
+
+end
+
+/-- The named program is exactly the n = 3, k = 5 optimization. -/
+theorem fused_closed :
+    (Sampling.Contract.closed (fun _ => True)).Equivalent dependent fused :=
+  fusedWith_closed (w := 4) 3 5 (by decide) (by decide) (by decide)
+
+/-! ## Replacing a draw inside an adaptive loop
+
+Both calls return the number of committed pairs. The caller also receives
+the entire buffer, including the old suffix after an early stop.
+-/
+
+kuno sampler collectPairs (enabled : Word) (xs : RWBuffer) given 4
+  returns Count(Word)
+where
+  var i live x y r z
+  i := 0
+  live := 1
+  if enabled != 0 then
+    while i < len(xs) && live = 1 do
+      x ← uniform(3)
+      y ← uniform(x + 1)
+      xs[i] := x + x + x + y
+      i := i + 1
+      if y = 0 then live := 0
+  return Count(i)
+
+kuno sampler collectFused (enabled : Word) (xs : RWBuffer) given 4
+  returns Count(Word)
+where
+  var i live x y r z
+  i := 0
+  live := 1
+  if enabled != 0 then
+    while i < len(xs) && live = 1 do
+      x ← uniform(15)
+      (x, r) := divRem(x, 5)
+      (z, y) := divRem(5, x + 1)
+      if r < 5 - y then
+        (z, y) := divRem(r, x + 1)
+      else
+        y ← uniform(x + 1)
+      xs[i] := x + x + x + y
+      i := i + 1
+      if y = 0 then live := 0
+  return Count(i)
+
+namespace Batch
+open scoped Kuno.Lang.Slots
+
+abbrev Code := Cmd 4 collectPairs.shape
+
+def live : Slots collectPairs.shape := {i%0, i%1, i%2, i%3, i%4}
+
+abbrev reference : Code := Fusion.separate i%3 i%4 3 (.add v%3 (.lit 1))
+abbrev optimized (k : Nat) : Code := Fusion.fuse i%3 i%4 i%5 i%6 3 k (.add v%3 (.lit 1))
+
+/-- One visit preserves both answers, the counter, flag, and all memory. -/
+theorem optimize (k : Nat) (hk : 0 < k) (fit : 3 * k < 2 ^ 4) :
+    reference ≃[live] optimized k := by
+  kuno_fuse
+
+end Batch
+
+/-- The named programs agree on the joint law of control and all memory
+for every initial store. The number of source requests is private. -/
+theorem collect_closed :
+    (Sampling.Contract.closed (fun _ => True)).Equivalent collectPairs collectFused := by
+  apply Relates.closed (L := Batch.live)
+  have edit := Batch.optimize 5 (by decide) (by decide)
+  simp only [collectPairs, collectFused, Cmd.block]
+  kuno_context edit
+
+/-! ## Compressing a weighted table
+
+The weights (2,0,6,4) have a common factor of two. There are no tickets
+for label 1. The low bit remains uniform conditional on the returned label.
+-/
+
+namespace Table
+
+def label (i : Nat) : Fin 4 := if i < 2 then 0 else if i < 8 then 2 else 3
+
+def ticket (i : Fin 12) : Fin 4 × Nat := (label i.val, i.val % 2)
+
+/-- Number of tickets per label after removing the shared factor of two. -/
+def copies (a : Fin 4) : Nat := match a.val with
+  | 0 => 1
+  | 1 => 0
+  | 2 => 3
+  | _ => 2
+
+private theorem fibers (a : Fin 4) (i : Nat) :
+    (Finset.univ.filter (fun t => ticket t = (a, i))).card =
+      if i < 2 then copies a else 0 := by
+  by_cases small : i < 2
+  · have cases : i = 0 ∨ i = 1 := by omega
+    rcases cases with h | h <;> subst i <;> fin_cases a <;> decide
+  · have outside (t : Fin 12) : ticket t ≠ (a,i) := by
+      intro h
+      have eq : t.val % 2 = i := congrArg Prod.snd h
+      omega
+    simp [outside, small]
+
+/-- The public law and conditional bit use the same count, even for the
+zero-weight label. -/
+theorem mass (a : Fin 4) :
+    pushforward (fun i : Fin 12 => label i.val) (Kuno.uniform 12) a =
+      2 * ((copies a : ℝ≥0∞) * (12 : ℝ≥0∞)⁻¹) := by
+  simpa [ticket] using Draw.label_mass ticket (fun _ => 2) copies fibers a
+
+/-- Each label has the same number of even and odd tickets. -/
+theorem offset : UniformState (fun _ => 2) (pushforward ticket (Kuno.uniform 12)) :=
+  Draw.factor ticket _ copies fibers
+
+/-- A live continuation may use the saved bit instead of requesting a new one. -/
+theorem keep_bit {X : Type} (f : Fin 4 × Nat → Weight X) :
+    Weight.bind (pushforward ticket (Kuno.uniform 12))
+      (fun p => Weight.bind (redraw (fun _ => 2) p) f) =
+    Weight.bind (pushforward ticket (Kuno.uniform 12)) f :=
+  Draw.reuse offset f
+
+/-- If the caller wants only the label, six equally likely tickets suffice. -/
+theorem compress : pushforward (fun i : Fin 12 => label i.val) (Kuno.uniform 12) =
+    pushforward (fun i : Fin 6 => label (2 * i.val)) (Kuno.uniform 6) := by
+  have same : ∀ i : Fin 6, ∀ j : Fin 2,
+      label (finProdFinEquiv (i,j)).val = label (2 * i.val) := by decide
+  rw [pushforward, Draw.fuse (n := 6) (m := 2)]
+  simp only [same, Draw.drop (by decide : 0 < 2)]
+  rfl
+
+end Table
+
+/-! ## Recovery with a visible proposal
+
+For this proposal the rejected rank is uniform below three. The two
+recovery labels have weights two and three. The boundary in the expanded
+table is 6. The block endpoints 10 and 15 overflow a three-bit word.
+-/
+
+kuno sampler recover (proposal r : Word) given 3
+  returns Recovered(Word, Word)
+where
+  var hi lo v
+  (hi, lo) := mulWide(5, r + 1)
+  if hi = 0 && lo < 7 then return Recovered(proposal, 0)
+  (hi, lo) := mulWide(5, r)
+  if hi = 0 && lo < 6 then
+    v ← uniform(5)
+    if v < 6 - lo then return Recovered(proposal, 0)
+  return Recovered(proposal, 1)
+
+def recoveryInput (p : Word 3) (r : Fin 3) : Store 3 recover.shape :=
+  { slot := #v[p, .ofNat 3 r.val, 0, 0, 0], mem := #v[] }
+
+def recoveryLabel (i : Nat) : Nat := if i < 2 then 0 else 1
+
+/-- For every visible proposal, use a fresh ticket only on the middle
+block. The joint reply agrees with a fresh draw from the original table. -/
+theorem recover_law (p : Word 3) :
+    (Weight.bind (Kuno.uniform 3) fun r =>
+      pushforward Result.closed (recover.law (recoveryInput p r))) =
+    Weight.bind (Kuno.uniform 5) (fun v =>
+      Weight.pure (.done "Recovered" [p, .ofNat 3 (recoveryLabel v.val)], #[])) := by
+  have mono : Monotone recoveryLabel := by
+    intro i j h
+    unfold recoveryLabel
+    split_ifs <;> omega
+  refine Eq.trans ?_ (Draw.interval (k := 3) (n := 5) (by decide) (by decide) recoveryLabel mono
+    (fun a => Weight.pure ((Control.done "Recovered" [p, .ofNat 3 a], #[]) :
+      Control 3 × Array (Array (Word 3)))))
+  apply congrArg (Weight.bind (Kuno.uniform 3))
+  funext r
+  simp only [Program.law, recover, Cmd.block, Cmd.done, Cmd.after_seq, Cmd.after_op]
+  fin_cases r
+  · rw [Cmd.after_branch_yes _ (by decide +revert), Cmd.after_op,
+      Cmd.after_stopped _ _ (by rfl), pushforward_pure]
+    rfl
+  · rw [Cmd.after_branch_no _ (by decide +revert), Cmd.after_op,
+      Cmd.after_branch_yes _ (by decide +revert), Cmd.after_seq,
+      Cmd.after_uniform _ (n := 5) (by rfl) (by rfl) (by decide),
+      pushforward_bind, ite_eq_right (by decide)]
+    apply congrArg (Weight.bind (Kuno.uniform 5))
+    funext v
+    fin_cases v
+    · rw [Cmd.after_branch_yes _ (by decide +revert), Cmd.after_op, pushforward_pure]
+      rfl
+    all_goals
+      rw [Cmd.after_branch_no _ (by decide +revert), Cmd.after_op, pushforward_pure]
+      rfl
+  · rw [Cmd.after_branch_no _ (by decide +revert), Cmd.after_op,
+      Cmd.after_branch_no _ (by decide +revert), Cmd.after_op, pushforward_pure]
+    rfl
 
 /-! ## An in-place shuffle of three elements -/
 

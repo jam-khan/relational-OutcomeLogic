@@ -10,6 +10,13 @@ example {α β : Type} {P Q : Prob.RAssn α β} {c : Prob.Cmd α} {d : Prob.Cmd 
     Derives P c d Q ↔ Generic.quad P (Generic.sem c) (Generic.sem d) Q :=
   Generic.derives_iff_quad
 
+-- Completeness is available to clients. Refinement itself only imports the semantics.
+example {A B α β : Type} {I : Kuno.Sampling.Boundary A α β} {O : Kuno.Sampling.Boundary B α β}
+    {c : Prob.Cmd α} {d : Prob.Cmd β} :
+    Derives I.Matches c d O.Matches ↔
+      ∃ k, Kuno.Sampling.Refines I (Prob.sem c) (Prob.sem d) O k :=
+  Generic.derives_iff_quad.trans Kuno.Sampling.Refines.exists_iff_quad.symm
+
 section SamplerChecks
 
 open Kuno.Lang Kuno.Logic Kuno.Schedule.Pack
@@ -278,6 +285,31 @@ run_cmd Elab.Command.liftCoreM do
   for proof in [``Kuno.Distributed.pad_probability, ``Kuno.Distributed.drop_probability] do
     unless (← dependencies env proof false).contains ``Kuno.Distributed.subsetTickets do
       throwError "{proof} lost the uniform subset argument"
+  -- The public packing theorem must actually compose the two local refinements.
+  let packing ← dependencies env ``Kuno.Sampling.Examples.packed_closed false
+  for rule in [``Kuno.Sampling.Refines.seq, ``Kuno.Sampling.Contract.Equivalent.ofRefines] do
+    unless packing.contains rule do throwError "packing lost {rule}"
+  -- The enclosing loop must use the same local counting argument as the
+  -- standalone optimization. Neither proof may replay a whole-program law.
+  let fusion := [``Kuno.Sampling.Fusion.dependentOn, ``Kuno.Sampling.Draw.fuse,
+    ``Kuno.Sampling.Draw.recycle, ``Kuno.Sampling.Draw.residual]
+  for proof in [``Kuno.Sampling.Examples.fused_closed, ``Kuno.Sampling.Examples.collect_closed] do
+    let used ← dependencies env proof false
+    for rule in fusion do
+      unless used.contains rule do throwError "{proof} lost {rule}"
+    if used.contains ``Kuno.Sampling.Examples.dependent_law then
+      throwError "{proof} reuses a complete law"
+  let batch ← dependencies env ``Kuno.Sampling.Examples.collect_closed false
+  for rule in [``Kuno.Sampling.Relates.frame, ``Kuno.Sampling.Relates.branchEdit,
+      ``Kuno.Sampling.Relates.loopEdit, ``Kuno.Sampling.Relates.append] do
+    unless batch.contains rule do throwError "adaptive fusion lost {rule}"
+  let lowered ← dependencies env ``Kuno.Sampling.Examples.fused_compiled false
+  for rule in [``Kuno.Sampling.Fusion.dependentOn, ``Kuno.Sampling.Program.compiled,
+      ``Kuno.Sampling.Program.lower_total] do
+    unless lowered.contains rule do throwError "compiled fusion lost {rule}"
+  let recovery ← dependencies env ``Kuno.Sampling.Examples.recover_law false
+  for rule in [``Kuno.Sampling.Draw.interval, ``Kuno.Sampling.Draw.drop] do
+    unless recovery.contains rule do throwError "interval recovery lost {rule}"
   let tokenProof ← dependencies env ``Kuno.Tokens.compiled false
   for rule in [``Kuno.Tokens.tickets, ``Kuno.Tokens.valid, ``Kuno.Lang.Programs.Weighted.execute,
       ``Kuno.Schedule.Artifact.scratch_correct] do

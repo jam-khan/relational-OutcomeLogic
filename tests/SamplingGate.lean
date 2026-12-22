@@ -215,7 +215,7 @@ end Named
 
 namespace Fresh
 open RelOL
-open Kuno.Sampling.Examples (initial draws arguments die)
+open Kuno.Sampling.Examples (initial draws arguments die packed packed_cursors)
 
 -- A bad first bound costs no draws. A bad second bound preserves the
 -- first draw's count. The return statement cannot overwrite either fault.
@@ -240,9 +240,55 @@ kuno sampler spin (x : Word) given 4 returns Done() where
   while x = 0 do x := 0
   return Done()
 
-example : spin.law initial = 0 := by
+private theorem spin_zero : spin.law initial = 0 := by
   simp only [Program.law, spin, Cmd.block, Cmd.after_seq]
   rw [Cmd.after, Cmd.run_loop_stuck (by rfl) (by rfl), Weight.zero_bind]
+
+-- No choice of private representation makes divergence match a total run.
+example {A : Type} (out : Boundary A (Result 4) (Result 4)) :
+    ¬ out.Matches (spin.law initial) (die.law initial) := by
+  intro h
+  have eq := h.mass_eq
+  rw [spin_zero, Weight.mass_zero, Kuno.Sampling.Examples.die_law, Prob.mass_pushforward,
+    show Weight.mass (Kuno.uniform 6) = 1 from Kuno.uniform_prob (by decide)] at eq
+  exact zero_ne_one eq
+
+-- A completely empty exit relation still admits two diverging runs.
+example : (Boundary.related (fun _ _ : Result 4 => False)).Matches
+    (spin.law initial) (spin.law initial) := by
+  rw [spin_zero]
+  exact ⟨0, Weight.isSubprob_zero, (Weight.zero_bind _).symm, (Weight.zero_bind _).symm⟩
+
+-- The two source cursors differ for every pair of positive, packable bounds.
+example (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat)
+    (fit : a.toNat * b.toNat < 2 ^ 64) :
+    ¬ (Kuno.Sampling.Contract.counting (fun s => s = arguments a b)).Equivalent draws packed := by
+  intro h
+  have eq := h.map Result.cursor (arguments a b) rfl
+  change Prob.pushforward Result.cursor _ = Prob.pushforward Result.cursor _ at eq
+  obtain ⟨two, one⟩ := packed_cursors a b ha hb fit
+  rw [two, one] at eq
+  have impossible := congrFun eq 1
+  simp [Weight.pure_apply] at impossible
+
+-- If the product wraps to zero, packing introduces a visible fault even
+-- with unlimited fresh input. Independent positive draws always return a pair.
+example (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat)
+    (wrap : 2 ^ 64 ∣ a.toNat * b.toNat) :
+    ¬ (Kuno.Sampling.Contract.closed (fun s => s = arguments a b)).Equivalent draws packed := by
+  have fault : packed.law (arguments a b) = Weight.pure ⟨.fault .divideZero, #[], 0⟩ := by
+    simp only [Program.law, packed, Cmd.block, Cmd.done, Cmd.after_seq]
+    rw [Cmd.after_op, Cmd.after_invalid _ (by rfl) (by exact Nat.mod_eq_zero_of_dvd wrap),
+      Cmd.after_stopped _ _ (by rfl), Cmd.after_stopped _ _ (by rfl)]
+    rfl
+  intro h
+  have eq := h (arguments a b) rfl
+  change Prob.pushforward Result.closed _ = Prob.pushforward Result.closed _ at eq
+  rw [Kuno.Sampling.Examples.draws_law a b ha hb, fault, Prob.pushforward_pure,
+    Prob.pushforward_pushforward] at eq
+  have impossible := congrFun eq (.fault .divideZero, #[])
+  simp [Prob.pushforward, Weight.pure_apply, Kuno.Sampling.Examples.pair,
+    Kuno.Sampling.Examples.pairResult, Result.closed] at impossible
 
 -- Compare the same program with and without explicit exhaustion annotations.
 -- Both branches, the loop invariant, and the final reply use local rules.
@@ -307,17 +353,328 @@ example : die.law initial = withScratch.law initial := by
     · rintro _ _ ⟨i, rfl, rfl⟩
       simp only [Cmd.run, Cmd.interpret, Prob.sem_seq, Prob.sem_assign, Weight.pure_bind]
       exact Prob.Coupled.pure rfl
-  have law := proof.observe (p := die) (q := withScratch) (s := initial) (t := initial)
-    ⟨rfl, rfl⟩ id (fun _ _ h => h)
-  simpa only [Prob.pushforward, id_eq, Weight.bind_pure] using law
+  obtain ⟨_, cert⟩ := relates_iff_refines.mp proof
+  refine cert.observe (s := left) (t := right) (f := State.result) (g := State.result) ?_ ?_
+  · exact (Boundary.related (fun s t => s = left ∧ t = right)).row ⟨(left,right), rfl, rfl⟩
+  · intro xy
+    simp only [Boundary.related, Boundary.points, Prob.pushforward_pure, xy.property]
 
 end Fresh
+
+/-! A cut between two independent bit draws. One program already has x and
+the other already has y. Each must still draw the missing coordinate. -/
+
+namespace PrivateDraws
+open RelOL RelOL.Prob
+noncomputable section
+
+private abbrev Bit := Fin 2
+private def coin := Kuno.uniform 2
+private theorem fair : Weight.IsProbability coin := Kuno.uniform_prob (by decide)
+
+private def drawY (x : Bit) : Weight (Bit × Bit) := pushforward (fun y => (x,y)) coin
+private def drawX (y : Bit) : Weight (Bit × Bit) := pushforward (fun x => (x,y)) coin
+
+private def pending : Boundary Unit Bit Bit :=
+  ⟨fun _ => coin, fun _ => coin, fun _ => fair, fun _ => fair⟩
+
+private def output : Boundary (Bit × Bit) (Bit × Bit) (Bit × Bit) := .points id id
+
+-- Neither state is a point at the cut. Exchange the order of the two finite sums.
+example : Refines pending drawY drawX output (fun _ => Weight.bind coin drawY) := by
+  refine Refines.ofRows (fun x => ?_) (fun _ => ?_) (fun _ => ?_)
+  · rw [drawY, Weight.IsSubprob, mass_pushforward]
+    exact fair.isSubprob
+  · exact (Weight.bind_pure _).symm
+  · change Weight.bind coin drawX = Weight.bind (Weight.bind coin drawY) Weight.pure
+    rw [Weight.bind_pure]
+    exact Draw.move coin coin (fun y x => Weight.pure (x,y))
+
+-- Fix x. Every mixture of right states still draws x afresh. Its first
+-- coordinate cannot equal the left point mass, regardless of how y is chosen.
+private theorem noMix (x : Bit) (d : Weight Bit) (hd : Weight.IsProbability d) :
+    drawY x ≠ Weight.bind d drawX := by
+  intro h
+  have eq := congrArg (pushforward Prod.fst) h
+  have fixed : pushforward Prod.fst (drawY x) = Weight.pure x := by
+    rw [drawY, pushforward_pushforward, pushforward]
+    exact Weight.bind_const_of_isProbability _ fair (Weight.pure x)
+  have fresh (y : Bit) : pushforward Prod.fst (drawX y) = coin := by
+    rw [drawX, pushforward_pushforward, pushforward]
+    exact Weight.bind_pure _
+  simp only [fixed, pushforward_bind, fresh, Weight.bind_const_of_isProbability _ hd] at eq
+  have mismatch := congrFun eq (1 - x)
+  fin_cases x <;> norm_num [Weight.pure_apply, coin, Kuno.uniform] at mismatch
+  all_goals exact (ENNReal.inv_ne_zero.mpr (by simp)) mismatch.symm
+
+-- Neither point relations nor one-sided reconstruction can justify this cut.
+example (x y : Bit) : ¬ Coupled Eq (drawY x) (drawX y) := by
+  intro h
+  exact noMix x _ (Weight.isProbability_pure y)
+    ((coupled_eq_iff.mp h).trans (Weight.pure_bind y drawX).symm)
+
+example : ¬ ∃ (r : Bit → Weight Bit) (hr : ∀ x, Weight.IsProbability (r x))
+    (k : Bit → Weight (Bit × Bit)), Refines (.reconstruct r hr) drawY drawX output k := by
+  rintro ⟨r, hr, k, h⟩
+  apply noMix 0 _ (hr 0)
+  simpa only [Boundary.reconstruct, Weight.pure_bind] using (h.left 0).trans (h.right 0).symm
+
+-- An implementation may reveal an independent y that it drew earlier.
+private theorem drawY_prob (x : Bit) : Weight.IsProbability (drawY x) := by
+  rw [drawY, Weight.IsProbability, mass_pushforward]
+  exact fair
+
+example : Refines (.reconstruct drawY drawY_prob) drawY Weight.pure
+    (.reconstruct Weight.pure Weight.isProbability_pure) drawY := by
+  rw [Refines.reconstruct_iff _ _ (fun x => (drawY_prob x).isSubprob), quad_lifted_iff]
+  intro x
+  rfl
+
+-- The branch for one is unreachable here. Its two arms disagree even
+-- on their first coordinate. A split must not require its simulation.
+example :
+    Refines ((Boundary.points (id : Bit → Bit) id).mix
+      (fun _ : Unit => Weight.pure 0) (fun _ => Weight.isProbability_pure _))
+      drawY (fun x => if x = 0 then drawY x else drawX x)
+      output (fun _ => Weight.bind (Weight.pure 0) drawY) := by
+  apply Refines.ofCases (step := fun _ => drawY)
+  · exact fun _ a _ => (drawY_prob a).isSubprob
+  · intro _ a _
+    exact (Weight.pure_bind a drawY).trans (Weight.bind_pure _).symm
+  · intro _ a ha
+    rw [Algebra.Weighted.eq_of_mem_support_pure ha]
+    simp only [Boundary.points, output, Weight.pure_bind, id_eq, ↓reduceIte]
+    exact (Weight.bind_pure _).symm
+
+-- The optimized loop uses the saved bit as the next public answer, then
+-- refreshes the cache. Only the public bit decides whether to continue.
+private def cache := Boundary.reconstruct drawY drawY_prob
+private def fresh := loopSem (fun x : Bit => x = 0) (fun _ => coin)
+private def cached := loopSem (fun p : Bit × Bit => p.1 = 0) (fun p => drawY p.2)
+
+private theorem nextBit : Refines cache fresh cached cache fresh := by
+  apply Refines.loop (fun _ => fair.isSubprob)
+  · intro x u hu
+    rw [Algebra.Weighted.eq_of_mem_support_pure hu]
+  · intro x p hp
+    change p ∈ Weight.support (Weight.bind coin (fun y => Weight.pure (x,y))) at hp
+    rw [Weight.mem_support_bind_iff] at hp
+    obtain ⟨y, _, h⟩ := hp
+    rw [Algebra.Weighted.eq_of_mem_support_pure h]
+  · intro x _
+    exact (Weight.pure_bind x _).trans (Weight.bind_pure _).symm
+  · intro x _
+    change Weight.bind (drawY x) _ = Weight.bind coin drawY
+    rw [drawY, bind_pushforward]
+
+-- Mix over the initial public bit and expose the joint exit law with
+-- the cache still present. Neither step needs another loop invariant.
+example : Refines (cache.mix (fun _ : Unit => coin) (fun _ => fair)) fresh cached
+    (.points Prod.fst id) (fun _ => Weight.bind (Weight.bind coin fresh) drawY) := by
+  apply (nextBit.cases (fun _ : Unit => coin) (fun _ => fair)).change drawY drawY_prob
+  · intro x
+    change Weight.pure x = pushforward Prod.fst (drawY x)
+    rw [drawY, pushforward_pushforward, pushforward]
+    exact (Weight.bind_const_of_isProbability _ fair (Weight.pure x)).symm
+  · exact fun x => (Weight.bind_pure _).symm
+
+-- Copying x gives a fair second bit marginally, but fails conditional on x.
+example : ¬ ∃ k, Refines (.points id (fun x => (x,x))) drawY Weight.pure output k := by
+  rintro ⟨k, h⟩
+  have eq := (h.left 0).trans (h.right 0).symm
+  simp only [Boundary.points, id_eq, Weight.pure_bind] at eq
+  have mismatch := congrFun eq (0,1)
+  norm_num [drawY, pushforward, Weight.bind_apply, tsum_fintype, Fin.sum_univ_two,
+    Weight.pure_apply, coin, Kuno.uniform] at mismatch
+
+end
+end PrivateDraws
+
+/-! The same two local theorems under different callers. -/
+
+namespace Context
+open RelOL
+open RelOL.Prob hiding Cmd
+open Kuno.Sampling.Examples (collectPairs collectFused collect_closed dependent fused fused_closed)
+open Kuno.Sampling.Examples.Batch
+
+private def enabled : Test 4 collectPairs.shape := .neg (.eq v%0 (.lit 0))
+private def more : Test 4 collectPairs.shape :=
+  .both (.lt v%1 (.len i%0)) (.eq v%2 (.lit 1))
+
+private abbrev pairs : Code := Fusion.separate i%3 i%4 3 (.lit 4)
+private abbrev ranks : Code := Fusion.pack i%3 i%4 3 4
+private theorem pack : pairs ≃[live] ranks := by kuno_fuse
+
+-- A different second bound leaves its positivity as a local obligation.
+example : pairs ≃[live] Fusion.fuse i%3 i%4 i%5 i%6 3 5 (.lit 4) := by
+  kuno_fuse
+  intro _ _ _
+  exact of_decide_eq_true rfl
+
+-- A branch, a loop and a loop with a committed buffer and data-dependent stop.
+example : Cmd.branch enabled pairs (.op .skip) ≃[live]
+    Cmd.branch enabled ranks (.op .skip) := by kuno_context pack
+
+private def inc : Code := .op (.set i%1 (.add v%1 (.lit 1)))
+example : Cmd.loop more (pairs.seq inc) ≃[live] Cmd.loop more (ranks.seq inc) := by
+  kuno_context pack
+
+private def save : Code := .op (.store i%0 v%1 v%4)
+example : Cmd.loop more (pairs.seq (save.seq inc)) ≃[live]
+    Cmd.loop more (ranks.seq (save.seq inc)) := by kuno_context pack
+
+private def stop : Code :=
+  .branch (.eq v%4 (.lit 0)) (.op (.set i%2 (.lit 0))) (.op .skip)
+private def adaptive (draw : Code) :=
+  Cmd.branch enabled (.loop more (draw.seq (save.seq (inc.seq stop)))) (.op .skip)
+
+example : adaptive pairs ≃[live] adaptive ranks := by
+  unfold adaptive
+  kuno_context pack
+
+example (k : Nat) (hk : 0 < k) (fit : 3 * k < 2 ^ 4) :
+    adaptive reference ≃[live] adaptive (optimized k) := by
+  unfold adaptive
+  kuno_context (optimize k hk fit)
+
+-- Reuse dependent fusion in the single enabled branch without the outer loop.
+example : Cmd.branch enabled reference (.op .skip) ≃[live]
+    Cmd.branch enabled (optimized 5) (.op .skip) := by
+  kuno_context (optimize 5 (by decide) (by decide))
+
+-- A loop which does no stores preserves the caller's entire buffer.
+example (s t : State 4 collectPairs.shape)
+    (h : t ∈ Weight.support ((Cmd.loop more ranks).run s)) :
+    t.store.mem[0] = s.store.mem[0] :=
+  (Cmd.loop more ranks).stable (l := .buffer i%0) (by decide) s t h
+
+-- A caller may also preserve an arbitrary relation on an untouched
+-- private slot. The ordinary live view says nothing about this slot.
+example (P : Word 4 → Word 4 → Prop) :
+    Relates (fun s t => LiveEq live s t ∧ P s.store.slot[5] t.store.slot[5]) pairs ranks
+      (fun s t => LiveEq live s t ∧ P s.store.slot[5] t.store.slot[5]) :=
+  pack.protect (.slot i%5) (by decide) (by decide) P
+
+open scoped ENNReal
+
+-- Recovery with three ranks. One direct hit and one fallback ticket
+-- require a fallback probability of 1/5 to attain the target of 2/5.
+example (p : ℝ≥0∞) : 1 + p = 3 * (2 / 5) ↔ p = 1 / 5 := by
+  simpa using (Draw.fallback_iff (k := 3) (a := 1) (b := 1) (d := 2) (D := 5)
+    (by decide) (by decide) p)
+
+-- Two direct hits would exceed the target for every fallback.
+example (p : ℝ≥0∞) : 2 + p ≠ 3 * (1 / 2) := by
+  simpa using (Draw.fallback_iff (k := 3) (a := 2) (b := 1) (d := 1) (D := 2)
+    (by decide) (by decide) p)
+
+-- The tactic must leave an obligation if the product wraps or the rank escapes.
+example : True := by
+  fail_if_success
+    have invalid : reference ≃[live] optimized 6 := by kuno_fuse
+  fail_if_success
+    have invalid : reference ≃[insert i%5 live] optimized 5 := by kuno_fuse
+  trivial
+
+-- A read of the residual in the suffix invalidates the frame proof.
+private def leak : Code := .op (.store i%0 v%1 v%5)
+example : ¬ leak.liveIn live ⊆ live := by decide
+example : ¬ Fusion.Safe (leak.liveIn live) i%4 i%5 i%6 (.add v%3 (.lit 1) : Expr 4 _) :=
+  fun h => h.rank (by decide)
+
+-- The previous x matters at the first return. The previous rank only
+-- matters at the next visit. This demands a second backwards pass.
+private def carried : Code := .block [
+  .op (.set i%4 v%3), .op (.set i%3 v%5), .uniform i%5 (bound 2)]
+
+#guard i%5 ∉ carried.liveIn {i%4}
+#guard i%5 ∈ (Cmd.loop more carried).liveIn {i%4}
+
+-- Even a dead destination can fault on a zero bound. A checkpoint sees
+-- the value of its field before the draw overwrites that slot.
+#guard i%0 ∈ (Cmd.uniform (w := 4) (g := collectPairs.shape) i%3 v%0).liveIn ∅
+#guard i%3 ∈ (Cmd.word (w := 4) (g := collectPairs.shape) i%3 (.need "Save" [v%3])).liveIn ∅
+
+example : ¬ ((Cmd.uniform i%3 v%0 : Code) ≃[∅] Cmd.op .skip) := by
+  let s : State 4 collectPairs.shape := { store := Kuno.Sampling.Examples.initial }
+  intro edit
+  have eq := edit s s (.refl _ _)
+  rw [Cmd.run_invalid (by rfl) (by rfl)] at eq
+  have pair := (Coupled.pure_left_iff.mp eq).2 s (by
+    change s ∈ Weight.support (Weight.pure s)
+    simp)
+  have impossible : Control.fault .divideZero = (Control.running : Control 4) := pair.control
+  contradiction
+
+-- High halves distinguish 10 from 2 and 15 from 7. Only the middle
+-- rank needs another word. Each completed call retains the proposal.
+open Kuno.Sampling.Examples (recover)
+#guard (recover.lower (some "Empty")).run 64 [7,0] [] ==
+  some ⟨.done "Recovered" [7,0], #[], 0⟩
+#guard (recover.lower (some "Empty")).run 64 [7,1] [] ==
+  some ⟨.need "Empty" [], #[], 0⟩
+#guard (recover.lower (some "Empty")).run 64 [7,2] [] ==
+  some ⟨.done "Recovered" [7,1], #[], 0⟩
+
+-- Both closed laws lift to checked word programs under fresh input.
+example : (Kuno.Sampling.Contract.closed (fun _ => True)).freshOnly.Equivalent
+    (dependent.lower (some "Empty")).body (fused.lower (some "Empty")).body :=
+  fused_closed.lower (dependent.lower_ok (some "Empty")) (fused.lower_ok (some "Empty"))
+
+example : (Kuno.Sampling.Contract.closed (fun _ => True)).freshOnly.Equivalent
+    (collectPairs.lower (some "Empty")).body (collectFused.lower (some "Empty")).body :=
+  collect_closed.lower (collectPairs.lower_ok (some "Empty")) (collectFused.lower_ok (some "Empty"))
+
+-- Bin all pairs in lexicographic order, then checkpoints, then failures
+-- (including timeout, a wrong payload, a fault or an out-of-range pair).
+private def histogram {g : Shape} (entry : Entry 4 g) (len : Nat) : Array Nat :=
+  let ws := List.finRange 16
+  let tapes := (List.range len).foldl (fun ts _ =>
+    ts.flatMap fun t => ws.map fun u => u :: t) ([[]] : List (Tape 4))
+  tapes.foldl (fun counts tape =>
+    let index := match entry.run 64 [] tape with
+      | some ⟨.done "Pair" [x,y], _, _⟩ =>
+        let a := x.toNat
+        if a < 3 && y.toNat ≤ a then a * (a + 1) / 2 + y.toNat else 7
+      | some ⟨.need "Empty" [], _, _⟩ => 6
+      | _ => 7
+    counts.modify index (· + 1)) (Array.replicate 8 0)
+
+#guard histogram (dependent.lower (some "Empty")) 1 == #[0,0,0,0,0,0,16,0]
+#guard histogram (fused.lower (some "Empty")) 1 == #[5,2,2,1,1,1,4,0]
+#guard histogram (dependent.lower (some "Empty")) 2 == #[80,40,40,25,25,25,21,0]
+#guard histogram (fused.lower (some "Empty")) 2 == #[85,42,42,27,27,27,6,0]
+
+#guard (collectFused.lower (some "Empty")).run 96 [0] [] #[#[9,8]] ==
+  some ⟨.done "Count" [0], #[#[9,8]], 0⟩
+#guard (collectFused.lower (some "Empty")).run 96 [1] [1] #[#[9,8]] ==
+  some ⟨.done "Count" [1], #[#[0,8]], 1⟩
+
+end Context
 
 /-! Lowering chooses a finite execution policy explicitly. These checks use
 physical tape positions, including failed attempts. -/
 
 namespace Lowered
 open Kuno.Sampling.Examples (die draws conditional eager dependent shufflePrefix zeros)
+open Kuno.Sampling.Examples (arguments packed packed_closed)
+
+-- The packed proof survives lowering under fresh input on the original domain.
+example (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat)
+    (fit : a.toNat * b.toNat < 2 ^ 64) :
+    (Kuno.Sampling.Contract.closed (fun t => Lowering.trim t = arguments a b)).freshOnly.Equivalent
+      draws.lower.body packed.lower.body :=
+  (packed_closed a b ha hb fit).lower draws.lower_ok packed.lower_ok
+
+-- A short tape exposes the difference between the two checkpoints.
+#guard draws.lower.run 64 [2,3] [1] == some ⟨.need "Second" [0], #[], 1⟩
+#guard packed.lower.run 64 [2,3] [1] == some ⟨.done "Pair" [0,0], #[], 1⟩
+
+-- Equality with the word range already overflows the packed bound.
+#guard draws.lower.run 64 [2^32,2^32] [0,0] == some ⟨.done "Pair" [0,0], #[], 2⟩
+#guard packed.lower.run 64 [2^32,2^32] [0,0] == some ⟨.fault .divideZero, #[], 0⟩
+
 
 -- An open site requires a caller-supplied exit. A duplicate tag is invalid.
 #guard die.lower?.isNone

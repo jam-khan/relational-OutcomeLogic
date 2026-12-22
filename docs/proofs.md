@@ -30,6 +30,63 @@ Moving from accepted tickets to [finite weighted calls](../Kuno/Samplers/Weighte
 
 [`Rule.ofEquivalent`](../Kuno/Schedule.lean) exports the finite cases to the scheduler with the same input restrictions. A [pRelOL proof](logic.md) reaches this interface through `Proves.sound`. A scheduled implementation must still meet the compiler’s per-tape guarantee. The [checks](../tests/DerivationGate.lean) exercise both routes and reject word packing with a public cursor or an undersized buffer.
 
+## Choosing an invariant inside a sampler
+
+For [fresh input](language.md#when-one-side-already-holds-the-next-answer), choose the simplest description that still explains how each program will use its private state.
+
+| What the prefix establishes | Proof interface |
+|---|---|
+| A relation on pairs of concrete states | Use `Relates`. The theorem `relates_iff_refines` identifies this case with pairs of point masses. |
+| The distribution of the implementation state given the reference state | Use `Boundary.reconstruct`. The reference fixes the abstract transition, leaving one equation to prove. |
+| A distribution on each side given a shared index | Use `Refines` with both rows. Check the two equations at each legal index and compose with `Refines.seq`. |
+
+For example, consider two independent fair bits returned as $(x,y)$. Stop after one draw on each side. The first sampler knows $x$, the second knows $y$. For any fixed $x$, even a randomized choice of $y$ on the right leaves its next $x$ fair. This rules out one-sided reconstruction at this cut. Keeping both first draws private and uniform lets the proof exchange the order of the draws. The [Lean tests](../tests/SamplingGate.lean) prove both statements.
+
+[`Refines.exists_iff_quad`](../Kuno/Sampling/Refinement.lean) connects this method to pRelOL. A shared transition exists exactly when every common mixture of input rows becomes a common mixture of output rows. This characterization concerns these boundary assertions. It says nothing about finding an invariant automatically.
+
+### Reusing a local proof
+
+The [dependent pair](language.md#fusing-draws-when-the-second-bound-changes) is a useful test of locality. The surrounding program enables the loop conditionally, stores each pair in a buffer and stops on a sampled zero. It observes both the count and the entire buffer, including the unwritten suffix.
+
+```lean
+import Kuno.Sampling.Examples
+open Kuno.Sampling Kuno.Sampling.Examples
+
+example (k : Nat) (hk : 0 < k) (fit : 3 * k < 2 ^ 4) :
+    Batch.reference ≃[Batch.live] Batch.optimized k := by
+  kuno_fuse
+
+example : (Contract.closed (fun _ => True)).Equivalent collectPairs collectFused := by
+  apply Relates.closed (L := Batch.live)
+  have edit := Batch.optimize 5 (by decide) (by decide)
+  simp only [collectPairs, collectFused, Cmd.block]
+  kuno_context edit
+```
+
+`a ≃[L] b` requires agreement on control, all memory and the live slots in $L$ while the program is running. It establishes the same agreement on exit. The prefix can be randomized. Both sides must agree on each surrounding guard. `kuno_context` matches the local edit inside the two source trees and checks unchanged code using [backwards liveness](../Kuno/Sampling/Context.lean). Use `kuno_frame` for one unchanged fragment. `Relates.protect` carries a relation on an untouched slot or whole buffer.
+
+The [tests](../tests/SamplingGate.lean) check three ways a proof can go wrong. Writing the saved rank into the buffer exposes a private value. A zero bound faults even when its destination is dead. An assignment can feed the next loop iteration after appearing unused in the current one. The loop analysis therefore includes reads on the back edge.
+
+### Where the probability argument lives
+
+- [`Draw.factor` and `Draw.label_mass`](../Kuno/Sampling/Rules.lean) turn one preimage count into a private uniform offset and a public label law. The weighted table in `Examples.Table` includes a label of weight zero.
+- `Draw.residual` equates the direct and fallback masses with the target at every output. `Draw.fallback_iff` solves for a common fallback probability when the tail is nonempty. `Draw.recycle` proves that an ordinary redraw suffices for complete blocks of the same size. [Weighted recovery](language.md#recovering-a-weighted-answer-after-rejection) illustrates why a different fallback can be necessary.
+- [`Fusion.dependentOn`](../Kuno/Sampling/Fusion.lean) connects that calculation to the word operations. The second bound may depend on the first answer and other live inputs. It must remain positive at every reachable first answer and ignore the overwritten destination and both scratch slots. Use `kuno_fuse` on explicit commands or abbreviations. It handles independent packing and the bound $x+1$ automatically. Other dependent bounds leave a positivity goal.
+- Use `Refines.ofCases` when conditioning changes a private law. Only positive-weight cases need proofs. Use `Refines.change` to change the exit representation on both sides. `Refines.loop` requires the shared index to determine the guard on each row’s support. A cached-bit loop exercises all three ideas in the [sampling tests](../tests/SamplingGate.lean).
+
+The following counts separate reusable proofs from their applications. Each count includes the nonblank lines after `:= by` in the named declarations, excluding the statements. These are selected proof bodies, so they omit definitions and supporting lemmas.
+
+| Proof task | Declarations | Lines |
+|---|---|---:|
+| Draw calculation | `Draw.fuse`, `residual`, `blocks`, `recycle` | 47 |
+| Word arithmetic and state updates | `unpack`, `after_pack`, `after_spend`, `successor` | 70 |
+| Connect arithmetic to the draw rule | `Fusion.dependentOn` | 19 |
+| Close the standalone program | `fusedWith_closed` | 5 |
+| Instantiate and lift the edit into the loop | `Batch.optimize`, `collect_closed` | 5 |
+| Connect the compiler and instantiate the 64-bit example | `Contract.Equivalent.compiled`, `fused_compiled` | 12 |
+
+The [dependency check](../tests/DerivationGate.lean) verifies that the standalone and loop proofs both use the same local fusion theorem. Neither proof relies on the six-outcome calculation for the four-bit example. The main cost in this example is proving the effects of division and writes on the live state.
+
 ## Why this interface
 
 In the [four ticket comparisons](evaluation/proof-study.md), pRelOL saved three theorem lines across four rewrites. The equational prototype required another certificate language for almost the same local obligations. It remains in the benchmark. We also tested a loop in which the caller’s earlier replies determine how the sampler uses future randomness.
@@ -43,6 +100,8 @@ For instance, start with 14 tickets and ask for four choices. Twelve tickets suc
 **Both proofs establish a joint law.** At exit, the optimized state has the reference history and size distribution followed by a uniform private draw in that size. The private integer is uniform conditional on the entire public history. Projecting it away gives the same visible transcript for positive initial size. A finite request budget guarantees termination with probability one. For an unrestricted policy the equality compares exit subdistributions, allowing divergence.
 
 **Checking individual replies misses a bug.** Take a uniform integer below four and request two bits. Copying the first bit into the reservoir gives each reply the correct marginal. Correct recycling produces the ordered pair `(0, 1)` with positive probability. Copying makes it impossible. Lean proves both marginal equalities and separates the joint laws.
+
+The [integration test](../bench/proofs/ProofStudy.lean) uses `Refines.reconstructOn` to turn the relational loop proof into a refinement for any request policy. Each index records the history and a positive reservoir size. The loop invariant proves that every reachable exit still has positive size, so the proof never needs a uniform ticket in an empty range. This check is outside the timings below.
 
 ### What the two proofs cost
 

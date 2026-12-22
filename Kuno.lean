@@ -13,6 +13,9 @@ import Kuno.X64.Contracts
 Import Kuno.Rewrite for observable laws, Kuno.Logic for relational rules,
 Kuno.Compiler for per-tape compilation or Kuno.Schedule for checked schedules.
 Kuno.Sampling.Semantics interprets abstract draws under fresh input.
+Kuno.Sampling.Refinement relates fragments carrying private random state.
+Kuno.Sampling.Context checks which slots the surrounding program can read.
+Kuno.Sampling.Fusion proves local bounded-draw optimizations using Kuno.Sampling.Rules.
 Kuno.Sampling.Lowering turns them into checked word programs.
 Open scoped Kuno.Sampling for named sampler declarations. Kuno.Samplers
 collects the executable samplers. This import adds the applications,

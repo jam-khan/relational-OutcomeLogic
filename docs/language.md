@@ -144,6 +144,7 @@ The [proved examples](../Kuno/Sampling/Examples.lean) cover these cases.
 |---|---|
 | `die` | Each integer from 0 to 5 has probability $1/6$. |
 | `draws` | With positive 64-bit bounds $a,b$, every legal pair has probability $1/(ab)$ even if the product exceeds a word. |
+| `packed` | If $0 < ab < 2^{64}$, one draw below $ab$ gives the same pair law by quotient and remainder. |
 | `conditional` | Return `Skip` with probability $1/2$ or one of two `Pick` values with probability $1/4$ each. |
 | `dependent` | Draw $x$ below 3 and $y$ below $x+1$. Every legal pair has probability $1/(3(x+1))$. |
 | `shufflePrefix` | Starting with the entire array `[0,1,2]`, each permutation appears with probability $1/6$, after exactly two draws. |
@@ -169,6 +170,57 @@ example : conditional.expectedDraws initial = 3 / 2 := delay_cost.2.2.2
 `Contract.closed` retains control and memory. `Contract.counting` also retains the source draw count. Both programs terminate with probability one. The expected count falls from 2 to 1.5. A bounded draw may require several physical words, so a word saving requires a separate implementation proof.
 
 For a fragment inside a larger program, use `Relates` to couple states, including private slots used by the suffix. Its `seq`, `branch` and `loop` rules compose local proofs. The loop rule uses a synchronized invariant. Only at the end does `Relates.observe` project the coupled states to public results. The [sampling tests](../tests/SamplingGate.lean) use these rules to change checkpoint annotations inside a loop under fresh input.
+
+### When one side already holds the next answer
+
+Take bounds 2 and 3. After the first draw, `draws` knows only $x$. At the corresponding point, `packed` has drawn a rank $t$ below 6. Given $x=1$, the rank is uniform on $\{3,4,5\}$. The reference can draw a fresh $y$ below 3 while the replacement returns $t \bmod 3$. Fixing a particular $t$ too early would make that second answer deterministic.
+
+A [`Boundary`](../Kuno/Sampling/Refinement.lean) gives each side a probability distribution on its live state for every shared index. In the example the index is $x$. A proof of `Refines I p q O k` shows that running either fragment from its input distribution gives the same law as taking the shared step `k` and reconstructing that side's output. Only `k` may lose probability mass through divergence. `Refines.seq` composes steps with the same intermediate boundary.
+
+The [packing proof](../Kuno/Sampling/Examples.lean) first exposes the conditional rank, then verifies the division and closes the proof under the caller’s view. The result transfers to lowered code for fresh input.
+
+```lean
+import Kuno.Sampling.Examples
+open Kuno.Sampling Kuno.Sampling.Examples
+
+example : (Contract.closed (fun t => Lowering.trim t = arguments 2 3)).freshOnly.Equivalent
+    draws.lower.body packed.lower.body :=
+  (packed_closed 2 3 (by decide) (by decide) (by decide)).lower draws.lower_ok packed.lower_ok
+
+#guard draws.lower.run 64 [2,3] [1] == some ⟨.need "Second" [0], #[], 1⟩
+#guard packed.lower.run 64 [2,3] [1] == some ⟨.done "Pair" [0,0], #[], 1⟩
+```
+
+The short tape distinguishes the programs. A caller observing source draws can also tell them apart, since `packed_cursors` proves counts of two and one. The product bound matters even for positive inputs. With $a=b=2^{32}$, the low word of the product is zero and `packed` faults before reading input.
+
+### Fusing draws when the second bound changes
+
+In [`dependent`](../Kuno/Sampling/Examples.lean), $x$ is uniform below three and $y$ is uniform below $x+1$. A flat draw over the six legal pairs would give each pair probability $1/6$. The pair $(0,0)$ needs twice that much mass.
+
+The replacement `fused` draws a rank below 15 and divides by five. The quotient is $x$. Given any $x$, the remainder $r$ is uniform below five. For $m=x+1$, let $c=5-(5 \bmod m)$. If $r<c$, return $r\bmod m$ as the second answer. Otherwise draw below $m$ afresh.
+
+| $x$ | Direct ranks | Ranks needing another draw | Probability of each legal pair |
+|---|---|---|---|
+| 0 | 0–4 | none | $1/3$ |
+| 1 | 0–3 | 4 | $1/6$ |
+| 2 | 0–2 | 3, 4 | $1/9$ |
+
+In general `fusedWith_closed` requires $n,k>0$ and $nk<2^w$ for first bound $n$, factor $k$ and word width $w$. The reference and replacement share a frame with two private scratch slots. The [local proof](proofs.md#reusing-a-local-proof) also works when a loop saves each answer in a buffer and stops on $y=0$.
+
+**Finite input changes what the caller sees.** The [tests](../tests/SamplingGate.lean) enumerate every tape of one or two four-bit words after lowering. All runs either produce a legal pair or request more input.
+
+| Tape length | Tapes | `dependent` requests | `fused` requests |
+|---|---:|---:|---:|
+| 1 | 16 | 16 | 4 |
+| 2 | 256 | 21 | 6 |
+
+The [64-bit proof](../Kuno/Sampling.lean) gives each valid Kraken plan the finite behavior of the optimized program. With independent refill the completed calls have the reference distribution on control and memory. Timing and the distribution of cursors are separate questions.
+
+### Recovering a weighted answer after rejection
+
+Suppose a visible proposal leaves a private uniform rank below three. Recovery must select the first label with probability $2/5$. Divide 15 tickets into three consecutive blocks of five. Tickets 0–5 select the first label. The first and last blocks decide the answer immediately. In the middle block only one ticket selects the first label, so the fallback probability must be $1/5$. Repeating the original $2/5$ draw there would produce $7/15$ overall.
+
+[`recover`](../Kuno/Sampling/Examples.lean) checks both halves of the products with `mulWide` because 10 and 15 overflow a three-bit word. Its proof assumes the rank is uniform **given the proposal**. The caller must establish that property. The code only needs fresh input on the middle rank.
 
 ### Lowering to words
 
@@ -391,6 +443,7 @@ All ten kernels are [checked source entries](../Kuno/Samplers/Programs.lean). Th
 | [Sampler notation](../Kuno/Sampling/Notation.lean) | Generate named slots, buffers and a checked sampling program. |
 | [Sampling syntax](../Kuno/Sampling/Syntax.lean) | `Program` checks abstract draws and `Program.toEntry?` recovers the exact word fragment. |
 | [Fresh semantics](../Kuno/Sampling/Semantics.lean) | `Cmd.after` calculates a law under a continuation. `Relates` couples fragments. `Contract.Equivalent` compares observed laws. |
+| [Distributional refinement](../Kuno/Sampling/Refinement.lean) | `Refines` relates fragments that carry private randomness across a shared boundary. |
 | [Lowering](../Kuno/Sampling/Lowering.lean) | Turn `uniform` into a checked word entry and relate the two stores at every command boundary. |
 | [Syntax](../Kuno/Lang/Syntax.lean) | `Shape` fixes argument and slot counts, permissions and tag arities. `Entry` contains a `Stmt` and evidence of `Stmt.valid`. |
 | [Execution](../Kuno/Lang/Execution.lean) | `Exec` is the inductive relation. `exec_iff_runSteps`, `Exec.eventually`, `Exec.deterministic` and `Exec.consumes` connect it to evaluation and the consumed prefix. |
