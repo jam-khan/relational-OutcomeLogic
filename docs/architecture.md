@@ -21,7 +21,8 @@ When a replacement changes the buffer layout, use [Schedule.Call and Schedule.Ch
 
 | Import | Use it to |
 |---|---|
-| [`Kuno.Sampling.Syntax`](../Kuno/Sampling/Syntax.lean) | Express [bounded draws](language.md#sampling-programs) before choosing an algorithm and recover entries in the exact word fragment. |
+| [`Kuno.Sampling.Notation`](../Kuno/Sampling/Notation.lean) | Write [named samplers](language.md#sampling-programs) with `open scoped Kuno.Sampling`. |
+| [`Kuno.Sampling.Syntax`](../Kuno/Sampling/Syntax.lean) | Work directly with abstract draws and recover entries in the exact word fragment. |
 | [`Kuno.Lang.Syntax`](../Kuno/Lang/Syntax.lean) | Define entries and check slot initialization, buffer permissions and exit shapes. |
 | [`Kuno.Lang.Execution`](../Kuno/Lang/Execution.lean) | Run a program on a tape or prove a big-step execution and its effects. |
 | [`Kuno.Lang.Distributions`](../Kuno/Lang/Distributions.lean) | Interpret reads, relate finite input to refill and specify what a client observes. |

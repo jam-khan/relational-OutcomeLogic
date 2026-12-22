@@ -62,33 +62,74 @@ The checkpoint `Second(x)` preserves a committed choice. Its [second](../Kuno/Sa
 
 ## Sampling programs
 
-The [sampling syntax](../Kuno/Sampling/Syntax.lean) keeps both draws visible before choosing a retry algorithm. The example uses two argument slots and two destination slots. Its checkpoint fields record the value that an implementation must preserve on exhaustion.
+Import the [sampler notation](../Kuno/Sampling/Notation.lean) and open its scope. The following declaration describes the two draws in `separate`. It keeps both bounds visible and records which value to save if the second draw runs out of input.
 
 ```lean
-import Kuno.Sampling.Syntax
-open Kuno.Lang Kuno.Sampling
-open scoped Kuno.Lang.Slots
+import Kuno.Sampling.Notation
+open scoped Kuno.Sampling
 
-def pairShape : Shape :=
-  { slots := 4, args := 2, results := [("Pair", 2)]
-    requests := [("First", 0), ("Second", 1)] }
+kuno sampler pair (a b : Word) given 64
+  returns Pair(Word, Word)
+  requests First(), Second(Word)
+where
+  var x y
+  x ← uniform(a) or need First()
+  y ← uniform(b) or need Second(x)
+  return Pair(x, y)
 
-def pair : Program 64 pairShape where
-  body := .block [
-    .uniform i%2 v%0 (.need "First" []),
-    .uniform i%3 v%1 (.need "Second" [v%2]),
-    .done "Pair" [v%2, v%3]]
-  checked := rfl
-
+example : pair.slots.x.val = 2 := rfl
 #guard pair.toEntry?.isNone
 ```
 
-- `.uniform i%2 v%0` requests a value in $[0,n)$ where $n$ is the old value of slot 0. Use `(bound 6)` for a constant bound. It checks $0 < 6 < 2^w$ before conversion. Ordinary `.lit` expressions use modular word arithmetic. Use `.word i%2` for the whole word range.
-- The checker rejects literal zero and reads of uninitialized slots. A computed bound still needs a proof of positivity wherever the draw runs. For example, an empty table requires a guard or a precondition before drawing below its length.
-- A draw checks both the bound and the checkpoint in the incoming frame. If a destination also holds an input, an implementation must preserve its old value across retries. Omitting `.need` leaves the refill policy unspecified. An application error such as `.done "Invalid" []` uses a declared result tag.
-- `Program.ofEntry` embeds any existing entry exactly. The reverse projection `toEntry?` requires a checkpoint for each raw word and refuses every bounded draw. The example therefore has no executable projection. The new layer currently supplies syntax and static checks. Distribution semantics and algorithm selection for abstract draws remain open.
+Lean generates `pair.shape`, typed indices such as `pair.slots.x`, and `pair : Kuno.Sampling.Program 64 pair.shape`. The [existing checker](../Kuno/Sampling/Syntax.lean) validates the generated body. Use `#print pair` to see the constructors used in a proof.
 
-The [regression examples](../tests/SamplingGate.lean) illustrate two separate constraints. At four bits, two draws below 6 and 10 fit individually but a draw below 60 would overflow. In a shuffle, the changing prefix length and the values moved by a swap fit in four slots. The [executable shuffle](../Kuno/Samplers/Programs.lean) uses six, including its retry temporaries. These are source frame sizes. They say nothing about register pressure or runtime.
+### Loops and buffers
+
+The prefix length in a shuffle changes after each successful draw. The checkpoint must preserve its value before the decrement.
+
+```lean
+import Kuno.Sampling.Notation
+open scoped Kuno.Sampling
+
+kuno sampler shuffle (n : Word) (xs : RWBuffer) given 64
+  returns Complete(Word)
+  requests Prefix(Word)
+where
+  var j x y
+  while 1 < n do
+    j ← uniform(n) or need Prefix(n)
+    n := n - 1
+    x ← xs[n]
+    y ← xs[j]
+    xs[n] := y
+    xs[j] := x
+  return Complete(n)
+
+example : shuffle.shape.slots = 4 := rfl
+example : shuffle.buffers.xs.val = 0 := rfl
+```
+
+The caller must establish that `n` fits in the buffer. This declaration uses four scalar slots. The [executable shuffle](../Kuno/Samplers/Programs.lean) uses six, including its retry temporaries. These are source frame sizes, independent of register allocation.
+
+### Writing and checking a declaration
+
+| Form | Meaning |
+|---|---|
+| `given 64` | Choose a positive, literal word width. Numeric literals must fit. Arithmetic is modular and comparisons are unsigned. |
+| `(a b : Word)`, `var x y` | Arguments occupy the first slots in declaration order. Locals follow and require assignment on every path that reaches a read. |
+| `(xs : ROBuffer)`, `(ys : RWBuffer)` | Buffers have their own numbering. Both support `len(xs)` and `x ← xs[i]`. Only writable buffers accept `ys[i] := x`. |
+| `x ← uniform(n)`, `x ← word` | Draw below a positive word bound or request a full word. A literal bound must lie strictly between zero and $2^w$. Positivity of computed bounds remains a proof obligation. |
+| `or need Save(x)` | Check the tag and its fields in the incoming frame. Omission leaves the refill policy unspecified. |
+| `x := a + b` | Assign a word. Expressions also support subtraction, `&&&` and `>>>` with a literal shift below the word width. |
+| `x := ctz(a)`, `(x,y) := mulWide(a,b)`, `(x,y) := divRem(a,b)` | Count trailing zeros, compute high and low halves, or compute quotient and remainder. Paired outputs must be distinct. |
+| `if p then … else …`, `while p do …` | Indent each block. The else arm is optional. Tests use `=`, `!=`, `<`, `≤`, `>`, `≥`, `!` and `&&`. |
+| `return Invalid()` | Finish with a declared result, including from inside a loop. Every path that reaches the end must return. |
+
+### Executable boundary
+
+`Program.ofEntry` embeds any existing word entry exactly. The reverse projection `toEntry?` requires a checkpoint for each raw word and refuses bounded draws. For example, `pair` above has no executable projection. The [regression examples](../tests/SamplingGate.lean) prove that four named programs equal their hand-written representations and that a raw-word sampler projects exactly to the existing `Programs.geo` kernel.
+
+At four bits, two draws below 6 and 10 fit individually but a draw below 60 would overflow. The notation rejects out-of-range literals before word conversion. A proof about combining two draws must also account for their product and the caller's observations.
 
 ## Source language
 
@@ -272,6 +313,7 @@ All ten kernels are [checked source entries](../Kuno/Samplers/Programs.lean). Th
 
 | File | Main entry points |
 |---|---|
+| [Sampler notation](../Kuno/Sampling/Notation.lean) | Generate named slots, buffers and a checked sampling program. |
 | [Sampling syntax](../Kuno/Sampling/Syntax.lean) | `Program` checks abstract draws and `Program.toEntry?` recovers the exact word fragment. |
 | [Syntax](../Kuno/Lang/Syntax.lean) | `Shape` fixes argument and slot counts, permissions and tag arities. `Entry` contains a `Stmt` and evidence of `Stmt.valid`. |
 | [Execution](../Kuno/Lang/Execution.lean) | `Exec` is the inductive relation. `exec_iff_runSteps`, `Exec.eventually`, `Exec.deterministic` and `Exec.consumes` connect it to evaluation and the consumed prefix. |

@@ -23,6 +23,7 @@ def check_structure():
         "Kuno.Core": ("Kuno.Core",),
         "Kuno.Lang": ("Kuno.Core", "Kuno.Lang"),
         "Kuno.Sampling.Syntax": ("Kuno.Lang.Syntax",),
+        "Kuno.Sampling.Notation": ("Kuno.Sampling.Syntax",),
         "Kuno.Compiler": ("Kuno.Lang", "Kuno.Compiler"),
     }
 
@@ -59,7 +60,7 @@ def check_structure():
     excluded = {
         "Kuno.Core.Calculus": ("Kuno.Core.Probability", "Kuno.Core.Retry"),
         "Kuno.Lang.Distributions": backend,
-        "Kuno.Sampling.Syntax": (*backend, "Kuno.Core", "Kuno.Lang.Execution"),
+        "Kuno.Sampling.Notation": (*backend, "Kuno.Core", "Kuno.Lang.Execution"),
         "Kuno.Rewrite": (*backend, "Kuno.Logic", "Kuno.Completeness"),
         "Kuno.Logic": (*backend, "Kuno.Completeness"),
         "Kuno.Completeness": backend,
