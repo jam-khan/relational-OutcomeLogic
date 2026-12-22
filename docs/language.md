@@ -1,8 +1,8 @@
 # Sampling from a finite buffer
 
-A Kuno program is a deterministic word program with one operation that requests fresh input. Its [Lean syntax](../Kuno/Lang/Syntax.lean) supports a library of [executable samplers](../Kuno/Samplers/Programs.lean). A structural interpretation into pRelOL gives each program a distribution under either finite or fresh input. The [correspondence theorem](../Kuno/Lang/Distributions.lean) relates these distributions at every buffer size.
+Kuno has two levels of syntax. A [sampling program](#sampling-programs) can ask for a uniform integer below a bound. An [executable word program](../Kuno/Lang/Syntax.lean) spells out how to obtain it from a tape. The [existing samplers](../Kuno/Samplers/Programs.lean) use the word language. Their structural interpretation into pRelOL gives each program a distribution under either finite or fresh input. The [correspondence theorem](../Kuno/Lang/Distributions.lean) relates these distributions at every buffer size.
 
-The examples below use pseudocode for readability. Try the actual Lean entries with `lake env lean --stdin` after `lake build Kuno`.
+Try the Lean examples with `lake env lean --stdin` after `lake build Kuno`.
 
 ```lean
 import Kuno.Samplers.Programs
@@ -59,6 +59,36 @@ $$
 Since $y < b$, the rank splits back into exactly the pair $(x,y)$. Both trials test the same low word $s$. They retry at the same time and can use the same checkpoint. This is the arithmetic content of [batch_trial](../Kuno/Samplers/Primitives.lean). [Pair.rank_fused](../Kuno/Samplers/Integers.lean) lifts it to both programs for every tape. The proof covers all retries, the checkpoint, memory and the final cursor. The same file derives equality under both input policies.
 
 The checkpoint `Second(x)` preserves a committed choice. Its [second](../Kuno/Samplers/Programs.lean) restart entry takes the saved `x` and draws only `y`. Restarting both draws would break agreement with uninterrupted execution. A caller that abandons the request on exhaustion can discard the checkpoint.
+
+## Sampling programs
+
+The [sampling syntax](../Kuno/Sampling/Syntax.lean) keeps both draws visible before choosing a retry algorithm. The example uses two argument slots and two destination slots. Its checkpoint fields record the value that an implementation must preserve on exhaustion.
+
+```lean
+import Kuno.Sampling.Syntax
+open Kuno.Lang Kuno.Sampling
+open scoped Kuno.Lang.Slots
+
+def pairShape : Shape :=
+  { slots := 4, args := 2, results := [("Pair", 2)]
+    requests := [("First", 0), ("Second", 1)] }
+
+def pair : Program 64 pairShape where
+  body := .block [
+    .uniform i%2 v%0 (.need "First" []),
+    .uniform i%3 v%1 (.need "Second" [v%2]),
+    .done "Pair" [v%2, v%3]]
+  checked := rfl
+
+#guard pair.toEntry?.isNone
+```
+
+- `.uniform i%2 v%0` requests a value in $[0,n)$ where $n$ is the old value of slot 0. Use `(bound 6)` for a constant bound. It checks $0 < 6 < 2^w$ before conversion. Ordinary `.lit` expressions use modular word arithmetic. Use `.word i%2` for the whole word range.
+- The checker rejects literal zero and reads of uninitialized slots. A computed bound still needs a proof of positivity wherever the draw runs. For example, an empty table requires a guard or a precondition before drawing below its length.
+- A draw checks both the bound and the checkpoint in the incoming frame. If a destination also holds an input, an implementation must preserve its old value across retries. Omitting `.need` leaves the refill policy unspecified. An application error such as `.done "Invalid" []` uses a declared result tag.
+- `Program.ofEntry` embeds any existing entry exactly. The reverse projection `toEntry?` requires a checkpoint for each raw word and refuses every bounded draw. The example therefore has no executable projection. The new layer currently supplies syntax and static checks. Distribution semantics and algorithm selection for abstract draws remain open.
+
+The [regression examples](../tests/SamplingGate.lean) illustrate two separate constraints. At four bits, two draws below 6 and 10 fit individually but a draw below 60 would overflow. In a shuffle, the changing prefix length and the values moved by a swap fit in four slots. The [executable shuffle](../Kuno/Samplers/Programs.lean) uses six, including its retry temporaries. These are source frame sizes. They say nothing about register pressure or runtime.
 
 ## Source language
 
@@ -242,6 +272,7 @@ All ten kernels are [checked source entries](../Kuno/Samplers/Programs.lean). Th
 
 | File | Main entry points |
 |---|---|
+| [Sampling syntax](../Kuno/Sampling/Syntax.lean) | `Program` checks abstract draws and `Program.toEntry?` recovers the exact word fragment. |
 | [Syntax](../Kuno/Lang/Syntax.lean) | `Shape` fixes argument and slot counts, permissions and tag arities. `Entry` contains a `Stmt` and evidence of `Stmt.valid`. |
 | [Execution](../Kuno/Lang/Execution.lean) | `Exec` is the inductive relation. `exec_iff_runSteps`, `Exec.eventually`, `Exec.deterministic` and `Exec.consumes` connect it to evaluation and the consumed prefix. |
 | [Interpretation](../Kuno/Lang/Distributions.lean) | `interpret` produces a normalized pRelOL command. `Exec.tape_sem` gives a point weight at the final state. `tape_sem_iff` and `tape_diverges` give the converse and the divergent case. |
@@ -270,8 +301,9 @@ The [hand translations](../Kuno/X64/Contracts.lean) have smaller, specialized in
 
 ## Reproduce the checks
 
-Run `./scripts/check.sh` from the repository root. After a successful build, use `lake env lean --run tests/LanguageGate.lean` for the source checks alone.
+Run `./scripts/check.sh` from the repository root. After a successful build, use `lake env lean tests/SamplingGate.lean` for sampling syntax or `lake env lean --run tests/LanguageGate.lean` for executable source checks.
 
+- [SamplingGate](../tests/SamplingGate.lean) checks constant and dependent bounds, checkpoint fields, early exits, loops, frame errors and round trips through the word language.
 - [LanguageGate](../tests/LanguageGate.lean) checks all 273 four-bit tapes of lengths zero through two at bounds 3 and 3. It compares with [scan](../Kuno/Samplers/Primitives.lean), recovers the exhaustion counts in Section 1 and tests every split point for both separate draws and shuffling.
 - The same script checks 1,800 reservoir inputs and the 14 adaptive two-decision outcomes from [fourteen](../Kuno/Samplers/Recycling.lean). It exercises invalid syntax, buffer and arithmetic faults, empty tables, zero weights, bit exhaustion and early return.
 - [X64Gate](../tests/X64Gate.lean) checks the source interpreter and Kraken against the same independent mathematical answers for 154 tape calls and 2,316 reservoir calls. It also checks machine stack and memory behavior.

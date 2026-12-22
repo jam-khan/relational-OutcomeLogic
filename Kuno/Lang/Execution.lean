@@ -288,13 +288,6 @@ end Kuno.Lang
 namespace Kuno.Lang
 variable {w : Nat} {g : Shape} {c : Stmt w g} {e : Expr w g} {s t : State w g}
 
-/-- The dependency check is computed from the expression, never supplied by a caller. -/
-def inputs : Expr w g → List (Slot g)
-  | .lit _ | .len _ => []
-  | .slot x => [x]
-  | .shr e _ => inputs e
-  | .add a b | .sub a b | .mask a b => inputs a ++ inputs b
-
 theorem independent {x : Slot g} {v : Word w} {e : Expr w g} (h : x ∉ inputs e)
     (s : Store w g) : e.eval (s.put x v) = e.eval s := by
   induction e with

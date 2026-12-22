@@ -63,14 +63,28 @@ inductive Stmt (w : Nat) (g : Shape) where
 
 variable {w : Nat} {g : Shape}
 
-/-- Slots available after a normal fall-through. `none` means all paths exit. -/
-private abbrev Flow (g : Shape) := Option (List (Slot g))
+/-- The slots read by an expression. Buffer lengths are fixed for a call. -/
+def inputs : Expr w g → List (Slot g)
+  | .lit _ | .len _ => []
+  | .slot x => [x]
+  | .shr e _ => inputs e
+  | .add a b | .sub a b | .mask a b => inputs a ++ inputs b
 
-private def Expr.ready (xs : List (Slot g)) : Expr w g → Bool
+/-- Slots available after a normal fall-through. `none` means all paths exit. -/
+abbrev Flow (g : Shape) := Option (List (Slot g))
+
+/-- All slots read by this expression must already be initialized. -/
+def Expr.ready (xs : List (Slot g)) : Expr w g → Bool
   | .lit _ | .len _ => true
   | .slot x => xs.contains x
   | .add a b | .sub a b | .mask a b => a.ready xs && b.ready xs
   | .shr a _ => a.ready xs
+
+/-- The initialization check covers exactly the scalar dependencies used
+by the execution and scheduling proofs. -/
+theorem Expr.ready_iff (xs : List (Slot g)) (e : Expr w g) :
+    e.ready xs = true ↔ inputs e ⊆ xs := by
+  induction e <;> simp [ready, inputs, List.append_subset, *]
 
 private def Test.ready (xs : List (Slot g)) : Test w g → Bool
   | .eq a b | .lt a b => a.ready xs && b.ready xs
@@ -93,28 +107,50 @@ private def merge : Flow g → Flow g → Flow g
   | xs, none => xs
   | some xs, some ys => some (xs.filter ys.contains)
 
-private def Stmt.check (xs : List (Slot g)) : Stmt w g → Option (Flow g)
-  | .op a => a.check xs
-  | .read x tag es =>
-    if g.requests.lookup tag == some es.length && es.all (Expr.ready xs)
-    then some (some (x :: xs)) else none
-  | .seq c d => do
-    let some ys ← c.check xs | none
-    d.check ys
-  | .branch p c d => do
-    guard (p.ready xs)
-    return merge (← c.check xs) (← d.check xs)
-  | .loop p c => do
-    guard (p.ready xs)
-    let _ ← c.check xs
-    return some xs
+/-- Shared definite assignment analysis. The outer `none` rejects a program.
+An accepted command returns the slots available to its continuation, if any. -/
+abbrev Checker (g : Shape) := List (Slot g) → Option (Flow g)
+
+namespace Checker
+
+def op (a : Op w g) : Checker g := fun xs => a.check xs
+
+/-- A request can only save values available before writing its destination. -/
+def read (x : Slot g) (tag : String) (es : List (Expr w g)) : Checker g := fun xs =>
+  if g.requests.lookup tag == some es.length && es.all (Expr.ready xs)
+  then some (some (x :: xs)) else none
+
+def seq (c d : Checker g) : Checker g := fun xs => do
+  let some ys ← c xs | none
+  d ys
+
+def branch (p : Test w g) (c d : Checker g) : Checker g := fun xs => do
+  guard (p.ready xs)
+  return merge (← c xs) (← d xs)
+
+def loop (p : Test w g) (c : Checker g) : Checker g := fun xs => do
+  guard (p.ready xs)
+  let _ ← c xs
+  return some xs
 
 /-- Entry arguments occupy the first slots. Every reachable end must be an exit. -/
-def Stmt.valid (c : Stmt w g) : Bool :=
-  w > 0 && g.args ≤ g.slots &&
+def closed (check : Checker g) : Bool :=
+  g.args ≤ g.slots &&
     (g.results.map Prod.fst).eraseDups.length == g.results.length &&
     (g.requests.map Prod.fst).eraseDups.length == g.requests.length &&
-    c.check ((List.finRange g.slots).take g.args) == some none
+    check ((List.finRange g.slots).take g.args) == some none
+
+end Checker
+
+def Stmt.check : Stmt w g → Checker g
+  | .op a => Checker.op a
+  | .read x tag es => Checker.read x tag es
+  | .seq c d => Checker.seq c.check d.check
+  | .branch p c d => Checker.branch p c.check d.check
+  | .loop p c => Checker.loop p c.check
+
+/-- A word program must have positive width and pass the entry checks. -/
+def Stmt.valid (c : Stmt w g) : Bool := w > 0 && Checker.closed c.check
 
 structure Entry (w : Nat) (g : Shape) where
   body : Stmt w g
@@ -134,14 +170,14 @@ private theorem check_exits {xs : List (Slot g)} {ys : Flow g} {c : Stmt w g} {t
     (h : c.check xs = some ys) (ht : t = true → ys = none) : c.exits t := by
   induction c generalizing xs ys t with
   | op a =>
-    cases a <;> simp only [Stmt.check, Op.check] at h <;> simp only [Stmt.exits]
+    cases a <;> simp only [Stmt.check, Checker.op, Op.check] at h <;> simp only [Stmt.exits]
     all_goals grind
   | read x k es =>
-    simp only [Stmt.check] at h
+    simp only [Stmt.check, Checker.read] at h
     rw [Stmt.exits]
     split at h <;> simp_all <;> grind
   | seq a b ia ib =>
-    simp only [Stmt.check] at h
+    simp only [Stmt.check, Checker.seq] at h
     cases he : a.check xs with
     | none => simp [he] at h
     | some opt =>
@@ -150,7 +186,7 @@ private theorem check_exits {xs : List (Slot g)} {ys : Flow g} {c : Stmt w g} {t
       | some zs =>
         exact ⟨ia he (by simp), ib (xs := zs) (by simpa [he] using h) ht⟩
   | branch p a b ia ib =>
-    simp only [Stmt.check, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    simp only [Stmt.check, Checker.branch, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨_,_,u,ha,v,hb,hv⟩ := h
     change some (merge u v) = some ys at hv
     have both (eq : t = true) : u = none ∧ v = none := by
@@ -158,15 +194,15 @@ private theorem check_exits {xs : List (Slot g)} {ys : Flow g} {c : Stmt w g} {t
       cases u <;> cases v <;> simp [merge] at hh ⊢
     exact ⟨ia ha (fun h => (both h).1), ib hb (fun h => (both h).2)⟩
   | loop p a ia =>
-    simp only [Stmt.check, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    simp only [Stmt.check, Checker.loop, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨_,_,_,ha,hv⟩ := h
     change some (some xs) = some ys at hv
     exact ⟨by cases t <;> simp_all, ia ha (by simp)⟩
 
 theorem Entry.exits (e : Entry w g) : e.body.exits true := by
   have h := e.checked
-  simp only [Stmt.valid, Bool.and_eq_true, beq_iff_eq] at h
-  exact check_exits h.2 (fun _ => rfl)
+  simp only [Stmt.valid, Checker.closed, Bool.and_eq_true, beq_iff_eq] at h
+  exact check_exits h.2.2 (fun _ => rfl)
 
 namespace Slots
 

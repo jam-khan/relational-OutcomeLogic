@@ -2,6 +2,14 @@
 
 These names resolve after `import Kuno`. The [documentation check](../tests/DocGate.lean) checks the declaration and its source file in Lean.
 
+## Sampling syntax
+
+| Result | Guarantee |
+|---|---|
+| [`Kuno.Sampling.Cmd.check_uniform_iff`](../Kuno/Sampling/Syntax.lean) | Check the bound and every checkpoint field against the slots initialized before a draw. |
+| [`Kuno.Sampling.Cmd.check_ofStmt`](../Kuno/Sampling/Syntax.lean) | Preserve the static check of any word fragment, including rejected ones. |
+| [`Kuno.Sampling.Program.toEntry?_eq_some_iff`](../Kuno/Sampling/Syntax.lean) | Recover an executable entry exactly when the sampling program is its literal embedding. |
+
 ## Replacing one sampler with another
 
 | Result | What to use it for |

@@ -16,6 +16,7 @@ lake env lean tests/DerivationGate.lean
 python3 bench/proofs/run.py --check
 python3 bench/proofs/run.py --reservoir --check
 lake env lean tests/DocGate.lean
+lake env lean -DwarningAsError=true tests/SamplingGate.lean
 lake env lean --run tests/LanguageGate.lean
 lake env lean --run tests/X64Gate.lean
 lake env lean --run tests/ScheduleGate.lean
