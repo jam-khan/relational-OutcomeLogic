@@ -10,6 +10,20 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Cmd.check_ofStmt`](../Kuno/Sampling/Syntax.lean) | Preserve the static check of any word fragment, including rejected ones. |
 | [`Kuno.Sampling.Program.toEntry?_eq_some_iff`](../Kuno/Sampling/Syntax.lean) | Recover an executable entry exactly when the sampling program is its literal embedding. |
 
+## Fresh sampling laws
+
+| Result | Guarantee |
+|---|---|
+| [`Kuno.Sampling.Cmd.uniform_point`](../Kuno/Sampling/Semantics.lean) | Each legal successor of a live bounded draw has mass 1/n. |
+| [`Kuno.Sampling.Program.law_ofEntry`](../Kuno/Sampling/Semantics.lean) | Embedding a word entry preserves its full fresh law, including its cursor. |
+| [`Kuno.Sampling.Relates.loop`](../Kuno/Sampling/Semantics.lean) | Lift a body coupling through synchronized loops using an invariant. |
+| [`Kuno.Sampling.Relates.observe`](../Kuno/Sampling/Semantics.lean) | Relate public results across different local frames. |
+| [`Kuno.Sampling.Examples.draws_point`](../Kuno/Sampling/Examples.lean) | Give each legal pair probability 1/(ab) for arbitrary positive 64-bit bounds. |
+| [`Kuno.Sampling.Examples.delay_closed`](../Kuno/Sampling/Examples.lean) | Preserve the reply and memory when the second draw is delayed. |
+| [`Kuno.Sampling.Examples.delay_counting`](../Kuno/Sampling/Examples.lean) | Distinguish the same programs by observing the cursor. |
+| [`Kuno.Sampling.Examples.delay_cost`](../Kuno/Sampling/Examples.lean) | Prove termination with probability one and compare expected source draws. |
+| [`Kuno.Sampling.Examples.shuffle_permutation`](../Kuno/Sampling/Examples.lean) | Produce each permutation of the three-element input with probability 1/6. |
+
 ## Replacing one sampler with another
 
 | Result | What to use it for |

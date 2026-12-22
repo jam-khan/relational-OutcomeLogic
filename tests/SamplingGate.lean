@@ -1,7 +1,6 @@
-import Kuno.Sampling.Notation
-import Kuno.Samplers.Programs
+import Kuno.Sampling.Examples
 
-/-! Sampling syntax, frame checks and exact interoperability with word programs. -/
+/-! Named programs, fresh laws and exact interoperability with word programs. -/
 
 open Kuno.Lang Kuno.Sampling
 open scoped Kuno.Lang.Slots
@@ -131,6 +130,8 @@ equalities include slot numbering, test structure, and checkpoint fields. -/
 
 namespace Named
 
+open Kuno.Sampling.Examples (draws shufflePrefix zeros)
+
 kuno sampler dice given 4
   returns Pair(Word, Word)
 where
@@ -140,16 +141,6 @@ where
   return Pair(x, y)
 
 example : dice = pair := rfl
-
-/-- Two checkpointed draws with separate bounds. -/
-kuno sampler draws (a b : Word) given 64
-  returns Pair(Word, Word)
-  requests First(), Second(Word)
-where
-  var x y
-  x ← uniform(a) or need First()
-  y ← uniform(b) or need Second(x)
-  return Pair(x, y)
 
 example : draws = separate 64 := rfl
 example : draws.slots.x.val = 2 := rfl
@@ -168,37 +159,10 @@ where
 
 example : mixed = guarded := rfl
 
-kuno sampler shufflePrefix (n : Word) (xs : RWBuffer) given 64
-  returns Complete(Word)
-  requests Prefix(Word)
-where
-  var j x y
-  while 1 < n do
-    j ← uniform(n) or need Prefix(n)
-    n := n - 1
-    x ← xs[n]
-    y ← xs[j]
-    xs[n] := y
-    xs[j] := x
-  return Complete(n)
-
 example : shufflePrefix = shuffle := rfl
 example : shufflePrefix.buffers.xs.val = 0 := rfl
 
 -- The raw-word fragment connects directly to an existing executable kernel.
-kuno sampler zeros given 64
-  returns Sample(Word)
-  requests Zeros(Word)
-where
-  var total x
-  total := 0
-  x := 0
-  while x = 0 do
-    x ← word or need Zeros(total)
-    if x = 0 then total := total + 64
-  x := ctz(x)
-  return Sample(total + x)
-
 example : zeros.toEntry? = some Programs.geo := rfl
 #guard zeros.toEntry?.bind (·.run 32 [] [0,8]) == some ⟨.done "Sample" [67], #[], 2⟩
 #guard zeros.toEntry?.bind (·.run 32 [] [0,0]) == some ⟨.need "Zeros" [128], #[], 2⟩
@@ -246,6 +210,108 @@ example (uniform word len sampler : Nat) : uniform + word + len + sampler =
     uniform + word + len + sampler := rfl
 
 end Named
+
+/-! Fresh-input laws retain faults, missing mass and draw counts separately. -/
+
+namespace Fresh
+open RelOL
+open Kuno.Sampling.Examples (initial draws arguments die)
+
+-- A bad first bound costs no draws. A bad second bound preserves the
+-- first draw's count. The return statement cannot overwrite either fault.
+example : draws.law (arguments 0 3) = Weight.pure ⟨.fault .divideZero, #[], 0⟩ := by
+  simp only [Program.law, draws, Cmd.block, Cmd.done, Cmd.after_seq]
+  rw [Cmd.after_invalid _ (by rfl) (by rfl), Cmd.after_stopped _ _ (by rfl),
+    Cmd.after_stopped _ _ (by rfl)]
+  rfl
+
+example : draws.law (arguments 3 0) = Weight.pure ⟨.fault .divideZero, #[], 1⟩ := by
+  simp only [Program.law, draws, Cmd.block, Cmd.done, Cmd.after_seq]
+  rw [Cmd.after_uniform _ (n := 3) (by rfl) (by rfl) (by decide),
+    ← Weight.bind_const_of_isProbability _ (Kuno.uniform_prob (by decide : 0 < 3))
+      (Weight.pure _)]
+  apply congrArg (Weight.bind (Kuno.uniform 3))
+  funext i
+  rw [Cmd.after_invalid _ (by rfl) (by rfl), Cmd.after_stopped _ _ (by rfl)]
+  rfl
+
+-- Even a computation with a syntactically present return can diverge.
+kuno sampler spin (x : Word) given 4 returns Done() where
+  while x = 0 do x := 0
+  return Done()
+
+example : spin.law initial = 0 := by
+  simp only [Program.law, spin, Cmd.block, Cmd.after_seq]
+  rw [Cmd.after, Cmd.run_loop_stuck (by rfl) (by rfl), Weight.zero_bind]
+
+-- Compare the same program with and without explicit exhaustion annotations.
+-- Both branches, the loop invariant, and the final reply use local rules.
+private def repeated (annotate : Bool) : Program 4 sig where
+  body :=
+    let k := if annotate then OnEmpty.need "Save" [v%0] else .unspecified
+    .seq (.loop (.lt v%0 (.lit 3))
+      (.seq (.branch (.eq v%0 (.lit 0)) (.uniform i%1 (.lit 3) k) (.word i%1 k))
+        (.op (.set i%0 (.add v%0 (.lit 1))))))
+      (.done "Sample" [v%0])
+  checked := by cases annotate <;> rfl
+
+example : (Kuno.Sampling.Contract.counting (fun _ => True)).Equivalent
+    (repeated true) (repeated false) := by
+  refine Kuno.Sampling.Contract.Equivalent.ofRelates (R := Eq) (S := Eq)
+    (fun _ _ => rfl) ?_ (by rintro _ _ rfl; rfl)
+  unfold repeated
+  refine Relates.seq (S := Eq) ?_ (Relates.same _)
+  refine Relates.loop Eq (fun _ _ h => h) (by rintro _ _ rfl; rfl) ?_ (fun _ _ h _ => h)
+  refine Relates.seq (S := Eq) ?_ (Relates.op (by rintro _ _ rfl; rfl))
+  refine Relates.branch (by rintro _ _ ⟨rfl, _⟩; rfl) ?_ ?_
+  · apply Relates.uniform
+    · rintro _ _ ⟨⟨rfl, _⟩, _⟩
+      rfl
+    · rintro _ _ ⟨⟨rfl, _⟩, _⟩ _
+      exact ⟨by change 0 < (3 : Nat); decide, rfl⟩
+    · rintro _ _ ⟨⟨rfl, _⟩, _⟩ _ _ _
+      rfl
+    · exact fun _ _ h _ => h.1.1
+  · apply Relates.word
+    · rintro _ _ ⟨⟨rfl, _⟩, _⟩
+      rfl
+    · rintro _ _ ⟨⟨rfl, _⟩, _⟩ _ _
+      rfl
+    · exact fun _ _ h _ => h.1.1
+
+-- A different frame can add scratch space while exposing the same result.
+kuno sampler withScratch given 4 returns Face(Word) where
+  var x tmp
+  tmp ← uniform(6)
+  x := tmp
+  return Face(x)
+
+example : die.law initial = withScratch.law initial := by
+  let left : State 4 die.shape := { store := initial }
+  let right : State 4 withScratch.shape := { store := initial }
+  let agree := fun (s : State 4 die.shape) (t : State 4 withScratch.shape) =>
+    ∃ i, s = accept left die.slots.x i ∧ t = accept right withScratch.slots.tmp i
+  have proof : Relates (fun s t => s = left ∧ t = right) die.body withScratch.body
+      (fun s t => s.result = t.result) := by
+    simp only [die, withScratch, Cmd.block, Cmd.done]
+    refine Relates.seq (S := agree) ?_ ?_
+    · apply Relates.uniform
+      · rintro _ _ ⟨rfl, rfl⟩
+        rfl
+      · rintro _ _ ⟨rfl, rfl⟩ _
+        exact ⟨by decide, rfl⟩
+      · rintro _ _ ⟨rfl, rfl⟩ _ i _
+        exact ⟨i, rfl, rfl⟩
+      · rintro _ _ ⟨rfl, rfl⟩ h
+        contradiction
+    · rintro _ _ ⟨i, rfl, rfl⟩
+      simp only [Cmd.run, Cmd.interpret, Prob.sem_seq, Prob.sem_assign, Weight.pure_bind]
+      exact Prob.Coupled.pure rfl
+  have law := proof.observe (p := die) (q := withScratch) (s := initial) (t := initial)
+    ⟨rfl, rfl⟩ id (fun _ _ h => h)
+  simpa only [Prob.pushforward, id_eq, Weight.bind_pure] using law
+
+end Fresh
 
 /-! Check the user-facing diagnostics, including failures under control flow. -/
 
@@ -330,7 +396,7 @@ kuno sampler badShift (n : Word) given 8 returns Value(Word) where
 
 /-- error: the two destinations must be distinct -/
 #guard_msgs in
-kuno sampler alias (n : Word) given 8 returns Done() where
+kuno sampler aliasedOutputs (n : Word) given 8 returns Done() where
   (n, n) := mulWide(n, n)
   return Done()
 

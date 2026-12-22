@@ -24,6 +24,7 @@ def check_structure():
         "Kuno.Lang": ("Kuno.Core", "Kuno.Lang"),
         "Kuno.Sampling.Syntax": ("Kuno.Lang.Syntax",),
         "Kuno.Sampling.Notation": ("Kuno.Sampling.Syntax",),
+        "Kuno.Sampling.Semantics": ("Kuno.Sampling.Syntax", "Kuno.Lang.Distributions"),
         "Kuno.Compiler": ("Kuno.Lang", "Kuno.Compiler"),
     }
 
@@ -61,6 +62,8 @@ def check_structure():
         "Kuno.Core.Calculus": ("Kuno.Core.Probability", "Kuno.Core.Retry"),
         "Kuno.Lang.Distributions": backend,
         "Kuno.Sampling.Notation": (*backend, "Kuno.Core", "Kuno.Lang.Execution"),
+        "Kuno.Sampling.Semantics": (*backend, "Kuno.Samplers", "Kuno.Sampling.Notation"),
+        "Kuno.Sampling.Examples": (*backend, "Kuno.Applications", "Kuno.Completeness"),
         "Kuno.Rewrite": (*backend, "Kuno.Logic", "Kuno.Completeness"),
         "Kuno.Logic": (*backend, "Kuno.Completeness"),
         "Kuno.Completeness": backend,

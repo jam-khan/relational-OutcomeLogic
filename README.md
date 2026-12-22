@@ -30,7 +30,7 @@ The [test guide](docs/evaluation/README.md) lists the dependencies and checks fo
 
 | Goal | Start here |
 |---|---|
-| Write a sampler | [Named draws, loops and checkpoints](docs/language.md#sampling-programs) |
+| Write a sampler | [Named draws and loops](docs/language.md#sampling-programs) · [Fresh-input laws](docs/language.md#fresh-input-semantics) |
 | Review the research | [Worked example and reading plan](docs/guide.md) · [Evidence audit](docs/evaluation/audit.md) · [Roadmap](docs/roadmap.md) |
 | Understand the system | [Architecture](docs/architecture.md) · [Language](docs/language.md) · [Theorem guide](docs/theorems.md) |
 | Verify a rewrite | [Contracts](docs/contracts.md) · [Proof methods](docs/proofs.md) · [Relational rules](docs/logic.md) |

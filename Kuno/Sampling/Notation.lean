@@ -271,7 +271,8 @@ private def declareFrame (f : Frame) : CommandElabM Ident := do
     match mode with
     | .ro => `(.ro)
     | .rw => `(.rw)
-  elabCommand (← `(def $shape : Lang.Shape :=
+  -- Equal interfaces from two declarations must unify during rewriting.
+  elabCommand (← `(abbrev $shape : Lang.Shape :=
     { slots := $(quote f.slots.size), args := $(quote f.args), buffers := [$modes,*]
       results := $(quote f.results), requests := $(quote f.requests) }))
   for id in slots, i in [:slots.size] do

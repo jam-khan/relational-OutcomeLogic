@@ -125,9 +125,54 @@ The caller must establish that `n` fits in the buffer. This declaration uses fou
 | `if p then … else …`, `while p do …` | Indent each block. The else arm is optional. Tests use `=`, `!=`, `<`, `≤`, `>`, `≥`, `!` and `&&`. |
 | `return Invalid()` | Finish with a declared result, including from inside a loop. Every path that reaches the end must return. |
 
+### Fresh input semantics
+
+The [semantics](../Kuno/Sampling/Semantics.lean) gives each live draw independent randomness. If the bound evaluates to $n > 0$ in state $s$, the law of a bounded draw is
+
+$$
+\llbracket x \gets U(n) \rrbracket(s)
+= \frac{1}{n} \sum_{i=0}^{n-1} \delta_{\operatorname{accept}(s,x,i)}.
+$$
+
+`accept` writes the selected value and increments the source draw count once. A computed zero bound produces the same `divideZero` fault as the existing `below` entry, with the old count and memory intact. A program that needs an application-specific error can guard the draw and return a declared result instead.
+
+`Cmd.run` keeps the full state for the next command. Returns and faults stop all subsequent updates. Loops use the increasing limit of finite unfoldings. A diverging computation contributes missing mass. Faults remain visible outcomes. `Program.law` exposes the result of a complete call, starting at cursor zero. With unlimited refill, a live draw never takes its `or need` exit.
+
+The [proved examples](../Kuno/Sampling/Examples.lean) cover these cases.
+
+| Sampler | Fresh law |
+|---|---|
+| `die` | Each integer from 0 to 5 has probability $1/6$. |
+| `draws` | With positive 64-bit bounds $a,b$, every legal pair has probability $1/(ab)$ even if the product exceeds a word. |
+| `conditional` | Return `Skip` with probability $1/2$ or one of two `Pick` values with probability $1/4$ each. |
+| `dependent` | Draw $x$ below 3 and $y$ below $x+1$. Every legal pair has probability $1/(3(x+1))$. |
+| `shufflePrefix` | Starting with the entire array `[0,1,2]`, each permutation appears with probability $1/6$, after exactly two draws. |
+| `zeros` | The full result law agrees with the existing geometric word sampler. |
+
+### When does delaying a draw preserve the law?
+
+Both `eager` and `conditional` flip a fair binary choice. On zero they return `Skip`. Otherwise they return a second fair choice. The eager program draws twice on every call. The conditional one waits until the second value is needed.
+
+```lean
+import Kuno.Sampling.Examples
+open Kuno.Sampling Kuno.Sampling.Examples
+
+example : (Contract.closed (fun s => s = initial)).Equivalent eager conditional :=
+  delay_closed
+
+example : ¬ (Contract.counting (fun s => s = initial)).Equivalent eager conditional :=
+  delay_counting
+
+example : conditional.expectedDraws initial = 3 / 2 := delay_cost.2.2.2
+```
+
+`Contract.closed` retains control and memory. `Contract.counting` also retains the source draw count. Both programs terminate with probability one. The expected count falls from 2 to 1.5. A bounded draw may require several physical words, so a word saving requires a separate implementation proof.
+
+For a fragment inside a larger program, use `Relates` to couple states, including private slots used by the suffix. Its `seq`, `branch` and `loop` rules compose local proofs. The loop rule uses a synchronized invariant. Only at the end does `Relates.observe` project the coupled states to public results. The [sampling tests](../tests/SamplingGate.lean) use these rules to change checkpoint annotations inside a loop under fresh input.
+
 ### Executable boundary
 
-`Program.ofEntry` embeds any existing word entry exactly. The reverse projection `toEntry?` requires a checkpoint for each raw word and refuses bounded draws. For example, `pair` above has no executable projection. The [regression examples](../tests/SamplingGate.lean) prove that four named programs equal their hand-written representations and that a raw-word sampler projects exactly to the existing `Programs.geo` kernel.
+`Program.ofEntry` embeds any existing word entry exactly. Its fresh law agrees with `Lang.freshLaw`, including the exact word cursor. The reverse projection `toEntry?` requires a checkpoint for each raw word and refuses bounded draws. For example, `pair` above has a distribution but no executable projection. The [regression examples](../tests/SamplingGate.lean) prove that four named programs equal their hand-written representations and that a raw-word sampler projects exactly to the existing `Programs.geo` kernel. The bridge `Contract.freshOnly` excludes replay and finite buffers. Those policies can expose the order and number of reads or the checkpoint fields.
 
 At four bits, two draws below 6 and 10 fit individually but a draw below 60 would overflow. The notation rejects out-of-range literals before word conversion. A proof about combining two draws must also account for their product and the caller's observations.
 
@@ -315,6 +360,7 @@ All ten kernels are [checked source entries](../Kuno/Samplers/Programs.lean). Th
 |---|---|
 | [Sampler notation](../Kuno/Sampling/Notation.lean) | Generate named slots, buffers and a checked sampling program. |
 | [Sampling syntax](../Kuno/Sampling/Syntax.lean) | `Program` checks abstract draws and `Program.toEntry?` recovers the exact word fragment. |
+| [Fresh semantics](../Kuno/Sampling/Semantics.lean) | `Cmd.after` calculates a law under a continuation. `Relates` couples fragments. `Contract.Equivalent` compares observed laws. |
 | [Syntax](../Kuno/Lang/Syntax.lean) | `Shape` fixes argument and slot counts, permissions and tag arities. `Entry` contains a `Stmt` and evidence of `Stmt.valid`. |
 | [Execution](../Kuno/Lang/Execution.lean) | `Exec` is the inductive relation. `exec_iff_runSteps`, `Exec.eventually`, `Exec.deterministic` and `Exec.consumes` connect it to evaluation and the consumed prefix. |
 | [Interpretation](../Kuno/Lang/Distributions.lean) | `interpret` produces a normalized pRelOL command. `Exec.tape_sem` gives a point weight at the final state. `tape_sem_iff` and `tape_diverges` give the converse and the divergent case. |
@@ -345,7 +391,7 @@ The [hand translations](../Kuno/X64/Contracts.lean) have smaller, specialized in
 
 Run `./scripts/check.sh` from the repository root. After a successful build, use `lake env lean tests/SamplingGate.lean` for sampling syntax or `lake env lean --run tests/LanguageGate.lean` for executable source checks.
 
-- [SamplingGate](../tests/SamplingGate.lean) checks constant and dependent bounds, checkpoint fields, early exits, loops, frame errors and round trips through the word language.
+- [SamplingGate](../tests/SamplingGate.lean) checks bounds, checkpoints, early exits, frame errors, round trips through the word language, faults, divergence and relational loop proofs.
 - [LanguageGate](../tests/LanguageGate.lean) checks all 273 four-bit tapes of lengths zero through two at bounds 3 and 3. It compares with [scan](../Kuno/Samplers/Primitives.lean), recovers the exhaustion counts in Section 1 and tests every split point for both separate draws and shuffling.
 - The same script checks 1,800 reservoir inputs and the 14 adaptive two-decision outcomes from [fourteen](../Kuno/Samplers/Recycling.lean). It exercises invalid syntax, buffer and arithmetic faults, empty tables, zero weights, bit exhaustion and early return.
 - [X64Gate](../tests/X64Gate.lean) checks the source interpreter and Kraken against the same independent mathematical answers for 154 tape calls and 2,316 reservoir calls. It also checks machine stack and memory behavior.
