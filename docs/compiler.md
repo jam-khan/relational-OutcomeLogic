@@ -4,6 +4,8 @@
 
 [The proof guide](logic.md) combines this machine theorem with a distributional rewrite. [`modMultiply_compiled`](../Kuno/Samplers/Integers.lean) gives each scheduled multiply-high implementation the full result distribution of the original modulo sampler at every iid buffer length.
 
+For a sampler written with `uniform`, [lower it to a word entry](language.md#lowering-to-words) first. [`draws_compiled`](../Kuno/Sampling.lean) follows two independent draws through that step and the compiler. For any positive 64-bit bounds, the machine implements [`pairReply`](../Kuno/Sampling/Examples.lean) on each tape under the usual layout and input conditions. The limit of completed calls on independent tapes gives a uniform pair. A caller that restarts on exhaustion still needs a proof of its refill policy.
+
 For example, shuffling `[1,2,3]` on the one-word tape `[1]` commits a swap and runs out of input. The caller must see `Prefix(2)`, cursor 1 and array `[3,2,1]`. Restarting from the original array would lose a committed write.
 
 ```lean
@@ -45,6 +47,37 @@ The [instruction selection passes](evaluation/schedules.md#archived-comparisons)
 [Sampler analysis](evaluation/schedules.md#results) checks each candidate index before using it, including on rejected draws. It can drop the checks on both swaps in a paired shuffle. An inverse table loaded from a caller still needs a bounds check because the input signature does not relate the supplied total to the array length.
 
 The pair theorem assumes positive bounds whose product fits in one word. The two compiled pair samplers can use different layouts and workspaces. Their common result includes `PairStart` on exhaustion. The separate-draw algorithm can exhaust at a different cursor and needs a different theorem. See [the four-bit example](language.md).
+
+## Inspecting lowering overhead
+
+The [lowering pass](../Kuno/Sampling/Lowering.lean) reserves three private slots shared across draw sites. Under the default `Plan.fast`, copying an accepted value into a source slot takes two moves. The table counts static x86-64 instructions and workspace words for the same four routines as [CompilerGate](../tests/CompilerGate.lean). These counts measure code size and storage. Runtime also depends on the paths taken and the selected schedule.
+
+| Sampler | Handwritten word entry | Lowered entry | Frame words, handwritten → lowered |
+|---|---:|---:|---:|
+| Bounded integer | 51 | 53 | 8 → 8 |
+| Independent pair | 101 | 105 | 11 → 11 |
+| In-place shuffle | 103 | 105 | 12 → 13 |
+| Geometric | 42 | 42 | 4 → 7 |
+
+For a raw-word program such as `zeros`, `toEntry?` recovers the original four-word frame. To reproduce the counts, evaluate the following expressions. Each reports the instruction count and frame size for both entries.
+
+```lean
+import Kuno.Sampling
+open Kuno.Lang Kuno.Compiler Kuno.Sampling.Examples
+open scoped Kuno.Sampling
+
+kuno sampler inPlace (n : Word) given 64 returns Sample(Word) where
+  n ← uniform(n)
+  return Sample(n)
+
+def sizeOfCode {g : Shape} (e : Entry 64 g) : Nat × Nat :=
+  ((compile "sample" e).countP (· matches .instr _), frameWords e)
+
+#eval (sizeOfCode (Programs.below 64), sizeOfCode (inPlace.lower (some "Restart")))
+#eval (sizeOfCode (Programs.separate 64), sizeOfCode draws.lower)
+#eval (sizeOfCode (Programs.shuffle 64), sizeOfCode shufflePrefix.lower)
+#eval (sizeOfCode Programs.geo, sizeOfCode zeros.lower)
+```
 
 ## Calling from a System V x86-64 client
 

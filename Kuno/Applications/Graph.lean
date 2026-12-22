@@ -290,11 +290,7 @@ theorem compiled (n : ℕ) (edges : Finset Edge) (a : Method) (b : Data)
   let out := fun xs => (t xs).result
   refine ⟨out, fun xs => machine plan ⟨_, run xs, rfl⟩, ?_⟩
   have limit : freshLaw a.code.body (a.call count b).store = Database.decoded out := by
-    rw [fresh_eq_iSup _ _ (by rfl), Database.decoded]
-    apply iSup_congr
-    intro j
-    rw [finiteLaw_of_exec _ _ j out]
-    exact fun xs => ⟨t xs, run xs, rfl⟩
+    exact freshLaw_of_exec _ _ (by rfl) out fun xs => ⟨t xs, run xs, rfl⟩
   rw [← limit]
   exact Database.query_law (n := count) (b := b) (row := edgeAt n edges) a fit le size
     (Multiset.map (edgeAt n edges)) (fun _ _ _ => rfl)

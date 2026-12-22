@@ -34,7 +34,8 @@ def done (tag : String) (fields : List (Expr w g)) : Stmt w g :=
 private def again (body : Stmt w g) (reject : Test w g) : Stmt w g :=
   .seq body (.loop reject body)
 
-private def threshold (n : Expr w g) (tmp t : Slot g) : Stmt w g :=
+/-- Compute the rejection threshold as unsigned `(-n) % n` before any read. -/
+def threshold (n : Expr w g) (tmp t : Slot g) : Stmt w g :=
   .op (.divRem tmp t (.sub (.lit 0) n) n)
 
 /-- Read and retry with a precomputed threshold. The destination doubles as

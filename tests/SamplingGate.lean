@@ -195,7 +195,7 @@ example : arithmetic.buffers.dst.val = 1 := rfl
   some ⟨.done "Invalid" [], #[#[103], #[0]], 0⟩
 
 -- Draw inputs refer to the old destination, including when a refill is needed.
-kuno sampler overwrite (x : Word) given 8
+kuno sampler overwrite (x : Word) given 4
   returns Value(Word)
   requests Save(Word)
 where
@@ -312,6 +312,77 @@ example : die.law initial = withScratch.law initial := by
   simpa only [Prob.pushforward, id_eq, Weight.bind_pure] using law
 
 end Fresh
+
+/-! Lowering chooses a finite execution policy explicitly. These checks use
+physical tape positions, including failed attempts. -/
+
+namespace Lowered
+open Kuno.Sampling.Examples (die draws conditional eager dependent shufflePrefix zeros)
+
+-- An open site requires a caller-supplied exit. A duplicate tag is invalid.
+#guard die.lower?.isNone
+#guard (draws.lower? (some "First")).isNone
+#guard (die.lower (some "Empty")).run 64 [] [0,0] == some ⟨.need "Empty" [], #[], 2⟩
+#guard (die.lower (some "Empty")).run 64 [] [0,0,15] == some ⟨.done "Face" [5], #[], 3⟩
+#guard (dependent.lower (some "Empty")).run 64 [] [15,0,15] ==
+  some ⟨.done "Pair" [2,2], #[], 3⟩
+
+-- The two fresh-equivalent samplers can disagree on a short tape.
+#guard (eager.lower (some "Empty")).run 64 [] [0] == some ⟨.need "Empty" [], #[], 1⟩
+#guard (conditional.lower (some "Empty")).run 64 [] [0] == some ⟨.done "Skip" [], #[], 1⟩
+
+-- The destination is also the bound and a checkpoint field.
+#guard Named.overwrite.lower.run 64 [6] [0,0] == some ⟨.need "Save" [6], #[], 2⟩
+#guard Named.overwrite.lower.run 64 [6] [0,15] == some ⟨.done "Value" [5], #[], 2⟩
+#guard Named.overwrite.lower.run 64 [0] [] == some ⟨.fault .divideZero, #[], 0⟩
+#guard draws.lower.run 64 [3,0] [0,1] == some ⟨.fault .divideZero, #[], 2⟩
+#guard draws.lower.run 64 [3,3] [0,2^63,0] == some ⟨.need "Second" [1], #[], 3⟩
+
+-- All 16 bounds on all 273 tapes of length at most two, including zero.
+private def overwriteSpec (x : Word 4) (xs : Tape 4) : Result 4 :=
+  if x = 0 then ⟨.fault .divideZero, #[], 0⟩
+  else
+    let r := Kuno.scan x.toNat 0 xs
+    match r.1 with
+    | none => ⟨.need "Save" [x], #[], r.2⟩
+    | some i => ⟨.done "Value" [.ofNat 4 i], #[], r.2⟩
+
+#guard
+  let ws := List.finRange 16
+  let tapes : List (Tape 4) :=
+    [[]] ++ ws.map (fun x => [x]) ++ ws.flatMap (fun x => ws.map fun y => [x,y])
+  ws.all fun word =>
+    let n : Word 4 := .ofFin word
+    tapes.all fun xs => Named.overwrite.lower.run 64 [n] xs == some (overwriteSpec n xs)
+
+-- A retry and an accepted swap precede this incomplete shuffle.
+#guard shufflePrefix.lower.run 64 [3] [0,1] #[#[0,1,2]] ==
+  some ⟨.need "Prefix" [2], #[#[2,1,0]], 2⟩
+#guard shufflePrefix.lower.run 64 [3] [0,1,2] #[#[0,1,2]] ==
+  some ⟨.done "Complete" [1], #[#[1,2,0]], 3⟩
+
+-- The lifted law applies inside loops, with mutable memory and on raw words.
+open RelOL.Prob
+
+example (t : State 4 (Lowering.frame conditional.shape (some "Empty"))) :
+    ∃ r, Exec (conditional.lower (some "Empty")).body t r :=
+  Program.lower_total (conditional.lower_ok (some "Empty"))
+    (by simp [conditional, Cmd.LoopFree, Cmd.block, Cmd.done]) t
+
+example : pushforward Result.closed (freshLaw shufflePrefix.lower.body
+    (Lowering.extend Kuno.Sampling.Examples.three)) =
+    pushforward (Result.closed ∘ Kuno.Sampling.Examples.shuffled) (Kuno.Logic.flat _) := by
+  rw [Program.lower_closed shufflePrefix.lower_ok, Lowering.trim_extend,
+    Kuno.Sampling.Examples.shuffle_law, pushforward_pushforward]
+  rfl
+
+example (t : Store 64 (Lowering.frame zeros.shape none)) :
+    freshLaw zeros.lower.body t = freshLaw Programs.geo.body (Lowering.trim t) := by
+  rw [Program.lower_counting zeros.lower_ok (by simp [zeros, Cmd.OneWord, Cmd.block, Cmd.done]),
+    Kuno.Sampling.Examples.zeros_law]
+  rfl
+
+end Lowered
 
 /-! Check the user-facing diagnostics, including failures under control flow. -/
 

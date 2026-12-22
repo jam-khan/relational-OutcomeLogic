@@ -221,8 +221,7 @@ theorem equivalent {table : Multiset (ℕ × α)} (dense : table = snapshot n ro
 
 /-- Limit of decoded returns with fresh independent refill. Pending requests
 are excluded before taking the limit. No normalization on successes is used. -/
-noncomputable def decoded (out : Tape 64 → Result 64) : Weight (Result 64) :=
-  ⨆ j, Weight.restrict (pushforward out (iid (uniform M) j)) (fun r => r.control.needs = false)
+noncomputable abbrev decoded := completedLaw (w := 64)
 
 /-- Every chosen schedule has the same query law as the reference. Each finite
 tape has an exact Kraken return. Feeding the raw completed ID bags to the
@@ -242,10 +241,7 @@ theorem compiled {table : Multiset (ℕ × α)} (dense : table = snapshot n row)
   obtain ⟨_, out, runs, _⟩ := selected_compiled fit le extra plan
   refine ⟨chain, out, runs, ?_⟩
   have limit : freshLaw plan.entry.body q.store = decoded out := by
-    rw [fresh_eq_iSup _ _ (by rfl), decoded]
-    apply iSup_congr
-    intro j
-    rw [finiteLaw_of_exec _ _ j out]
+    apply freshLaw_of_exec _ _ (by rfl)
     intro xs
     obtain ⟨t, run, eq, _⟩ := runs xs
     exact ⟨t, (plan.same _ _).mp run, eq⟩

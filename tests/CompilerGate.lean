@@ -1,4 +1,5 @@
 import CompilerTests
+import Kuno.Sampling.Examples
 
 open CompilerTests
 open Kuno.Lang Kuno.Lang.Programs Kuno.Compiler
@@ -6,6 +7,41 @@ open Kraken.X64 Kraken.X64.Parser
 
 set_option maxHeartbeats 8000000
 set_option maxRecDepth 4000
+
+namespace Lowered
+open scoped Kuno.Sampling
+open Kuno.Sampling.Examples (shufflePrefix zeros)
+
+-- A rejected word must not overwrite the bound of its own retry.
+kuno sampler inPlace (n : Word) given 64 returns Sample(Word) where
+  n ← uniform(n)
+  return Sample(n)
+
+private def compareEntry {g h : Shape} (name : String) (actual : Entry 64 g)
+    (expected : Entry 64 h) (cases : List Trial) : IO Nat := do
+  let k := kernel ("lowered_" ++ name) actual cases
+  for c in cases do
+    let r ← IO.ofExcept ((checkCompiled k c).mapError fun s => s!"{name} {repr c}: {s}")
+    let ref := expected.run 512 (c.args.map UInt64.toBitVec)
+      (c.tape.map (fun x => x.toBitVec.toFin))
+      (c.buffers.map fun xs => (xs.map UInt64.toBitVec).toArray).toArray
+    unless ref == some r do
+      throw (IO.userError s!"{name} {repr c}: got {repr r}, expected {repr ref}")
+  return cases.length
+
+-- Compare the compiled DSL programs with independently written word entries.
+def check : IO Unit := do
+  let a ← compareEntry "bound" (inPlace.lower (some "Restart")) (below 64)
+    (draws [[0], [1], [6], [2^63+1], [top]])
+  let b ← compareEntry "pair" Kuno.Sampling.Examples.draws.lower (separate 64)
+    (draws [[0, 3], [3, 0], [6, 10], [3, 3], [top, top]])
+  let c ← compareEntry "shuffle" shufflePrefix.lower (shuffle 64)
+    ([0, 1, 3, 4, 5].flatMap fun n => tapes.map fun xs =>
+      {args := [n], tape := xs, buffers := [[0,1,2,3]]})
+  let d ← compareEntry "zeros" zeros.lower geo (draws [[]])
+  IO.println s!"Checked {a+b+c+d} lowered sampler calls in Kraken against four word entries"
+
+end Lowered
 
 def main (args : List String) : IO Unit := do
   if args == ["--choices"] then return ← samplerCatalog "choices" choices
@@ -46,6 +82,7 @@ def main (args : List String) : IO Unit := do
   unless names.eraseDups.length == names.length do throw (IO.userError "duplicate sampler name")
   IO.FS.writeFile ".lake/build/kuno-samplers.txt" (String.intercalate "\n" names ++ "\n")
   checkOptimizations
+  Lowered.check
   checkVector
   catalog (args == ["--all-plans"])
   let mut lines := #[]

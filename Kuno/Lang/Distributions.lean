@@ -419,6 +419,57 @@ private theorem fresh_no_request (c : Stmt w g) (s : State w g)
     exact (loopSem_support_invariant p.guard (sem (interpret .fresh a))
       (fun u => u.store.control.needs = false) (fun u hu _ => ha u hu) s hs t ht).1
 
+/-- Use a finite-tape implementation proof inside a larger fresh computation.
+The continuation sees private slots and the absolute cursor. Missing input
+defers that continuation until a longer tape completes the fragment. -/
+theorem fresh_bind_of_exec (c : Stmt w g) (s : State w g)
+    (live : s.store.control.needs = false) (f : Store w g → ℕ → Weight β)
+    (spec : Tape w → Weight β)
+    (run : ∀ xs, ∃ t, Exec c { s with tape := xs } t ∧
+      (if t.store.control.needs then 0 else f t.store t.cursor) = spec xs) :
+    Weight.bind (sem (interpret .fresh c) s) (fun t => f t.store t.cursor) =
+      ⨆ k, Weight.bind (iid (uniform (2 ^ w)) k) spec := by
+  let done : Post w g β := fun t => if t.store.control.needs then 0 else f t.store t.cursor
+  have hd : Discards done := by intro t ht; simp [done, ht]
+  let capped := fun (k : ℕ) (t : State w g) =>
+    if t.cursor ≤ s.cursor + k then done t else 0
+  have mono : Monotone capped := by
+    intro i j hij t
+    unfold capped
+    split
+    · rename_i h
+      rw [ite_eq_left (h.trans (Nat.add_le_add_left hij _))]
+    · exact zero_le
+  have full : done = ⨆ k, capped k := by
+    funext t
+    rw [iSup_apply]
+    apply le_antisymm
+    · exact le_iSup_of_le t.cursor (by simp [capped])
+    · exact iSup_le fun i => by unfold capped; split <;> simp
+  have avg (k : ℕ) : average (s.cursor + k) done = capped k := by
+    funext t
+    simp only [average, capped]
+    split
+    · exact Weight.bind_const_of_isProbability _
+        (iid_probability (uniform_prob (by positivity : 0 < 2 ^ w)) _) (done t)
+    · rfl
+  have eq : Weight.bind (sem (interpret .fresh c) s) (fun t => f t.store t.cursor) =
+      Weight.bind (sem (interpret .fresh c) s) done := by
+    apply Weight.bind_congr_on_support
+    intro t ht
+    simp only [done, fresh_no_request c s live t ht, Bool.false_eq_true, ↓reduceIte]
+  rw [eq, full, Weight.bind_iSup_right _ _ mono]
+  apply iSup_congr
+  intro k
+  have h := commutes (s.cursor + k) c β done hd s
+  rw [avg, after, average, ite_eq_left (Nat.le_add_right _ _), Nat.add_sub_cancel_left] at h
+  rw [h]
+  apply Weight.bind_congr_on_support
+  intro xs _
+  obtain ⟨t, ht, out⟩ := run xs
+  rw [after, ht.tape_sem, Weight.pure_bind]
+  exact out
+
 theorem fresh_never_needs (c : Stmt w g) (s : Store w g) (hs : s.control.needs = false)
     (r : Result w) (hr : r.control.needs = true) : freshLaw c s r = 0 := by
   by_contra h
@@ -445,6 +496,21 @@ theorem fresh_eq_iSup (c : Stmt w g) (s : Store w g) (hs : s.control.needs = fal
       split
       · exact le_rfl
       · exact zero_le
+
+/-- Limit of complete replies to independent tapes of increasing length.
+A pending checkpoint contributes no mass until the call completes. -/
+def completedLaw (out : Tape w → Result w) : Weight (Result w) :=
+  ⨆ k, Weight.restrict (pushforward out (iid (uniform (2 ^ w)) k))
+    (fun r => r.control.needs = false)
+
+/-- A finite-tape specification for every input also determines the fresh
+law, including cursor cost, without conditioning on successful returns. -/
+theorem freshLaw_of_exec (c : Stmt w g) (s : Store w g) (live : s.control.needs = false)
+    (out : Tape w → Result w)
+    (run : ∀ xs, ∃ t, Exec c { store := s, tape := xs } t ∧ t.result = out xs) :
+    freshLaw c s = completedLaw out := by
+  rw [fresh_eq_iSup _ _ live, completedLaw]
+  exact iSup_congr fun k => by rw [finiteLaw_of_exec c s k out run]
 
 end
 /-!

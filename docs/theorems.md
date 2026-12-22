@@ -24,6 +24,21 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Examples.delay_cost`](../Kuno/Sampling/Examples.lean) | Prove termination with probability one and compare expected source draws. |
 | [`Kuno.Sampling.Examples.shuffle_permutation`](../Kuno/Sampling/Examples.lean) | Produce each permutation of the three-element input with probability 1/6. |
 
+## From bounded draws to assembly
+
+| Result | Guarantee |
+|---|---|
+| [`Kuno.Lang.fresh_bind_of_exec`](../Kuno/Lang/Distributions.lean) | Pass a finite implementation's private store and physical cursor to a fresh continuation. |
+| [`Kuno.Sampling.Lowering.bounded_exec`](../Kuno/Sampling/Lowering.lean) | Match the mathematical scan on every finite tape, including checkpoints and rejected words. |
+| [`Kuno.Sampling.Lowering.bounded_words`](../Kuno/Sampling/Lowering.lean) | Compute the exact expected physical word count for one positive draw. |
+| [`Kuno.Sampling.Program.lower_total`](../Kuno/Sampling/Lowering.lean) | Terminate on every finite tape when only lowering introduces loops. |
+| [`Kuno.Sampling.Program.lower_closed`](../Kuno/Sampling/Lowering.lean) | Preserve the fresh law of returns, faults and memory through lowering. |
+| [`Kuno.Sampling.Program.lower_counting`](../Kuno/Sampling/Lowering.lean) | Preserve the counter as well when all positive bounds divide the word range. |
+| [`Kuno.Sampling.Contract.Equivalent.lower`](../Kuno/Sampling/Lowering.lean) | Carry a closed equivalence proof over to both lowered programs. |
+| [`Kuno.Sampling.Examples.delay_improves`](../Kuno/Sampling/Examples.lean) | Certify an expected saving of half a physical word per fresh call. |
+| [`Kuno.Sampling.Program.compiled`](../Kuno/Sampling.lean) | Combine a finite-tape specification with Kraken decoding and the abstract fresh law. |
+| [`Kuno.Sampling.Examples.draws_compiled`](../Kuno/Sampling.lean) | Implement both scans exactly on every tape and return a uniform pair under independent refill. |
+
 ## Replacing one sampler with another
 
 | Result | What to use it for |

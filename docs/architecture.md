@@ -24,7 +24,9 @@ When a replacement changes the buffer layout, use [Schedule.Call and Schedule.Ch
 | [`Kuno.Sampling.Notation`](../Kuno/Sampling/Notation.lean) | Write [named samplers](language.md#sampling-programs) with `open scoped Kuno.Sampling`. |
 | [`Kuno.Sampling.Syntax`](../Kuno/Sampling/Syntax.lean) | Work directly with abstract draws and recover entries in the exact word fragment. |
 | [`Kuno.Sampling.Semantics`](../Kuno/Sampling/Semantics.lean) | Interpret fresh draws, relate fragments and specify which results a caller sees. |
+| [`Kuno.Sampling.Lowering`](../Kuno/Sampling/Lowering.lean) | Replace bounded draws with checked retry loops and prove the resulting word law. |
 | [`Kuno.Sampling.Examples`](../Kuno/Sampling/Examples.lean) | Follow exact probability proofs and see when delaying a draw is observable. |
+| [`Kuno.Sampling`](../Kuno/Sampling.lean) | Connect the sampler, finite replies and the Kraken x86-64 contract for every compiler plan. |
 | [`Kuno.Lang.Syntax`](../Kuno/Lang/Syntax.lean) | Define entries and check slot initialization, buffer permissions and exit shapes. |
 | [`Kuno.Lang.Execution`](../Kuno/Lang/Execution.lean) | Run a program on a tape or prove a big-step execution and its effects. |
 | [`Kuno.Lang.Distributions`](../Kuno/Lang/Distributions.lean) | Interpret reads, relate finite input to refill and specify what a client observes. |

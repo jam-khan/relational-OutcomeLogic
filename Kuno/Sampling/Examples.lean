@@ -1,7 +1,5 @@
 import Kuno.Sampling.Notation
-import Kuno.Sampling.Semantics
-import Kuno.Samplers.Programs
-import Kuno.Rewrite
+import Kuno.Sampling.Lowering
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.FinCases
 
@@ -375,6 +373,147 @@ geometric sampler, including the number of whole zero words consumed. -/
 theorem zeros_law (s : Store 64 zeros.shape) :
     zeros.law s = freshLaw Programs.geo.body s :=
   Program.law_of_projection (e := Programs.geo) rfl s
+
+/-! ## The complete finite-tape interface for independent draws -/
+
+open Lowering
+open scoped Kuno.Lang.Slots
+
+/-- Two scans on the same tape. The second starts at the unread suffix
+and saves the accepted first value if it runs out of input. -/
+def pairReply (a b : Word 64) (xs : Tape 64) : Result 64 :=
+  let first := scan a.toNat 0 xs
+  match first.1 with
+  | none => ⟨.need "First" [], #[], first.2⟩
+  | some i =>
+    let second := scan b.toNat first.2 (xs.drop first.2)
+    match second.1 with
+    | none => ⟨.need "Second" [.ofNat 64 i], #[], second.2⟩
+    | some j => ⟨.done "Pair" [.ofNat 64 i, .ofNat 64 j], #[], second.2⟩
+
+/-- The two lowered draws implement the scanner, including checkpoints,
+rejected words and the exact boundary between the two draws. -/
+theorem draws_exec (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat) (xs : Tape 64) :
+    ∃ r, Exec draws.lower.body { store := extend (arguments a b), tape := xs } r ∧
+      r.result = pairReply a b xs := by
+  let t : State 64 (frame draws.shape none) := { store := extend (arguments a b), tape := xs }
+  let finish : Op 64 (frame draws.shape none) := .ret "Pair" [v%2, v%3]
+  let suffix : Stmt 64 (frame draws.shape none) :=
+    .seq (bounded draws.slots.y v%1 "Second" [v%2]) (.op finish)
+  change ∃ r, Exec (.seq (bounded draws.slots.x v%0 "First" []) suffix) t r ∧ _
+  have init : trim t.store = arguments a b := trim_extend _
+  obtain ⟨u, first, left, count⟩ := bounded_exec (t := t) (e := v%0)
+    draws.slots.x "First" [] rfl (by rw [init]; rfl) ha
+  change u.cursor = (scan a.toNat 0 xs).2 at count
+  rw [init] at left
+  have rest : u.tape = xs.drop (scan a.toNat 0 xs).2 := by
+    obtain ⟨used, tape, length⟩ := first.consumes
+    change xs = used ++ u.tape at tape
+    change u.cursor = 0 + used.length at length
+    rw [← count, length, tape]
+    simp
+  dsimp only [pairReply]
+  dsimp only [t] at left
+  cases h : (scan a.toNat 0 xs).1 with
+  | none =>
+    rw [h] at left
+    have inactive : u.active = false := by
+      change ((trim u.store).control == .running) = false
+      rw [left]
+      rfl
+    have stop : Exec suffix u u :=
+      tape_sem_iff.mp (by rw [sem_stopped .tape _ _ inactive]; simp [Weight.pure_apply])
+    refine ⟨u, .seq first stop, ?_⟩
+    change Result.mk (trim u.store).control (trim u.store).mem.toArray u.cursor = _
+    rw [left, count]
+    rfl
+  | some i =>
+    rw [h] at left
+    have live : u.store.control = .running := by
+      change (trim u.store).control = .running
+      rw [left]
+      rfl
+    obtain ⟨v, second, right, words⟩ := bounded_exec (t := u) (e := v%1)
+      draws.slots.y "Second" [v%2] live (by rw [left]; rfl) hb
+    rw [left, count, rest] at right
+    rw [count, rest] at words
+    refine ⟨_, .seq first (.seq second (.op finish _)), ?_⟩
+    have endView : (v.perform finish).result =
+        let s := trim v.store
+        ⟨if s.control == .running then .done "Pair" [s.slot[2], s.slot[3]] else s.control,
+         s.mem.toArray, v.cursor⟩ := by
+      by_cases run : v.store.control = .running
+      · simp only [State.perform, State.active, finish, State.result, trim, beq_iff_eq, run,
+          ↓reduceIte, Op.eval, List.map_cons, List.map_nil, Expr.eval, Vector.getElem_ofFn]
+        rfl
+      · simp [State.perform, State.active, State.result, trim, run]
+    rw [endView, right, words]
+    dsimp only
+    cases (scan b.toNat (scan a.toNat 0 xs).2 (xs.drop (scan a.toNat 0 xs).2)).1 <;> rfl
+
+/-! ## Costs after lowering
+
+All three examples choose a nullary exhaustion exit. Their probability
+and cost theorems use independent fresh words. Finite callers can instead
+inspect the exact checkpoint, partial writes and cursor.
+-/
+
+/-- Six faces do not divide the sixteen possible words. Twelve words
+accept immediately and four retry, giving a mean of 4/3 physical reads. -/
+theorem die_words :
+    exitWords (freshLaw (die.lower (some "Empty")).body (Lowering.extend initial)) = 4 / 3 := by
+  let t : State 4 (Lowering.frame die.shape (some "Empty")) :=
+    { store := Lowering.extend initial }
+  let e : Expr 4 die.shape := bound 6
+  let finish : Stmt 4 (Lowering.frame die.shape (some "Empty")) :=
+    .op (.ret "Face" [.slot ⟨0, by decide⟩])
+  change exitWords (freshLaw (.seq (Lowering.bounded die.slots.x e "Empty" []) finish) t.store) = _
+  rw [exitWords, freshLaw, Weight.expectation_pushforward, Lang.interpret, sem_seq,
+    Weight.expectation_bind]
+  have final (u : State 4 (Lowering.frame die.shape (some "Empty"))) :
+      Weight.expectation (sem (Lang.interpret .fresh finish) u) (fun r => r.result.cursor) =
+        ↑u.cursor := by
+    simp only [finish, Lang.interpret, sem_assign, Weight.expectation_pure, State.perform]
+    split <;> rfl
+  simp only [final]
+  exact (Lowering.bounded_words (t := t) (e := e) (n := 6) die.slots.x "Empty" []
+    rfl rfl (by decide) rfl).trans (by
+      apply (ENNReal.div_eq_div_iff (by norm_num) (by simp) (by norm_num) (by simp)).mpr
+      norm_num)
+
+/-- The two lowered programs retain the exact costs of their source
+programs because neither binary choice can reject a word. -/
+theorem delay_words (t : Store 4 (Lowering.frame eager.shape (some "Empty")))
+    (start : Lowering.trim t = initial) :
+    exitWords (freshLaw (eager.lower (some "Empty")).body t) = 2 ∧
+    exitWords (freshLaw (conditional.lower (some "Empty")).body t) = 3 / 2 := by
+  have a : eager.body.OneWord := by
+    simp [eager, Cmd.OneWord, Cmd.block, Cmd.done, bound, Expr.eval]
+  have b : conditional.body.OneWord := by
+    simp [conditional, Cmd.OneWord, Cmd.block, Cmd.done, bound, Expr.eval]
+  rw [Program.lower_counting (eager.lower_ok (some "Empty")) a,
+    Program.lower_counting (conditional.lower_ok (some "Empty")) b, start]
+  exact delay_cost.2.2
+
+/-- Under the same observation as `delay_closed`, the existing word-level
+optimization judgment certifies half a word saved per call in expectation. -/
+theorem delay_improves :
+    Logic.Improves (Sampling.Contract.closed (fun t => Lowering.trim t = initial)).freshOnly
+      (eager.lower (some "Empty")).body (conditional.lower (some "Empty")).body (1 / 2) := by
+  refine ⟨delay_closed.lower (eager.lower_ok (some "Empty"))
+    (conditional.lower_ok (some "Empty")), ?_, ?_, ?_⟩
+  all_goals
+    intro t u ht
+    cases u <;> first | exact False.elim ht | simp only [Supply.law]
+  · rw [Weight.IsProbability, ← mass_pushforward Result.closed, Program.lower_closed
+      (eager.lower_ok (some "Empty")), mass_pushforward, show Lowering.trim t = initial from ht]
+    exact delay_cost.1
+  · rw [(delay_words t ht).1]
+    simp
+  · rw [(delay_words t ht).1, (delay_words t ht).2, ← ENNReal.add_div]
+    exact le_of_eq (by
+      rw [show (3 : ℝ≥0∞) + 1 = 2 * 2 by norm_num,
+        ENNReal.mul_div_cancel_right (by norm_num) (by simp)])
 
 end
 end Kuno.Sampling.Examples
