@@ -16,6 +16,7 @@ Kuno.Sampling.Semantics interprets abstract draws under fresh input.
 Kuno.Sampling.Refinement relates fragments carrying private random state.
 Kuno.Sampling.Context checks which slots the surrounding program can read.
 Kuno.Sampling.Fusion proves local bounded-draw optimizations using Kuno.Sampling.Rules.
+Kuno.Sampling.Schedule generates and certifies local edits under fresh input.
 Kuno.Sampling.Loops proves private retries and grouping of guarded iterations.
 Kuno.Sampling.Cost carries word charges and amortized savings across boundaries.
 Kuno.Sampling.Cache verifies conditional bit reuse for adaptive clients.

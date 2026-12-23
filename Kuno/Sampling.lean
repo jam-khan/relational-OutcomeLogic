@@ -93,8 +93,8 @@ theorem draws_compiled (a b : Word 64) (ha : 0 < a.toNat) (hb : 0 < b.toNat) :
 Each compiled plan realizes the optimized tape behavior, and completed
 outputs satisfy the two-draw reference law. -/
 theorem fused_compiled :
-    let source := dependentWith (w := 64) 3 (by decide) (by decide)
-    let target := fusedWith (w := 64) 3 5 (by decide) (by decide) (by decide)
+    let source := pair64
+    let target := five.target
     let t := extend (extra := some "Empty") (initial (w := 64) (g := dependent.shape))
     let d := target.lower (some "Empty")
     ∃ out : Tape 64 → Result 64,
@@ -103,7 +103,7 @@ theorem fused_compiled :
       pushforward Result.closed (completedLaw out) =
         pushforward Result.closed (source.law initial) := by
   intro source target t d
-  have same := fusedWith_closed (w := 64) 3 5 (by decide) (by decide) (by decide)
+  have same := five.correct
   have proof := same.compiled (target.lower_ok (some "Empty")) (by repeat' constructor)
     t rfl trivial (by unfold Compiler.TagsFit; decide)
   rw [show trim t = initial from trim_extend _] at proof
@@ -112,8 +112,8 @@ theorem fused_compiled :
 /-- Six is a multiple of all possible second bounds. The optimized
 64-bit entry therefore only pays for the scan below 18. -/
 theorem six_compiled :
-    let source := dependentWith (w := 64) 3 (by decide) (by decide)
-    let target := fusedWith (w := 64) 3 6 (by decide) (by decide) (by decide)
+    let source := pair64
+    let target := six.target
     let t := extend (extra := some "Empty") (initial (w := 64) (g := dependent.shape))
     let d := target.lower (some "Empty")
     ∃ out : Tape 64 → Result 64,
@@ -122,11 +122,12 @@ theorem six_compiled :
         pushforward Result.closed (source.law initial) ∧
       exitWords (completedLaw out) = drawWords 64 18 := by
   intro source target t d
-  have same := fusedWith_closed (w := 64) 3 6 (by decide) (by decide) (by decide)
+  have same := six.correct
   have proof := same.compiled_words (target.lower_ok (some "Empty")) (by repeat' constructor)
     t rfl trivial (by unfold Compiler.TagsFit; decide)
   have cost : target.words initial = drawWords 64 18 := by
-    rw [fusedWith_words]
+    rw [show target = fusedWith (w := 64) 3 6 (by decide) (by decide) (by decide) from rfl,
+      fusedWith_words]
     have no (i : Fin 3) : 6 % (i.val + 1) = 0 := by fin_cases i <;> decide
     simp only [no, Nat.cast_zero, ENNReal.zero_div, zero_mul, Weight.expectation_const_zero,
       add_zero]

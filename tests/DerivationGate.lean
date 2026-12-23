@@ -295,16 +295,20 @@ run_cmd Elab.Command.liftCoreM do
     ``Kuno.Sampling.Draw.recycle, ``Kuno.Sampling.Draw.residual]
   for proof in [``Kuno.Sampling.Examples.fused_closed, ``Kuno.Sampling.Examples.collect_closed] do
     let used ← dependencies env proof false
-    for rule in fusion do
+    for rule in fusion ++ [``Kuno.Sampling.Program.optimize, ``Kuno.Sampling.Relates.atDemand,
+        ``Kuno.Sampling.Contract.Equivalent.trans] do
       unless used.contains rule do throwError "{proof} lost {rule}"
     if used.contains ``Kuno.Sampling.Examples.dependent_law then
       throwError "{proof} reuses a complete law"
   let batch ← dependencies env ``Kuno.Sampling.Examples.collect_closed false
-  for rule in [``Kuno.Sampling.Relates.frame, ``Kuno.Sampling.Relates.branchEdit,
-      ``Kuno.Sampling.Relates.loopEdit, ``Kuno.Sampling.Relates.append] do
+  for rule in [``Kuno.Sampling.Relates.frame, ``Kuno.Sampling.Relates.branch,
+      ``Kuno.Sampling.Schedule.Edit.yes, ``Kuno.Sampling.Schedule.Edit.loop,
+      ``Kuno.Sampling.Demand.closed, ``Kuno.Sampling.Relates.loopEdit,
+      ``Kuno.Sampling.Relates.append] do
     unless batch.contains rule do throwError "adaptive fusion lost {rule}"
   let lowered ← dependencies env ``Kuno.Sampling.Examples.fused_compiled false
-  for rule in [``Kuno.Sampling.Fusion.dependentOn, ``Kuno.Sampling.Program.compiled,
+  for rule in [``Kuno.Sampling.Program.optimize, ``Kuno.Sampling.Fusion.dependentOn,
+      ``Kuno.Sampling.Program.compiled,
       ``Kuno.Sampling.Program.lower_total] do
     unless lowered.contains rule do throwError "compiled fusion lost {rule}"
   let recovery ← dependencies env ``Kuno.Sampling.Examples.recover_law false

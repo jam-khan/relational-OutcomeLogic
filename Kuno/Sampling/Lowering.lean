@@ -115,7 +115,7 @@ def lower? (p : Program w g) (fallback : Option String := none) :
 
 /-- For concrete samplers Lean checks the generated entry by reduction. -/
 def lower (p : Program w g) (fallback : Option String := none)
-    (ok : (p.lower? fallback).isSome := by decide) : Entry w (frame g fallback) :=
+    (ok : (p.lower? fallback).isSome := by decide +kernel) : Entry w (frame g fallback) :=
   (p.lower? fallback).get ok
 
 end Program
@@ -786,7 +786,7 @@ open Lowering
 variable {p : Program w g} {d : Entry w (frame g extra)}
 
 theorem lower_ok (p : Program w g) (fallback : Option String := none)
-    (ok : (p.lower? fallback).isSome := by decide) :
+    (ok : (p.lower? fallback).isSome := by decide +kernel) :
     p.lower? fallback = some (p.lower fallback ok) :=
   (Option.some_get ok).symm
 

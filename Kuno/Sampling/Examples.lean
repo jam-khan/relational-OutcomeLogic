@@ -1,7 +1,5 @@
 import Kuno.Sampling.Notation
-import Kuno.Sampling.Lowering
-import Kuno.Sampling.Fusion
-import Kuno.Sampling.Loops
+import Kuno.Sampling.Schedule
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.FinCases
 
@@ -413,11 +411,11 @@ theorem delay_cost :
 
 /-! ## Dependent draws -/
 
--- Reserve two slots for the optimized implementation in the common frame.
 kuno sampler dependent given 4
   returns Pair(Word, Word)
+  scratch 2
 where
-  var x y r z
+  var x y
   x ← uniform(3)
   y ← uniform(x + 1)
   return Pair(x, y)
@@ -451,18 +449,13 @@ theorem dependent_point (i : Fin 3) (j : Fin (i.val + 1)) :
       exact ne (Fin.ext (pair_inj (by omega) (by omega) (by omega) (by omega) h).1.symm)
     simp [Weight.pure_apply, diff]
 
-kuno sampler fused given 4
-  returns Pair(Word, Word)
-where
-  var x y r z
-  x ← uniform(15)
-  (x, r) := divRem(x, 5)
-  (z, y) := divRem(5, x + 1)
-  if r < 5 - y then
-    (z, y) := divRem(r, x + 1)
-  else
-    y ← uniform(x + 1)
-  return Pair(x, y)
+/-- The same script can focus on a pair inside a larger sampler. -/
+def fusePair {g : Shape} (x : Slot g) (k : Nat) : Schedule.Script g :=
+  [.find "pair" (.draw x), .fuse "pair" k]
+
+def pairPlan := dependent.optimize (fusePair dependent.slots.x 5)
+
+def fused := pairPlan.target
 
 section
 open scoped Kuno.Lang.Slots
@@ -548,10 +541,16 @@ theorem fusedWith_words (n k : Nat) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^
 
 end
 
-/-- The named program is exactly the n = 3, k = 5 optimization. -/
+/-- Distributional correctness is supplied by the script. -/
 theorem fused_closed :
     (Sampling.Contract.closed (fun _ => True)).Equivalent dependent fused :=
-  fusedWith_closed (w := 4) 3 5 (by decide) (by decide) (by decide)
+  pairPlan.correct
+
+/-- Both 64-bit plans start from the same reference. Six fits at this width. -/
+def pair64 := dependentWith (w := 64) 3 (by decide) (by decide)
+
+def five := pair64.optimize (fusePair dependent.slots.x 5)
+def six := pair64.optimize (fusePair dependent.slots.x 6)
 
 local macro "pair_cost" : tactic =>
   `(tactic|
@@ -574,24 +573,27 @@ theorem fused_words : fused.words initial = 287 / 225 := by
     fusedWith_words]
   pair_cost
 
-/-- The optimized word entry saves exactly 61/75 of a four-bit word
-on average. The contract hides the counter and uses independent refill. -/
-theorem fused_improves :
-    Logic.Improves (Sampling.Contract.closed (fun t => Lowering.trim t = initial)).freshOnly
-      (dependent.lower (some "Empty")).body (fused.lower (some "Empty")).body (61 / 75) := by
-  apply (show (Sampling.Contract.closed (fun t => t = initial)).Equivalent dependent fused
-    from fun t _ => fused_closed t trivial).improves (dependent.lower_ok (some "Empty"))
-      (fused.lower_ok (some "Empty"))
+/-- The factor-five schedule saves 61/75 of a four-bit word on average. -/
+theorem pair_saves : pairPlan.Saves (fun t => t = initial) (61 / 75) := by
+  constructor
   · exact fun t _ => dependent.probability (by repeat' constructor) t
   · rintro _ rfl
     rw [dependent_words]
     finiteness
   · rintro _ rfl
+    change fused.words initial + _ ≤ _
     rw [dependent_words, fused_words]
     apply le_of_eq
     apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
     simp (disch := finiteness) [ENNReal.toReal_add]
     norm_num
+
+/-- The optimized word entry saves exactly 61/75 of a four-bit word
+on average. The contract hides the counter and uses independent refill. -/
+theorem fused_improves :
+    Logic.Improves (Sampling.Contract.closed (fun t => Lowering.trim t = initial)).freshOnly
+      (dependent.lower (some "Empty")).body (fused.lower (some "Empty")).body (61 / 75) :=
+  pair_saves.lower (dependent.lower_ok (some "Empty")) (fused.lower_ok (some "Empty"))
 
 /-! ## Replacing a draw inside an adaptive loop
 
@@ -601,8 +603,9 @@ the entire buffer, including the old suffix after an early stop.
 
 kuno sampler collectPairs (enabled : Word) (xs : RWBuffer) given 4
   returns Count(Word)
+  scratch 2
 where
-  var i live x y r z
+  var i live x y
   i := 0
   live := 1
   if enabled != 0 then
@@ -614,25 +617,16 @@ where
       if y = 0 then live := 0
   return Count(i)
 
-kuno sampler collectFused (enabled : Word) (xs : RWBuffer) given 4
-  returns Count(Word)
-where
-  var i live x y r z
-  i := 0
-  live := 1
-  if enabled != 0 then
-    while i < len(xs) && live = 1 do
-      x ← uniform(15)
-      (x, r) := divRem(x, 5)
-      (z, y) := divRem(5, x + 1)
-      if r < 5 - y then
-        (z, y) := divRem(r, x + 1)
-      else
-        y ← uniform(x + 1)
-      xs[i] := x + x + x + y
-      i := i + 1
-      if y = 0 then live := 0
-  return Count(i)
+/-- The scheduler discovers the enclosing branch, loop invariant, live
+buffer index and available scratch slots from the source. -/
+def collectPlan := collectPairs.optimize (fusePair collectPairs.slots.x 5)
+
+def collectFused := collectPlan.target
+
+/-- Bind the loop before changing its body. The cursor survives fusion,
+so grouping duplicates the new body and rechecks the sampled stop flag. -/
+def collectGrouped := collectPairs.optimize
+  ([.find "visits" .loop] ++ fusePair collectPairs.slots.x 5 ++ [.group "visits"])
 
 namespace Batch
 open scoped Kuno.Lang.Slots
@@ -654,11 +648,8 @@ end Batch
 /-- The named programs agree on the joint law of control and all memory
 for every initial store. The number of source requests is private. -/
 theorem collect_closed :
-    (Sampling.Contract.closed (fun _ => True)).Equivalent collectPairs collectFused := by
-  apply Relates.closed (L := Batch.live)
-  have edit := Batch.optimize 5 (by decide) (by decide)
-  simp only [collectPairs, collectFused, Cmd.block]
-  kuno_context edit
+    (Sampling.Contract.closed (fun _ => True)).Equivalent collectPairs collectFused :=
+  collectPlan.correct
 
 /-! ## Compressing a weighted table
 

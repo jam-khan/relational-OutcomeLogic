@@ -49,7 +49,7 @@ syntax kunoExit := ident "(" ident,* ")"
 syntax kunoLocals := withPosition(&"var " (colGt ident)+)
 scoped syntax (name := samplerDecl) (docComment)? "kuno " &"sampler " ident kunoArg*
   &"given " num &"returns " kunoExit,+ (&"requests " kunoExit,+)?
-  "where" (colGt kunoLocals)* kunoBlock : command
+  (&"scratch " num)? "where" (colGt kunoLocals)* kunoBlock : command
 
 namespace Notation
 
@@ -260,7 +260,7 @@ private partial def statement (f : Frame) (live : Live) (s : TSyntax `kunoStmt) 
 
 end
 
-private def declareFrame (f : Frame) : CommandElabM Ident := do
+private def declareFrame (f : Frame) (scratch : Nat) : CommandElabM Ident := do
   let shape := mkIdentFrom f.name (f.name.getId ++ `shape)
   let slots : Array Ident := f.slots.map (f.ref `slots)
   let buffers : Array Ident := f.buffers.map fun (x, _) => f.ref `buffers x
@@ -271,9 +271,10 @@ private def declareFrame (f : Frame) : CommandElabM Ident := do
     match mode with
     | .ro => `(.ro)
     | .rw => `(.rw)
+  -- Anonymous scratch slots have no source identifier or initial value.
   -- Equal interfaces from two declarations must unify during rewriting.
   elabCommand (← `(abbrev $shape : Lang.Shape :=
-    { slots := $(quote f.slots.size), args := $(quote f.args), buffers := [$modes,*]
+    { slots := $(quote (f.slots.size + scratch)), args := $(quote f.args), buffers := [$modes,*]
       results := $(quote f.results), requests := $(quote f.requests) }))
   for id in slots, i in [:slots.size] do
     elabCommand (← `(abbrev $id : Lang.Slot $shape := ⟨$(quote i), by decide⟩))
@@ -283,14 +284,14 @@ private def declareFrame (f : Frame) : CommandElabM Ident := do
 
 elab_rules : command
   | `($[$doc:docComment]? kuno sampler $nm:ident $args:kunoArg* given $width:num
-        returns $rs:kunoExit,* $[requests $ks:kunoExit,*]? where
+        returns $rs:kunoExit,* $[requests $ks:kunoExit,*]? $[scratch $extra:num]? where
         $vars:kunoLocals* $body:kunoBlock) => do
     let results ← signature rs.getElems
     let requests ← signature (ks.map (·.getElems) |>.getD #[])
     let f ← frame nm width args vars results requests
     let (code, flow) ← block f ((f.slots.take f.args).toList.map (·.getId)) body
     if flow.isSome then throwErrorAt nm "sampler can reach the end without returning a result"
-    let shape ← declareFrame f
+    let shape ← declareFrame f (extra.map TSyntax.getNat |>.getD 0)
     elabCommand (← `($[$doc:docComment]? def $nm : Program $width:num $shape where
       body := $code
       checked := rfl))

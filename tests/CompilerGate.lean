@@ -29,6 +29,35 @@ private def compareEntry {g h : Shape} (name : String) (actual : Entry 64 g)
       throw (IO.userError s!"{name} {repr c}: got {repr r}, expected {repr ref}")
   return cases.length
 
+-- A finite oracle for the optimized schedule. The first accepted ticket
+-- determines whether another word is required and where the second scan starts.
+private def scheduledReply (k : Nat) (xs : Tape 64) : Result 64 :=
+  let empty := fun n => (⟨.need "Empty" [], #[], n⟩ : Result 64)
+  let (rank, cursor) := Kuno.scan (3 * k) 0 xs
+  match rank with
+  | none => empty cursor
+  | some t =>
+    let x := t / k
+    let m := x + 1
+    let r := t % k
+    let (answer, used) := if r < k - k % m then (some (r % m), cursor)
+      else Kuno.scan m cursor (xs.drop cursor)
+    match answer with
+    | none => empty used
+    | some y => ⟨.done "Pair" [.ofNat 64 x, .ofNat 64 y], #[], used⟩
+
+private def checkScheduled {g : Shape} (k : Nat) (entry : Entry 64 g) : IO Nat := do
+  let code := kernel s!"scheduled_pair_{k}" entry []
+  -- Hit every decoded rank, both sides of each cutoff, and empty/rejected tapes.
+  let ranks := (List.range (3*k)).map fun i => ((2*i+1) * 2^63 / (3*k)).toUInt64
+  let cases := tapes ++ ranks.flatMap fun x => [[x], [0,x], [x,0,top], [x,top]]
+  for xs in cases do
+    let actual ← IO.ofExcept (checkCompiled code {args := [], tape := xs})
+    let expected := scheduledReply k (xs.map (·.toBitVec.toFin))
+    unless actual == expected do
+      throw (IO.userError s!"factor {k} tape {xs}: got {repr actual}, expected {repr expected}")
+  return cases.length
+
 -- Compare the compiled DSL programs with independently written word entries.
 def check : IO Unit := do
   let a ← compareEntry "bound" (inPlace.lower (some "Restart")) (below 64)
@@ -40,6 +69,9 @@ def check : IO Unit := do
       {args := [n], tape := xs, buffers := [[0,1,2,3]]})
   let d ← compareEntry "zeros" zeros.lower geo (draws [[]])
   IO.println s!"Checked {a+b+c+d} lowered sampler calls in Kraken against four word entries"
+  let f ← checkScheduled 5 (Kuno.Sampling.Examples.five.target.lower (some "Empty"))
+  let g ← checkScheduled 6 (Kuno.Sampling.Examples.six.target.lower (some "Empty"))
+  IO.println s!"Checked {f+g} generated fusion calls in Kraken against a finite-tape oracle"
 
 end Lowered
 

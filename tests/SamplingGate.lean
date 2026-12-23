@@ -669,6 +669,159 @@ private def histogram {g : Shape} (entry : Entry 4 g) (len : Nat) : Array Nat :=
 
 end Context
 
+/-! Generating certified programs from the source and a schedule. -/
+
+namespace Scheduled
+open Kuno.Sampling.Examples
+
+private def rejection {w : Nat} {g : Shape} (p : Program w g) (script : Schedule.Script g) :
+    Option String :=
+  match Schedule.checked p script with
+  | .error msg => some msg
+  | .ok _ => none
+
+#guard rejection dependent (fusePair dependent.slots.x 6) ==
+  some "'pair': fused bound 3 * 6 = 18 does not fit in 4 bits"
+#guard rejection dependent (fusePair dependent.slots.x 0) ==
+  some "'pair': fusion factor must be positive"
+#guard rejection dependent (fusePair dependent.slots.y 5) ==
+  some "'pair': expected two adjacent bounded draws"
+#guard rejection dependent (fusePair dependent.slots.x 5 ++ [.fuse "pair" 2]) ==
+  some "unknown or stale cursor 'pair'"
+
+-- The second pair overwrites both temps before reading them. The scheduler
+-- must move its cursor past two extra commands inserted by the first edit.
+kuno sampler twoPairs given 4 returns Four(Word, Word, Word, Word) where
+  var x y u v
+  x ← uniform(3)
+  y ← uniform(x + 1)
+  u ← uniform(2)
+  v ← uniform(4)
+  return Four(x, y, u, v)
+
+private def both := twoPairs.optimize
+  [.find "first" (.draw twoPairs.slots.x), .find "last" (.draw twoPairs.slots.u),
+   .fuse "first" 5, .pack "last"]
+
+example : (Kuno.Sampling.Contract.closed (fun _ => True)).Equivalent twoPairs both.target :=
+  both.correct
+
+-- Check actual emission, including allocation, splicing and the second edit.
+deriving instance BEq for Test, Op, OnEmpty, Cmd
+
+#guard both.target.body ==
+    (Fusion.fuse i%0 i%1 i%2 i%3 3 5 (.add v%0 (.lit 1))).append
+      ((Fusion.pack i%2 i%3 2 4).append (.done "Four" [v%0, v%1, v%2, v%3]))
+
+private def first := twoPairs.optimize (fusePair twoPairs.slots.x 5)
+private def last := first.target.optimize [.find "last" (.draw twoPairs.slots.u), .pack "last"]
+#guard (first.follow last).target.body == both.target.body
+
+-- A pair can occupy the entire else arm. The earlier arm must stay untouched.
+kuno sampler choosePair (flag : Word) given 4 returns Pair(Word, Word) where
+  var x y
+  if flag = 0 then
+    x ← uniform(3)
+    y ← uniform(4)
+  else
+    x ← uniform(2)
+    y ← uniform(3)
+  return Pair(x, y)
+
+private def secondArm := choosePair.optimize
+  [.find "second" (.draw choosePair.slots.x) (some 1), .pack "second"]
+
+#guard secondArm.target.body ==
+  .seq (.branch (.eq v%0 (.lit 0))
+    (Fusion.separate i%1 i%2 3 (.lit 4)) (Fusion.pack i%1 i%2 2 3))
+    (.done "Pair" [v%1, v%2])
+
+-- The only other local is read on a later iteration, even though no
+-- instruction after this pair in the current body reads its old value.
+kuno sampler carried given 4 returns Done() scratch 1 where
+  var flag x y
+  flag := 1
+  while flag = 1 do
+    x ← uniform(3)
+    y ← uniform(x + 1)
+    if y = 0 then flag := 0
+  return Done()
+
+#guard rejection carried (fusePair carried.slots.x 5) ==
+  some "'pair': fusion needs two dead local slots"
+
+kuno sampler saved given 4 returns Pair(Word, Word) requests Save(Word) scratch 2 where
+  var x y
+  x ← uniform(3)
+  y ← uniform(x + 1) or need Save(x)
+  return Pair(x, y)
+
+#guard rejection saved (fusePair saved.slots.x 5) ==
+  some "'pair': fusion cannot replace an explicit checkpoint"
+
+-- A positive, nonstandard second bound needs one mathematical argument.
+kuno sampler offset given 4 returns Pair(Word, Word) scratch 2 where
+  var x y
+  x ← uniform(3)
+  y ← uniform(x + 2)
+  return Pair(x, y)
+
+#guard rejection offset (fusePair offset.slots.x 5) ==
+  some "unproved bound, use Session.finish"
+
+private def manual := (offset.prepare (fusePair offset.slots.x 5)).finish (by
+  change Schedule.Solved [Schedule.Positive offset.slots.x 3 (.add v%0 (.lit 2) : Expr 4 _)]
+  intro p hp
+  obtain rfl := List.mem_singleton.mp hp
+  intro s _ i
+  fin_cases i <;> simp [Expr.eval, accept, Store.put])
+
+example : (Kuno.Sampling.Contract.closed (fun _ => True)).Equivalent offset manual.target :=
+  manual.correct
+
+-- Cursors on memory effects, assignments and tests in the surviving suffix
+-- must still point to those instructions, even after fusion adds a branch.
+private def tracked : Except String Bool := do
+  let s ← Schedule.run collectPairs
+    ([.find "save" (.store collectPairs.buffers.xs),
+      .find "inc" (.assign collectPairs.slots.i) (some 1),
+      .find "stop" .branch (some 1)] ++ fusePair collectPairs.slots.x 5)
+  let save ← s.focus "save"
+  let inc ← s.focus "inc"
+  let stop ← s.focus "stop"
+  return save.code == .op (.store i%0 v%1 (.add (.add (.add v%3 v%3) v%3) v%4)) &&
+    inc.code == .op (.set i%1 (.add v%1 (.lit 1))) &&
+    stop.code == .branch (.eq v%4 (.lit 0)) (.op (.set i%2 (.lit 0))) (.op .skip)
+
+#guard tracked.toOption == some true
+
+-- Grouping duplicates the body. Stale or ambiguous references must fail.
+#guard rejection collectPairs [.find "x" (.draw collectPairs.slots.x), .find "loop" .loop,
+    .group "loop", .fuse "x" 5] == some "unknown or stale cursor 'x'"
+#guard rejection collectPairs [.find "loop" .loop, .group "loop",
+    .find "x" (.draw collectPairs.slots.x)] ==
+  some "'x': ambiguous selection, specify the occurrence"
+#guard (Schedule.checked collectPairs [.find "loop" .loop, .group "loop",
+    .find "x" (.draw collectPairs.slots.x) (some 1), .fuse "x" 5]).isOk
+
+-- The script preserves memory under independent refill. Grouping also
+-- rechecks the sampled stop flag on a short, concrete tape.
+example : (Kuno.Sampling.Contract.closed (fun _ => True)).freshOnly.Equivalent
+    (collectPairs.lower (some "Empty")).body (collectGrouped.target.lower (some "Empty")).body :=
+  collectGrouped.correct.lower (collectPairs.lower_ok (some "Empty"))
+    (collectGrouped.target.lower_ok (some "Empty"))
+
+#guard (collectGrouped.target.lower (some "Empty")).run 128 [1] [1] #[#[9,8]] ==
+  some ⟨.done "Count" [1], #[#[0,8]], 1⟩
+
+example : True := by
+  fail_if_success
+    have wrong : (Kuno.Sampling.Contract.counting (fun _ => True)).Equivalent dependent fused :=
+      pairPlan.correct
+  trivial
+
+end Scheduled
+
 /-! Lowering chooses a finite execution policy explicitly. These checks use
 physical tape positions, including failed attempts. -/
 

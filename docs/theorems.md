@@ -41,6 +41,9 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 |---|---|
 | [`Kuno.Sampling.Cmd.liveIn`](../Kuno/Sampling/Context.lean) | Compute the input slots demanded by the rest of the program, including later loop visits. |
 | [`Kuno.Sampling.Relates.frame`](../Kuno/Sampling/Context.lean) | Agreement on those inputs suffices to preserve control, buffers and live outputs. |
+| [`Kuno.Sampling.Relates.atDemand`](../Kuno/Sampling/Schedule.lean) | Lift a local equivalence using the source's computed input demand. |
+| [`Kuno.Sampling.Program.optimize`](../Kuno/Sampling/Schedule.lean) | Generate a checked replacement and its fresh-input correctness proof from a script. |
+| [`Kuno.Sampling.Schedule.Plan.follow`](../Kuno/Sampling/Schedule.lean) | Compose two schedules under the same closed observation. |
 | [`Kuno.Sampling.Relates.protect`](../Kuno/Sampling/Context.lean) | Preserve a relation on untouched slots or buffers through a local replacement. |
 | [`Kuno.Sampling.Draw.factor`](../Kuno/Sampling/Rules.lean) | Equal preimage counts give a private uniform offset conditional on the public label. |
 | [`Kuno.Sampling.Draw.label_mass`](../Kuno/Sampling/Rules.lean) | Recover each label’s probability from the same counts. |
@@ -85,6 +88,8 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Program.lower_words`](../Kuno/Sampling/Lowering.lean) | Identify expected physical reads with the lowered cursor for normalized calls. |
 | [`Kuno.Sampling.Amortized.improves`](../Kuno/Sampling/Lowering.lean) | Deduct initial credit and certify the saving on the lowered entries. |
 | [`Kuno.Sampling.Fusion.fuse_words`](../Kuno/Sampling/Fusion.lean) | Compute the exact cost of a fused pair with a state-dependent second bound. |
+| [`Kuno.Sampling.Schedule.Plan.Saves.follow`](../Kuno/Sampling/Schedule.lean) | Add guaranteed word savings on a shared input domain. |
+| [`Kuno.Sampling.Schedule.Plan.Saves.lower`](../Kuno/Sampling/Schedule.lean) | Transfer a schedule's cost certificate to checked word programs. |
 | [`Kuno.Sampling.Examples.fused_improves`](../Kuno/Sampling/Examples.lean) | Save 61/75 of a four-bit word on the dependent pair. |
 | [`Kuno.Sampling.Examples.third_improves`](../Kuno/Sampling/Examples.lean) | Save 4/21 of a three-bit word on the one-third coin. |
 | [`Kuno.Sampling.Examples.shuffleGrouped_words`](../Kuno/Sampling/Examples.lean) | Show that grouping shuffle iterations on its own saves no words. |

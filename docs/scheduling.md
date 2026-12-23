@@ -2,9 +2,47 @@
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
-[The weighted selector](rewrites.md#weighted-sampling-with-a-common-factor) checks a proposed range reduction and table size, then applies the supplied schedule to the inverse lookup.
+## Scheduling a sampler
+
+The [source scheduler](../Kuno/Sampling/Schedule.lean) works on bounded draws before lowering. Write the sampler once. Here the second bound depends on the first answer.
+
+```lean
+import Kuno.Sampling.Notation
+import Kuno.Sampling.Schedule
+open Kuno.Sampling
+
+kuno sampler pair given 4 returns Pair(Word, Word) scratch 2 where
+  var x y
+  x ← uniform(3)
+  y ← uniform(x + 1)
+  return Pair(x, y)
+
+def plan := pair.optimize [.find "first" (.draw pair.slots.x), .fuse "first" 5]
+
+example : (Contract.closed (fun _ => True)).Equivalent pair plan.target :=
+  plan.correct
+
+#eval (plan.target.lower (some "Empty")).run 64 [] [1]
+```
+
+Fusion draws below 15, decodes the first answer and [recycles the remainder](language.md#fusing-draws-when-the-second-bound-changes). For four-bit words the [cost certificate](../Kuno/Sampling/Examples.lean) proves a reduction from 94/45 to 287/225 expected words. The public law retains control and the entire buffer state under independent refill. A fixed tape can distinguish the programs. The word scheduler below preserves the chosen implementation on each tape.
+
+| Command | Effect |
+|---|---|
+| `.find "p" (.draw x)` | Name a unique draw. Supply `(some 1)` as the last argument to choose the second match. Assignment, store, branch, loop and return selectors are also available. |
+| `.fuse "p" k` | Fuse two adjacent bounded draws. The first bound is constant and its product with the positive factor must fit. |
+| `.pack "p"` | Pack adjacent constant bounds into one draw and decode into two distinct destinations. |
+| `.group "loop"` | Group two iterations and check the guard again before the second visit. |
+
+`Schedule.inspect` exposes the path and live outputs of every fragment. A name tracks its occurrence across edits to surrounding code. Replacing a pair consumes names for both draws. Grouping invalidates names in the duplicated body. Select a copy explicitly to edit it again.
+
+Use `Schedule.checked` to see why a script failed. Both draw edits reject explicit checkpoints. Fusion protects arguments, bound inputs, destinations and live outputs, including reads on later iterations. It needs two dead local slots. The optional `scratch 2` reserves two anonymous slots in the fixed frame.
+
+For a bound other than a positive literal or `x + 1`, use `pair.prepare` with the script and prove the remaining positivity goals with `Session.finish`. The [offset example](../tests/SamplingGate.lean) handles `x + 2`. A plan proves correctness independently of cost. `Plan.Saves` records a separate lower bound on words saved for a chosen input domain.
 
 ## Try a schedule
+
+The [weighted selector](rewrites.md#weighted-sampling-with-a-common-factor) checks a proposed range reduction and table size, then applies the supplied word schedule to the inverse lookup.
 
 Build with `./scripts/check.sh`. Inspect the weighted sampler with `python3 bench/performance/schedules.py --inspect weighted`. Each row gives the subtree path, pattern occurrence numbers, scalar reads and writes, live inputs and outputs, suggested registers, buffer accesses, tape use and possible exits. The binary search also exposes the roles `lo`, `hi`, `mid` and `pivot`.
 

@@ -83,6 +83,8 @@ example : pair.slots.x.val = 2 := rfl
 
 Lean generates `pair.shape`, typed indices such as `pair.slots.x`, and `pair : Kuno.Sampling.Program 64 pair.shape`. The [existing checker](../Kuno/Sampling/Syntax.lean) validates the generated body. Use `#print pair` to see the constructors used in a proof.
 
+An optional `scratch 2` before `where` reserves two anonymous local slots for [source scheduling](scheduling.md#scheduling-a-sampler). This keeps the original slot indices and argument count. The scheduler can also reuse named locals whose contents are dead at the edit.
+
 ### Loops and buffers
 
 The prefix length in a shuffle changes after each successful draw. The checkpoint must preserve its value before the decrement.
@@ -205,7 +207,7 @@ The replacement `fused` draws a rank below 15 and divides by five. The quotient 
 | 1 | 0–3 | 4 | $1/6$ |
 | 2 | 0–2 | 3, 4 | $1/9$ |
 
-In general `fusedWith_closed` requires $n,k>0$ and $nk<2^w$ for first bound $n$, factor $k$ and word width $w$. The reference and replacement share a frame with two private scratch slots. The [local proof](proofs.md#reusing-a-local-proof) also works when a loop saves each answer in a buffer and stops on $y=0$.
+In general `fusedWith_closed` requires $n,k>0$ and $nk<2^w$ for first bound $n$, factor $k$ and word width $w$. The same [fusion script](scheduling.md#scheduling-a-sampler) generates both `fused` and the [adaptive loop](proofs.md#reusing-a-local-proof) that saves each answer in a buffer and stops on $y=0$.
 
 **Finite input changes what the caller sees.** The [tests](../tests/SamplingGate.lean) enumerate every tape of one or two four-bit words after lowering. All runs either produce a legal pair or request more input.
 

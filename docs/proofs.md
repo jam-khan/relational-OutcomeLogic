@@ -56,14 +56,17 @@ example (k : Nat) (hk : 0 < k) (fit : 3 * k < 2 ^ 4) :
     Batch.reference ≃[Batch.live] Batch.optimized k := by
   kuno_fuse
 
-example : (Contract.closed (fun _ => True)).Equivalent collectPairs collectFused := by
-  apply Relates.closed (L := Batch.live)
-  have edit := Batch.optimize 5 (by decide) (by decide)
-  simp only [collectPairs, collectFused, Cmd.block]
-  kuno_context edit
+def batched := collectPairs.optimize
+  [.find "loop" .loop, .find "pair" (.draw collectPairs.slots.x),
+   .fuse "pair" 5, .group "loop"]
+
+example : (Contract.closed (fun _ => True)).Equivalent collectPairs batched.target :=
+  batched.correct
 ```
 
-`a ≃[L] b` requires agreement on control, all memory and the live slots in $L$ while the program is running. It establishes the same agreement on exit. The prefix can be randomized. Both sides must agree on each surrounding guard. `kuno_context` matches the local edit inside the two source trees and checks unchanged code using [backwards liveness](../Kuno/Sampling/Context.lean). Use `kuno_frame` for one unchanged fragment. `Relates.protect` carries a relation on an untouched slot or whole buffer.
+`a ≃[L] b` requires agreement on control, all memory and the live slots in $L$ while the program is running. It establishes the same agreement on exit. The prefix can be randomized. Both sides must agree on each surrounding guard.
+
+The [scheduler](scheduling.md#scheduling-a-sampler) constructs the replacement and its proof together. At each focus, `Relates.atDemand` takes a local theorem and restricts the required input agreement to the slots the source actually reads. The enclosing loop uses [backwards liveness](../Kuno/Sampling/Context.lean) to compute the invariant. For two explicitly written trees, `kuno_context` still lifts a supplied local proof. Use `kuno_frame` for one unchanged fragment. `Relates.protect` carries a relation on an untouched slot or whole buffer.
 
 The [tests](../tests/SamplingGate.lean) check three ways a proof can go wrong. Writing the saved rank into the buffer exposes a private value. A zero bound faults even when its destination is dead. An assignment can feed the next loop iteration after appearing unused in the current one. The loop analysis therefore includes reads on the back edge.
 
@@ -83,7 +86,7 @@ The following counts separate reusable proofs from their applications. Each coun
 | Compute expected words | `tail_mean`, `fuse_words`, `separate_words` | 34 |
 | Connect arithmetic to the draw rule | `Fusion.dependentOn` | 19 |
 | Close the standalone program | `fusedWith_closed` | 5 |
-| Instantiate and lift the edit into the loop | `Batch.optimize`, `collect_closed` | 5 |
+| Prove the local edit for a symbolic factor | `Batch.optimize` | 1 |
 | Connect the compiler and instantiate the 64-bit example | `Contract.Equivalent.compiled`, `fused_compiled` | 12 |
 
 The [dependency check](../tests/DerivationGate.lean) verifies that the standalone and loop proofs both use the same local fusion theorem. Neither proof relies on the six-outcome calculation for the four-bit example. The main cost in this example is proving the effects of division and writes on the live state.
