@@ -1,4 +1,4 @@
-import Kuno.Sampling.Examples
+import Kuno.Sampling.Digits
 
 /-! Named programs, fresh laws and exact interoperability with word programs. -/
 
@@ -538,6 +538,21 @@ example (k : Nat) (hk : 0 < k) (fit : 3 * k < 2 ^ 4) :
   unfold adaptive
   kuno_context (optimize k hk fit)
 
+-- The optimized loop can also group two fused visits. The second visit
+-- checks the updated stop flag and buffer index before drawing again.
+example (k : Nat) (hk : 0 < k) (fit : 3 * k < 2 ^ 4) :
+    let tail := save.seq (inc.seq stop)
+    Cmd.loop more (reference.seq tail) ≃[live]
+      Cmd.loop more (((optimized k).seq tail).group more) := by
+  intro tail
+  have visit : reference.seq tail ≃[live] (optimized k).seq tail := by
+    kuno_context (optimize k hk fit)
+  apply Relates.groupLeft
+  apply Relates.loopEdit (by decide)
+  unfold Cmd.group
+  apply Relates.append visit
+  kuno_context visit
+
 -- Reuse dependent fusion in the single enabled branch without the outer loop.
 example : Cmd.branch enabled reference (.op .skip) ≃[live]
     Cmd.branch enabled (optimized 5) (.op .skip) := by
@@ -838,3 +853,99 @@ kuno sampler unknown given 8 returns Value(Word) where
 kuno sampler unreachable given 8 returns Done() where
   return Done()
   return Done()
+
+/-! Private retries, progress and grouping. -/
+
+namespace InternalSteps
+open RelOL
+open RelOL.Prob hiding Cmd
+open Kuno.Sampling.Examples
+open scoped ENNReal
+
+-- The fixed point equation alone cannot certify a reply from a spinning loop.
+private noncomputable def spin : Unit → Weight Unit := Weight.pure
+
+example : (∀ s, spin s = 0 + Weight.bind (spin s) spin) ∧
+    ¬ Resolve.Progress spin ∧ loopSem (fun _ => True) spin () = 0 := by
+  refine ⟨fun s => by simp [spin], ?_, ?_⟩
+  · have one (n : Nat) : Resolve.pending spin n () = 1 := by
+      induction n with
+      | zero => rfl
+      | succ n ih =>
+        rw [Resolve.pending, show spin () = Weight.pure () from rfl, Weight.expectation_pure]
+        exact ih
+    intro h
+    simpa [one] using h ()
+  · have empty (n : Nat) : loopIter (fun _ => True) spin n () = 0 := by
+      induction n with
+      | zero => rfl
+      | succ n ih =>
+        rw [loopIter_succ_pos trivial]
+        exact (Weight.pure_bind ..).trans ih
+    simp [loopSem, empty]
+
+-- One round can be certain to continue. Across any two the probability
+-- of still being pending is at most one half.
+private noncomputable def stages : Bool → Weight Bool
+  | false => Weight.pure true
+  | true => (2 : ℝ≥0∞)⁻¹ • Weight.pure false
+
+example : Resolve.Progress stages := by
+  apply Resolve.Progress.blocks 2 (q := (2 : ℝ≥0∞)⁻¹) (by norm_num [ENNReal.inv_lt_one])
+  intro a
+  cases a <;> simp [Resolve.pending, stages, Weight.expectation_smul]
+
+example : Resolve.Progress (fun n : Nat => if n = 0 then 0 else Weight.pure (n-1)) := by
+  apply Resolve.Progress.ranked id
+  intro n m h
+  split at h
+  · exact (h rfl).elim
+  · rw [Algebra.Weighted.eq_of_mem_support_pure h]
+    simp only [id_eq]
+    omega
+
+example : (Kuno.Sampling.Contract.closed (fun s => Lowering.trim s = initial)).freshOnly.Equivalent
+    third.lower.body retryThird.lower.body :=
+  third_closed.lower third.lower_ok retryThird.lower_ok
+
+#guard third.lower.run 64 [] [7] == some ⟨.done "Coin" [0], #[], 1⟩
+#guard retryThird.lower.run 64 [] [7] == some ⟨.need "More" [1], #[], 1⟩
+#guard retryThird.lower.run 64 [] [7,0] == some ⟨.done "Coin" [0], #[], 2⟩
+#guard retryThird.lower.run 64 [] [7,7,0] == some ⟨.done "Coin" [1], #[], 3⟩
+
+-- Keeping the same flag on rejection violates the actual recurrence
+-- at the first phase, even though that loop would still terminate.
+open Third in
+example : target (false,0) ≠ done (false,0) + (8 : ℝ≥0∞)⁻¹ • target (false,1) := by
+  intro bad
+  have h := congrFun bad true
+  norm_num [target, done, pushforward, tsum_fintype, Fin.sum_univ_succ,
+    Weight.pure_apply, Kuno.uniform] at h
+  have h8 := congrArg (fun z : ℝ≥0∞ => 8 * z) h
+  conv_rhs at h8 => rw [← mul_add, ENNReal.mul_inv_cancel_left (by norm_num) (by simp)]
+  have h24 := congrArg (fun z : ℝ≥0∞ => z * 3) h8
+  simp only [add_mul, mul_assoc, ENNReal.inv_mul_cancel (by norm_num : (3 : ℝ≥0∞) ≠ 0)
+    (by simp)] at h24
+  norm_num at h24
+
+-- One iteration remains after the first pair. Every swap reads the
+-- previous write. The second test also has to respect faults.
+#guard shuffleGrouped.lower.run 256 [4] [1,1,1] #[#[0,1,2,3]] ==
+  some ⟨.done "Complete" [1], #[#[1,2,3,0]], 3⟩
+#guard shuffleGrouped.lower.run 256 [3] [1] #[#[4]] ==
+  some ⟨.fault .bounds, #[#[4]], 1⟩
+
+-- Exhaust all short word prefixes, counting labels and pending prefixes.
+private def histogram (n : Nat) : Array Nat :=
+  let states := (List.range n).foldl (fun ss _ =>
+    ss.flatMap fun s => (List.finRange 16).map (Digits.advance s))
+    ([.inl (0,0)] : List Digits.Node)
+  states.foldl (fun counts s =>
+    counts.modify (s.elim (fun _ => 6) Fin.val) (· + 1)) (Array.replicate 7 0)
+
+#guard histogram 1 == #[5,2,2,1,1,1,4]
+#guard histogram 2 == #[85,42,42,28,28,28,3]
+#guard histogram 3 == #[1365,682,682,455,455,455,2]
+#guard histogram 4 == #[21845,10922,10922,7281,7281,7281,4]
+
+end InternalSteps

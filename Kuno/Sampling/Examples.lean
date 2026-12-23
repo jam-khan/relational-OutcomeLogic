@@ -1,6 +1,7 @@
 import Kuno.Sampling.Notation
 import Kuno.Sampling.Lowering
 import Kuno.Sampling.Fusion
+import Kuno.Sampling.Loops
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.FinCases
 
@@ -715,6 +716,171 @@ theorem recover_law (p : Word 3) :
       Cmd.after_branch_no _ (by decide +revert), Cmd.after_op, pushforward_pure]
     rfl
 
+/-! ## A coin with a private retry phase
+
+Give two of eight tickets to heads and five to tails. After ticket seven,
+flip the meaning of the answers and draw again. A fresh
+restart without this change would have success probability 2/7.
+-/
+
+kuno sampler third given 3
+  returns Coin(Word)
+  requests More(Word)
+where
+  var flip u
+  u ← uniform(3) or need More(0)
+  if u = 0 then return Coin(1)
+  return Coin(0)
+
+kuno sampler retryThird given 3
+  returns Coin(Word)
+  requests More(Word)
+where
+  var flip u
+  flip := 0
+  u := 7
+  while u = 7 do
+    u ← word or need More(flip)
+    if u = 7 then flip := 1 - flip
+  if u < 2 then return Coin(1 - flip)
+  return Coin(flip)
+
+namespace Third
+open scoped Kuno.Lang.Slots
+
+abbrev Phase := Bool × Nat
+abbrev S := State 3 retryThird.shape
+abbrev Reply := Control 3 × Array (Array (Word 3))
+def bit (b : Bool) : Word 3 := if b then 1 else 0
+def header (a : Phase) : S := { store := { slot := #v[bit a.1, 7], mem := #v[] }, cursor := a.2 }
+def next (a : Phase) : Phase := (!a.1, a.2 + 1)
+def reply (b : Bool) : Reply := (.done "Coin" [bit b], #[])
+def inputs : Boundary Phase Phase S := .points id header
+def outputs : Boundary Bool Bool Reply := .points id reply
+def test : Test 3 retryThird.shape := .eq v%1 (.lit 7)
+def step : Cmd 3 retryThird.shape :=
+  .seq (.word i%1 (.need "More" [v%0]))
+    (.branch test (.op (.set i%0 (.sub (.lit 1) v%0))) (.op .skip))
+def finish : Cmd 3 retryThird.shape :=
+  .seq (.branch (.lt v%1 (.lit 2)) (.done "Coin" [.sub (.lit 1) v%0]) (.op .skip))
+    (.done "Coin" [v%0])
+def observe (s : S) : Weight Reply := finish.after s fun t => Weight.pure t.result.closed
+
+def target (a : Phase) : Weight Bool :=
+  pushforward (fun i : Fin 3 => if i = 0 then !a.1 else a.1) (Kuno.uniform 3)
+
+def done (a : Phase) : Weight Bool :=
+  (8 : ℝ≥0∞)⁻¹ •
+    ((2 : ℝ≥0∞) • Weight.pure (!a.1) + (5 : ℝ≥0∞) • Weight.pure a.1 : Weight Bool)
+
+def retry (a : Phase) : Weight Phase := (8 : ℝ≥0∞)⁻¹ • Weight.pure (next a)
+
+private theorem total (a : Phase) : Weight.IsProbability (target a) := by
+  rw [Weight.IsProbability, target, mass_pushforward]
+  exact uniform_prob (by decide)
+
+private theorem balance (a : Phase) : target a = done a + Weight.bind (retry a) target := by
+  funext b
+  simp only [retry, Weight.smul_bind, Weight.pure_bind, done, Pi.add_apply, Pi.smul_apply,
+    smul_eq_mul, target, pushforward, Weight.bind_apply, tsum_fintype, Fin.sum_univ_succ,
+    Finset.univ_eq_empty, Finset.sum_empty, Kuno.uniform, next]
+  rcases a with ⟨a,n⟩
+  cases a <;> cases b <;> norm_num [Weight.pure_apply]
+  all_goals
+    apply (ENNReal.mul_right_inj (a := 8) (by norm_num) (by simp)).mp
+    conv_rhs => rw [← mul_add, ENNReal.mul_inv_cancel_left (by norm_num) (by simp)]
+    apply (ENNReal.mul_left_inj (c := 3) (by norm_num) (by simp)).mp
+    simp only [mul_add, add_mul, mul_assoc, ENNReal.inv_mul_cancel (by norm_num : (3 : ℝ≥0∞) ≠ 0)
+      (by simp)]
+    norm_num
+
+private instance : DecidablePred test.guard :=
+  fun s => inferInstanceAs (Decidable (test.holds s = true))
+
+private theorem round : Resolve.Round inputs.right test.guard step.run observe
+    (fun a => Weight.bind (done a) outputs.right) retry := by
+  refine ⟨inputs.right_prob, ?_, ?_⟩
+  · intro a s hs
+    rw [Algebra.Weighted.eq_of_mem_support_pure hs]
+    rfl
+  · intro a f
+    simp only [inputs, Boundary.points, Weight.pure_bind]
+    change step.after (header a) _ = _
+    rw [step, Cmd.after_seq, Cmd.after_word _ (by rfl)]
+    let draw := fun i : Fin 8 =>
+      if i.val < 2 then Weight.pure (reply (!a.1))
+      else if i.val < 7 then Weight.pure (reply a.1) else f (header (next a))
+    refine Eq.trans (b := Weight.bind (Kuno.uniform 8) draw) ?_ ?_
+    · apply congrArg (Weight.bind (Kuno.uniform 8))
+      funext i
+      rcases a with ⟨b,n⟩
+      fin_cases i <;> first
+        | rw [Cmd.after_branch_no _ (by rfl), Cmd.after_op,
+            ite_eq_right (by intro h; contradiction)]
+        | rw [Cmd.after_branch_yes _ (by rfl), Cmd.after_op, ite_eq_left (by rfl)]
+      all_goals
+        first
+        | simp only [observe, finish, Cmd.done, Cmd.after_seq, Cmd.after_op]
+          first
+          | rw [Cmd.after_branch_no _ (by rfl), Cmd.after_op]
+          | rw [Cmd.after_branch_yes _ (by rfl), Cmd.after_op]
+          cases b <;> simp [header, State.fill, State.perform, State.active, Op.eval, Expr.eval,
+            bit, Store.put, State.result, Result.closed, draw, reply]
+        | simp only [draw, show ¬ (7 : Nat) < 2 by decide]
+          cases b <;> congr 1 <;> simp [header, next, State.fill, State.perform, State.active,
+            Op.eval, Expr.eval, bit, Store.put]
+    · funext x
+      simp only [done, retry, Weight.smul_bind, Weight.add_bind, Weight.pure_bind, outputs,
+        Boundary.points, Pi.add_apply, Pi.smul_apply, smul_eq_mul, Weight.bind_apply,
+        tsum_fintype, Fin.sum_univ_succ, Finset.univ_eq_empty, Finset.sum_empty, Kuno.uniform]
+      norm_num [draw]
+      split_ifs <;> ring
+
+/-- One in eight words leads to a new phase, at any cursor. -/
+theorem progress : Resolve.Progress retry := by
+  apply Resolve.Progress.geometric (q := (8 : ℝ≥0∞)⁻¹) (by
+    norm_num [ENNReal.inv_lt_one])
+  intro a
+  simp [retry, Weight.mass_smul]
+
+/-- Every retry complements the requested coin, and the number of words
+already consumed is part of the reconstructed state. -/
+theorem certificate :
+    Refines inputs target (fun s => Weight.bind (loopSem test.guard step.run s) observe)
+      outputs target := by
+  refine Refines.resolveRight (fun a => (total a).isSubprob) ?_ round progress balance
+  intro a
+  exact (Weight.pure_bind a target).trans (Weight.bind_pure _).symm
+
+end Third
+
+open Third in
+/-- Uniform sampling below three and the alternating retry loop agree on
+the public payload and memory. Refill checkpoints and cursors can differ. -/
+theorem third_closed :
+    (Sampling.Contract.closed (fun s => s = initial)).Equivalent third retryThird := by
+  rintro _ rfl
+  have law := certificate.right (false,0)
+  simp only [Third.inputs, Boundary.points, Weight.pure_bind] at law
+  change pushforward Result.closed (third.law initial) =
+    pushforward Result.closed (retryThird.law initial)
+  have view (p : Program 3 third.shape) :
+      pushforward Result.closed (p.law initial) =
+        p.body.after {store := initial} (fun t => Weight.pure t.result.closed) :=
+    pushforward_pushforward State.result Result.closed _
+  rw [view, view]
+  refine Eq.trans ?_ (Eq.trans law.symm ?_)
+  · simp only [third, Cmd.block, Cmd.done, Cmd.after_seq, Cmd.after_op]
+    rw [Cmd.after_uniform _ (n := 3) (by rfl) (by rfl) (by decide), target, bind_pushforward]
+    apply congrArg (Weight.bind (Kuno.uniform 3))
+    funext i
+    fin_cases i <;> first
+      | rw [Cmd.after_branch_yes _ (by rfl), Cmd.after_op]; rfl
+      | rw [Cmd.after_branch_no _ (by rfl), Cmd.after_op]; rfl
+  · unfold Third.observe
+    simp only [finish, retryThird, Cmd.block, Cmd.after_seq, Cmd.after_op]
+    rfl
+
 /-! ## An in-place shuffle of three elements -/
 
 kuno sampler shufflePrefix (n : Word) (xs : RWBuffer) given 64
@@ -730,6 +896,39 @@ where
     xs[n] := y
     xs[j] := x
   return Complete(n)
+
+
+/-- Recheck the guard after the first swap. The second reads the updated
+array even if the two swaps touch the same cell. -/
+kuno sampler shuffleGrouped (n : Word) (xs : RWBuffer) given 64
+  returns Complete(Word)
+  requests Prefix(Word)
+where
+  var j x y
+  while 1 < n do
+    j ← uniform(n) or need Prefix(n)
+    n := n - 1
+    x ← xs[n]
+    y ← xs[j]
+    xs[n] := y
+    xs[j] := x
+    if 1 < n then
+      j ← uniform(n) or need Prefix(n)
+      n := n - 1
+      x ← xs[n]
+      y ← xs[j]
+      xs[n] := y
+      xs[j] := x
+  return Complete(n)
+
+/-- Grouping alone preserves the full result distribution for every store,
+including odd tails, faults and the number of source draws. -/
+theorem shuffleGrouped_law (s : Store 64 shufflePrefix.shape) :
+    shufflePrefix.law s = shuffleGrouped.law s := by
+  simp only [Program.law, shufflePrefix, shuffleGrouped, Cmd.block, Cmd.after_seq]
+  unfold Cmd.after
+  rw [Cmd.run_group]
+  rfl
 
 def three : Store 64 shufflePrefix.shape := { slot := #v[3,0,0,0], mem := #v[#[0,1,2]] }
 

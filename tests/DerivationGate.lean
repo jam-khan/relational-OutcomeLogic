@@ -310,6 +310,20 @@ run_cmd Elab.Command.liftCoreM do
   let recovery ← dependencies env ``Kuno.Sampling.Examples.recover_law false
   for rule in [``Kuno.Sampling.Draw.interval, ``Kuno.Sampling.Draw.drop] do
     unless recovery.contains rule do throwError "interval recovery lost {rule}"
+  -- The retry examples must discharge progress and reach the actual loop semantics.
+  for proof in [``Kuno.Sampling.Examples.third_closed, ``Kuno.Sampling.Digits.dependent] do
+    let used ← dependencies env proof false
+    for rule in [``Kuno.Sampling.Resolve.Round.resolve, ``Kuno.Sampling.Resolve.Round.finite,
+        ``Kuno.Sampling.Resolve.Progress.geometric] do
+      unless used.contains rule do throwError "{proof} lost {rule}"
+  let digits ← dependencies env ``Kuno.Sampling.Digits.dependent false
+  for rule in [``Kuno.Sampling.Draw.residual, ``Kuno.Sampling.Draw.fuse,
+      ``Kuno.Sampling.Examples.dependent_law] do
+    unless digits.contains rule do throwError "four-phase sampler lost {rule}"
+  unless (← dependencies env ``Kuno.Sampling.Examples.third_closed false).contains
+      ``Kuno.Sampling.Refines.resolveRight do throwError "coin lost private refinement"
+  unless (← dependencies env ``Kuno.Sampling.Examples.shuffleGrouped_law false).contains
+      ``Kuno.Sampling.Group.loop do throwError "shuffle lost guarded grouping"
   let tokenProof ← dependencies env ``Kuno.Tokens.compiled false
   for rule in [``Kuno.Tokens.tickets, ``Kuno.Tokens.valid, ``Kuno.Lang.Programs.Weighted.execute,
       ``Kuno.Schedule.Artifact.scratch_correct] do

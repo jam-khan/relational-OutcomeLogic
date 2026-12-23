@@ -1,4 +1,4 @@
-import Kuno.Sampling.Examples
+import Kuno.Sampling.Digits
 import Kuno.Schedule
 
 /-!

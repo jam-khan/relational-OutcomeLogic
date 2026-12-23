@@ -222,6 +222,24 @@ Suppose a visible proposal leaves a private uniform rank below three. Recovery m
 
 [`recover`](../Kuno/Sampling/Examples.lean) checks both halves of the products with `mulWide` because 10 and 15 overflow a three-bit word. Its proof assumes the rank is uniform **given the proposal**. The caller must establish that property. The code only needs fresh input on the middle rank.
 
+### Retrying with a private phase
+
+[`third` and `retryThird`](../Kuno/Sampling/Examples.lean) both produce a coin with probability $1/3$ of heads. The second program reads a three-bit word. Values 0–1 give heads, 2–6 give tails, and 7 reverses the meanings of heads and tails for the next visit. If $p$ is the initial probability of heads, then $p=2/8+(1-p)/8$. Without the reversal, $p=2/8+p/8$ would give $2/7$.
+
+```lean
+import Kuno.Sampling.Examples
+open Kuno.Sampling Kuno.Sampling.Examples
+
+example : (Contract.closed (fun s => s = initial)).Equivalent third retryThird :=
+  third_closed
+
+#guard third.lower.run 64 [] [7] == some ⟨.done "Coin" [0], #[], 1⟩
+#guard retryThird.lower.run 64 [] [7] == some ⟨.need "More" [1], #[], 1⟩
+#guard retryThird.lower.run 64 [] [7,0] == some ⟨.done "Coin" [0], #[], 2⟩
+```
+
+The checkpoint saves the reversal flag. The [proof of progress](proofs.md#when-loop-iterations-do-not-line-up) covers independent fresh input. A finite caller can observe both the checkpoint and the different cursor.
+
 ### Lowering to words
 
 Use [`Program.lower`](../Kuno/Sampling/Lowering.lean) to obtain a checked, executable word entry. For a program supplied at runtime, `lower?` returns an option. Every draw must have an exhaustion policy. An explicit `or need` keeps its tag and fields. Passing `some "Empty"` adds a new nullary request for any open sites. A duplicate request name fails the entry check.

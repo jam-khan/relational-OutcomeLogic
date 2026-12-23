@@ -55,6 +55,22 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Examples.Table.compress`](../Kuno/Sampling/Examples.lean) | Halve a weighted table’s ticket range while preserving the label distribution. |
 | [`Kuno.Sampling.Examples.recover_law`](../Kuno/Sampling/Examples.lean) | Use a three-bit wide multiply to recover a weighted answer while retaining the proposal. |
 
+## Internal steps and loop transformations
+
+| Result | Guarantee |
+|---|---|
+| [`Kuno.Sampling.Resolve.Round.finite`](../Kuno/Sampling/Loops.lean) | Identify the exact exit weights after any finite number of rounds. |
+| [`Kuno.Sampling.Resolve.mass_exits`](../Kuno/Sampling/Loops.lean) | Account for both completed and pending mass after each round. |
+| [`Kuno.Sampling.Resolve.Round.limit`](../Kuno/Sampling/Loops.lean) | Identify the unbounded loop law even when retries can continue forever. |
+| [`Kuno.Sampling.Resolve.Round.resolve`](../Kuno/Sampling/Loops.lean) | Justify a proposed exit law from a recurrence and a progress proof. |
+| [`Kuno.Sampling.Resolve.Progress.blocks`](../Kuno/Sampling/Loops.lean) | Establish progress when a block of steps has a uniform chance of finishing. |
+| [`Kuno.Sampling.Refines.resolveRight`](../Kuno/Sampling/Loops.lean) | Replace one reference transition with a loop that may take private steps. |
+| [`Kuno.Sampling.Cmd.run_group`](../Kuno/Sampling/Loops.lean) | Preserve the complete fresh state law when grouping two guarded iterations. |
+| [`Kuno.Sampling.Examples.third_closed`](../Kuno/Sampling/Examples.lean) | Prove that a retry loop which complements the next coin gives the target one-third probability. |
+| [`Kuno.Sampling.Examples.shuffleGrouped_law`](../Kuno/Sampling/Examples.lean) | Group successive in-place swaps for every initial store. |
+| [`Kuno.Sampling.Digits.dependent`](../Kuno/Sampling/Digits.lean) | Match all six pair probabilities with a four-phase decoder. |
+| [`Kuno.Sampling.Digits.prefix_mass`](../Kuno/Sampling/Digits.lean) | Calculate the exact pending probability at any depth. |
+
 ## From bounded draws to assembly
 
 | Result | Guarantee |

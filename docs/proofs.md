@@ -87,6 +87,29 @@ The following counts separate reusable proofs from their applications. Each coun
 
 The [dependency check](../tests/DerivationGate.lean) verifies that the standalone and loop proofs both use the same local fusion theorem. Neither proof relies on the six-outcome calculation for the four-bit example. The main cost in this example is proving the effects of division and writes on the live state.
 
+## When loop iterations do not line up
+
+Use [`Cmd.run_group`](../Kuno/Sampling/Loops.lean) for two consecutive visits with the same body. It checks the guard again **after** the first visit. The [grouped shuffle](../Kuno/Sampling/Examples.lean) reads the modified array on the second swap and leaves an odd final swap alone. Grouping by itself preserves the complete fresh state distribution, including the cursor, faults and possible divergence. To optimize the grouped body, apply `Relates.groupLeft` followed by the ordinary loop and local replacement rules. The [tests](../tests/SamplingGate.lean) combine grouping, dependent fusion, buffer writes and a sampled stop flag.
+
+### A reference step can require unbounded private retries
+
+A [round](../Kuno/Sampling/Loops.lean) describes one visit starting with a distribution over concrete states. From phase $a$, let $B(a)$ give the unconditional weights of immediate exits and $T(a)$ give the weights of continuing to each next phase. To justify a target law $F$, prove the following.
+
+1. Establish the initial phase distribution and the active guard. Prove the round equation for every continuation. It must reconstruct the next phase, including any saved randomness the next iteration can read.
+2. Check $F(a)=B(a)+\sum_b T(a,b)F(b)$ at every phase.
+3. Prove that the pending mass becomes arbitrarily small. A decreasing rank, a uniform chance of leaving each round, or such a chance within a fixed block of rounds suffices.
+
+`Refines.resolveRight` turns these facts into an ordinary refinement. Without progress the recurrence alone is ambiguous. A loop with no exits that always repeats its state satisfies the recurrence for every $F$, yet has zero exit mass. `Resolve.Round.limit` still describes its actual semantics.
+
+The [one-third coin](language.md#retrying-with-a-private-phase) changes which bit it returns after rejection. A more demanding example, [`Digits.dependent`](../Kuno/Sampling/Digits.lean), carries a uniform rank between four phases. The six weights of the dependent pair start at $(6,3,3,2,2,2)/18$. On each four-bit word the decoder commits complete tickets to each answer and carries the unassigned tickets into the next phase. A fresh restart would lose their unequal weights.
+
+| Words read | Prefixes | Pending with 2A fusion | Pending with the four-phase decoder |
+|---|---:|---:|---:|
+| 1 | 16 | 4 | 4 |
+| 2 | 256 | 6 | 3 |
+
+The [tests](../tests/SamplingGate.lean) enumerate the decoder through four words. `Digits.prefix_mass` proves that after $n$ words the pending probability is the current phase width divided by $16^n$. The widths start at one and then repeat four, three, two. The decoder uses a natural-number ticket up to 63. Its proof covers the executable transition function and fresh loop kernel. The named coin and shuffle also run through Kuno’s word lowering.
+
 ## Why this interface
 
 In the [four ticket comparisons](evaluation/proof-study.md), pRelOL saved three theorem lines across four rewrites. The equational prototype required another certificate language for almost the same local obligations. It remains in the benchmark. We also tested a loop in which the caller’s earlier replies determine how the sampler uses future randomness.

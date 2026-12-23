@@ -16,7 +16,9 @@ Kuno.Sampling.Semantics interprets abstract draws under fresh input.
 Kuno.Sampling.Refinement relates fragments carrying private random state.
 Kuno.Sampling.Context checks which slots the surrounding program can read.
 Kuno.Sampling.Fusion proves local bounded-draw optimizations using Kuno.Sampling.Rules.
-Kuno.Sampling.Lowering turns them into checked word programs.
+Kuno.Sampling.Loops proves private retries and grouping of guarded iterations.
+Kuno.Sampling.Digits demonstrates a sampler carrying a rank across four phases.
+Kuno.Sampling.Lowering turns sampling programs into checked word programs.
 Open scoped Kuno.Sampling for named sampler declarations. Kuno.Samplers
 collects the executable samplers. This import adds the applications,
 the completeness theorems and the handwritten x86-64 kernels.

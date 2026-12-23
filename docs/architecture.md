@@ -26,10 +26,12 @@ When a replacement changes the buffer layout, use [Schedule.Call and Schedule.Ch
 | [`Kuno.Sampling.Semantics`](../Kuno/Sampling/Semantics.lean) | Interpret fresh draws, relate fragments and specify which results a caller sees. |
 | [`Kuno.Sampling.Refinement`](../Kuno/Sampling/Refinement.lean) | Relate fragments by the conditional distribution of each side’s live state. |
 | [`Kuno.Sampling.Context`](../Kuno/Sampling/Context.lean) | Check what surrounding code can read and [lift a local edit through a loop](proofs.md#reusing-a-local-proof). |
+| [`Kuno.Sampling.Loops`](../Kuno/Sampling/Loops.lean) | Prove [private retries and grouped iterations](proofs.md#when-loop-iterations-do-not-line-up), including progress. |
 | [`Kuno.Sampling.Rules`](../Kuno/Sampling/Rules.lean) | Factor finite draws, solve a fallback distribution or skip a draw inside an interval. |
 | [`Kuno.Sampling.Fusion`](../Kuno/Sampling/Fusion.lean) | Replace two draws by a packed rank and, for dependent bounds, a conditional fallback. |
 | [`Kuno.Sampling.Lowering`](../Kuno/Sampling/Lowering.lean) | Replace bounded draws with checked retry loops and prove the resulting word law. |
 | [`Kuno.Sampling.Examples`](../Kuno/Sampling/Examples.lean) | Follow exact probability proofs and see when packing or delaying a draw is observable. |
+| [`Kuno.Sampling.Digits`](../Kuno/Sampling/Digits.lean) | Follow the four-phase dependent sampler and its exact exit distribution. |
 | [`Kuno.Sampling`](../Kuno/Sampling.lean) | Connect the sampler, finite replies and the Kraken x86-64 contract for every compiler plan. |
 | [`Kuno.Lang.Syntax`](../Kuno/Lang/Syntax.lean) | Define entries and check slot initialization, buffer permissions and exit shapes. |
 | [`Kuno.Lang.Execution`](../Kuno/Lang/Execution.lean) | Run a program on a tape or prove a big-step execution and its effects. |
