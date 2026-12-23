@@ -79,7 +79,8 @@ The following counts separate reusable proofs from their applications. Each coun
 | Proof task | Declarations | Lines |
 |---|---|---:|
 | Draw calculation | `Draw.fuse`, `residual`, `blocks`, `recycle` | 47 |
-| Word arithmetic and state updates | `unpack`, `after_pack`, `after_spend`, `successor` | 70 |
+| Word arithmetic and state updates | `unpack`, `after_pack`, `cutoff`, `after_spend`, `successor_value`, `successor` | 75 |
+| Compute expected words | `tail_mean`, `fuse_words`, `separate_words` | 34 |
 | Connect arithmetic to the draw rule | `Fusion.dependentOn` | 19 |
 | Close the standalone program | `fusedWith_closed` | 5 |
 | Instantiate and lift the edit into the loop | `Batch.optimize`, `collect_closed` | 5 |
@@ -109,6 +110,46 @@ The [one-third coin](language.md#retrying-with-a-private-phase) changes which bi
 | 2 | 256 | 6 | 3 |
 
 The [tests](../tests/SamplingGate.lean) enumerate the decoder through four words. `Digits.prefix_mass` proves that after $n$ words the pending probability is the current phase width divided by $16^n$. The widths start at one and then repeat four, three, two. The decoder uses a natural-number ticket up to 63. Its proof covers the executable transition function and fresh loop kernel. The named coin and shuffle also run through Kuno’s word lowering.
+
+## Expected word savings
+
+A bounded draw counts once in the source. Lowering may read several words before accepting. For $M=2^w$ and a positive bound $m$, each trial accepts $M-(M\bmod m)$ of the $M$ inputs. Its mean cost is $W(m)=M/(M-(M\bmod m))$ words. A stopped command or a zero-bound fault reads nothing.
+
+Use [`Program.words`](../Kuno/Sampling/Cost.lean) to sum these charges. A sequence pays for the second command on the outcomes of the first. A branch pays only for the chosen arm. A loop takes the limit of finite accumulated charges, so an infinite loop that reads once per iteration costs infinity even though it has no exit cursor. [`Program.lower_words`](../Kuno/Sampling/Lowering.lean) identifies the expected physical cursor with this sum for a call of mass one. To claim a saving via `Contract.Equivalent.improves`, also prove that the reference cost is finite.
+
+### A worked comparison
+
+All three variants below have the same joint distribution of $(x,y)$ with independent four-bit words and private refills. The first draw chooses $x$ below three, and $y$ is uniform below $x+1$.
+
+| Implementation | Mean physical words | Still pending after two words | Proof covers |
+|---|---:|---:|---|
+| Two draws | 94/45 ≈ 2.08889 | 21/256 | Lowered entry |
+| Factor-five fusion | 287/225 ≈ 1.27556 | 6/256 | Lowered entry |
+| Four-phase decoder | 1723/1365 ≈ 1.26227 | 3/256 | Transition function and loop kernel |
+
+For [fusion](../Kuno/Sampling/Fusion.lean), pay $W(3k)$ once. When the second bound is $m$, only the last $k\bmod m$ of the $k$ offsets need a redraw. Average the extra charge $(k\bmod m)W(m)/k$ over the three possible bounds. The choice of factor depends on width. At 64 bits, six fits and divides into complete blocks for all three bounds. [`six_compiled`](../Kuno/Sampling.lean) proves that the completed Kraken replies cost exactly $2^{64}/(2^{64}-16)$ words in expectation.
+
+[The decoder](../Kuno/Sampling/Digits.lean) halves the two-word tail relative to factor five. The improvement in the mean is only $272/20475$ words, about **1.04%**. To prove optimality, fix a label of probability $p$. At depth $n$ each resolved prefix commits mass $16^{-n}$, so at most $\lfloor 16^n p\rfloor$ prefixes can have committed to this label. The decoder attains the resulting pending bound at every depth. Summing all tails lower-bounds the expected reads of any deterministic decoder starting without private entropy and using only independent four-bit words. This argument places no bound on runtime.
+
+### Credit across repeated requests
+
+[`Amortized`](../Kuno/Sampling/Cost.lean) adds one inequality to a refinement. On each row, check
+
+$$
+  C_{\mathrm{opt}} + s + \mathbb E_K[\Psi] \le C_{\mathrm{ref}} + \Phi.
+$$
+
+Here $s$ is the claimed saving, $K$ is the shared transition, and $\Phi,\Psi$ are incoming and outgoing credit. Sequence two proofs using the same intermediate credit. Its expectation must be finite to cancel it. A loop accumulates savings over actual visits. [`Amortized.improves`](../Kuno/Sampling/Lowering.lean) deducts the initial credit when certifying a physical saving on lowered entries.
+
+For example, the [bit cache](../Kuno/Sampling/Cache.lean) keeps a uniform quotient after returning a low bit. With $j$ bits left, use credit $(w-1-j)/w$ and save $(w-1)/w$ per request. Starting empty, $n$ requests cost exactly $\lceil n/w\rceil$ words. A caller stopping on past replies pays at most $(\mathbb E[N]+w-1)/w$ words when the expected request count is finite. The first request still costs one word. These are kernel proofs for a mathematical cache.
+
+```lean
+import Kuno.Sampling.Cache
+open Kuno.Sampling
+
+example : Cache.batch (fun (n : Nat) _ => n + 1) 65 ((0, (0 : Fin 64)), 0) = 2 := by
+  norm_num [Cache.empty_words]
+```
 
 ## Why this interface
 

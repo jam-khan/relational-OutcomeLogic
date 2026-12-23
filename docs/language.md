@@ -214,7 +214,7 @@ In general `fusedWith_closed` requires $n,k>0$ and $nk<2^w$ for first bound $n$,
 | 1 | 16 | 16 | 4 |
 | 2 | 256 | 21 | 6 |
 
-The [64-bit proof](../Kuno/Sampling.lean) gives each valid Kraken plan the finite behavior of the optimized program. With independent refill the completed calls have the reference distribution on control and memory. Timing and the distribution of cursors are separate questions.
+The [64-bit proof](../Kuno/Sampling.lean) gives each valid Kraken plan the finite behavior of the optimized program. With independent refill the completed calls have the reference distribution on control and memory. The [cost proof](proofs.md#expected-word-savings) gives exact four-bit means of 94/45 for the original and 287/225 for factor five. With 64-bit words, factor six is also legal. It avoids every fallback because each possible second bound divides six.
 
 ### Recovering a weighted answer after rejection
 
@@ -237,6 +237,8 @@ example : (Contract.closed (fun s => s = initial)).Equivalent third retryThird :
 #guard retryThird.lower.run 64 [] [7] == some ⟨.need "More" [1], #[], 1⟩
 #guard retryThird.lower.run 64 [] [7,0] == some ⟨.done "Coin" [0], #[], 2⟩
 ```
+
+The original coin pays for a draw below three. Six of eight words succeed, so the mean cost is $8/6=4/3$. The alternating loop accepts seven of eight on every visit and pays $8/7$ words on average. [`third_improves`](../Kuno/Sampling/Examples.lean) proves the saving of $4/21$ words per call on the lowered entries.
 
 The checkpoint saves the reversal flag. The [proof of progress](proofs.md#when-loop-iterations-do-not-line-up) covers independent fresh input. A finite caller can observe both the checkpoint and the different cursor.
 
@@ -269,6 +271,7 @@ The [implementation](../Kuno/Sampling/Lowering.lean) adds three scalar slots sha
 | Finite tape | Each bounded draw agrees with [`scan`](../Kuno/Samplers/Primitives.lean), including the exact physical cursor and the checkpoint on exhaustion. |
 | Fresh input, control and memory | `Program.lower_closed` preserves the law through sequences, branches and loops. `Contract.Equivalent.lower` transfers an optimization proof to the two word entries. |
 | Fresh input, cursor included | `Program.lower_counting` applies when every positive bound divides $M$. The retry loop then consumes one word per successful draw. |
+| Fresh input, expected physical reads | For a call that terminates with probability one, [`Program.lower_words`](../Kuno/Sampling/Lowering.lean) equates the mean lowered cursor with [`Program.words`](../Kuno/Sampling/Cost.lean), including retries. |
 
 The expected number of words for one positive draw is $M/(M - (M \bmod n))$. A four-bit die costs $16/12 = 4/3$ words on average. Both choices in the delayed-draw example are binary, so [`delay_improves`](../Kuno/Sampling/Examples.lean) certifies the reduction from 2 to 1.5 **physical words** per fresh call. With the one-word tape `[0]`, the eager entry requests input while the delayed one returns `Skip`. The fresh optimization therefore needs a separate justification for finite callers.
 

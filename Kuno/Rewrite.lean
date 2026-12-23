@@ -390,14 +390,29 @@ private theorem geometric_cost (a : ℝ≥0∞) (pos : 0 < a) (sub : a ≤ 1) :
     nsmul_eq_mul, r]
   ac_rfl
 
+/-- Every successful scan pays the incoming cursor once. Rejections
+increase only the incremental cost, independently of the starting position. -/
+theorem cursor_limit_from (hn : 0 < n) (le : n ≤ M) (i : ℕ) :
+    (⨆ k, Weight.expectation (iid (uniform M) k)
+      (fun xs => completedCursor (scan n i xs))) =
+      i + (M : ℝ≥0∞) / ↑(M - M % n) := by
+  have ⟨pos, sub⟩ := hitBounds hn le
+  let a := Weight.mass (hits M n)
+  have one : (∑' j : ℕ, (1 - a) ^ j * (a * i)) = i := by
+    rw [ENNReal.tsum_mul_right, ENNReal.tsum_geometric,
+      ENNReal.sub_sub_cancel ENNReal.one_ne_top sub,
+      ENNReal.inv_mul_cancel_left pos.ne' (ne_top_of_le_ne_top ENNReal.one_ne_top sub)]
+  simp only [prefix_cost hn le, Nat.add_assoc i, Nat.cast_add i, mul_add]
+  rw [← ENNReal.tsum_eq_iSup_nat, tsum_add, one, geometric_cost _ pos sub,
+    mass_hits (hn.trans_le le)]
+  exact congrArg (fun x => (i : ℝ≥0∞) + x)
+    (ENNReal.inv_div (Or.inl (by simp)) (Or.inl (by exact_mod_cast (hn.trans_le le).ne')))
+
 theorem cursor_limit (hn : 0 < n) (le : n ≤ M) :
     (⨆ k, Weight.expectation (iid (uniform M) k)
       (fun xs => completedCursor (scan n 0 xs))) =
       (M : ℝ≥0∞) / ↑(M - M % n) := by
-  have ⟨pos, sub⟩ := hitBounds hn le
-  simp only [prefix_cost hn le, zero_add]
-  rw [← ENNReal.tsum_eq_iSup_nat, geometric_cost _ pos sub, mass_hits (hn.trans_le le)]
-  exact ENNReal.inv_div (Or.inl (by simp)) (Or.inl (by exact_mod_cast (hn.trans_le le).ne'))
+  simpa using cursor_limit_from hn le 0
 
 end
 end Kuno.Logic

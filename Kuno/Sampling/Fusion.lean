@@ -1,4 +1,4 @@
-import Kuno.Sampling.Context
+import Kuno.Sampling.Cost
 import Kuno.Sampling.Rules
 
 /-!
@@ -12,6 +12,7 @@ below is in the sampling language. The proof uses the actual word operations.
 namespace Kuno.Sampling.Fusion
 open Lang RelOL
 open RelOL.Prob hiding Cmd
+open scoped ENNReal
 
 variable {w : Nat} {g : Shape} {L : Slots g} {n k : Nat}
   {x y r z : Slot g} {s t : State w g} {e : Expr w g}
@@ -137,14 +138,13 @@ structure Safe (L : Slots g) (y r z : Slot g) (e : Expr w g) : Prop where
   distinct : r ≠ z
   reads : (inputs e).toFinset ⊆ L.erase y
 
-private theorem after_spend (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
+private theorem cutoff (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
     (on : s.active = true) (hk : k < 2 ^ w) (j : Fin k)
     (pos : 0 < (e.eval s.store).toNat) :
-    (spend y r z k e).after (write t r (.ofNat w j.val)) (see L) =
-      if j.val < k - k % (e.eval s.store).toNat then
-        see L (accept s y (j.val % (e.eval s.store).toNat))
-      else Weight.bind (Kuno.uniform (e.eval s.store).toNat)
-        (fun i => see L (accept s y i.val)) := by
+    ∃ d, (write t r (.ofNat w j.val)).perform (.divRem z y (.lit (.ofNat w k)) e) = d ∧
+      LiveEq (L.erase y) s d ∧ (Expr.slot r).eval d.store = .ofNat w j.val ∧
+      ((Test.lt (.slot r) (.sub (.lit (.ofNat w k)) (.slot y))).holds d = true ↔
+        j.val < k - k % (e.eval s.store).toNat) := by
   let v := e.eval s.store
   let a := BitVec.ofNat w k
   let b := BitVec.ofNat w j.val
@@ -172,6 +172,19 @@ private theorem after_spend (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
       show d.store.slot[r.val] = b from read, show d.store.slot[y.val] = a % v from value,
       BitVec.ult_iff_lt, BitVec.lt_def, BitVec.toNat_sub_of_le le, BitVec.toNat_umod,
       show a.toNat = k from lit hk, show b.toNat = j.val from lit (j.isLt.trans hk)]
+  exact ⟨d, first, hd, read, guard⟩
+
+private theorem after_spend (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
+    (on : s.active = true) (hk : k < 2 ^ w) (j : Fin k)
+    (pos : 0 < (e.eval s.store).toNat) :
+    (spend y r z k e).after (write t r (.ofNat w j.val)) (see L) =
+      if j.val < k - k % (e.eval s.store).toNat then
+        see L (accept s y (j.val % (e.eval s.store).toNat))
+      else Weight.bind (Kuno.uniform (e.eval s.store).toNat)
+        (fun i => see L (accept s y i.val)) := by
+  obtain ⟨d, first, hd, read, guard⟩ := cutoff safe h on hk j pos
+  let v := e.eval s.store
+  let b := BitVec.ofNat w j.val
   have same := (hd.mono safe.reads).eval on
   rw [spend, Cmd.after_seq, Cmd.after_op, first]
   split
@@ -179,7 +192,8 @@ private theorem after_spend (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
     rw [Cmd.after_branch_yes _ (guard.mpr ok), Cmd.after_op,
       divide (hd.active.symm.trans on) (by rwa [← same]), ← same, read, residue,
       show b.toNat = j.val from lit (j.isLt.trans hk)]
-    have step := (hd.hide (hidden _ safe.temp) (b / v)).put (BitVec.ofNat w (j.val % v.toNat))
+    have step := (hd.hide (fun hz => safe.temp (Finset.erase_subset _ _ hz)) (b / v)).put
+      (BitVec.ofNat w (j.val % v.toNat))
     exact congrArg Weight.pure (LiveEq.view_eq (step.transport rfl rfl)).symm
   next no =>
     rw [Cmd.after_branch_no _ (Bool.eq_false_iff.mpr (mt guard.mp no)),
@@ -187,6 +201,62 @@ private theorem after_spend (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
     apply congrArg (Weight.bind _)
     funext i
     exact congrArg Weight.pure (hd.accept i.val).view_eq.symm
+
+private theorem tail_mean (m : Nat) (u : ℝ≥0∞) :
+    Weight.expectation (Kuno.uniform k) (fun j => if j.val < k - k % m then 0 else u) =
+      (k % m : Nat) / (k : ℝ≥0∞) * u := by
+  let f (i : Nat) := (k : ℝ≥0∞)⁻¹ * (if i < k - k % m then 0 else u)
+  rw [Weight.expectation, tsum_fintype]
+  change ∑ j : Fin k, f j.val = _
+  rw [Fin.sum_univ_eq_sum_range f]
+  conv_lhs => arg 1; arg 1; rw [← Nat.sub_add_cancel (Nat.mod_le k m)]
+  rw [Finset.sum_range_add]
+  have zero : ∑ i ∈ Finset.range (k - k % m), f i = 0 :=
+    Finset.sum_eq_zero fun i hi => by simp [f, Finset.mem_range.mp hi]
+  rw [zero, zero_add]
+  simp [f, nsmul_eq_mul, div_eq_mul_inv, mul_assoc]
+
+/-- For each first answer, the second draw is charged exactly on the
+incomplete block. This formula includes both rejection loops. -/
+theorem fuse_words (x : Slot g) (on : s.active = true)
+    (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w)
+    (safe : Safe L y r z e)
+    (pos : ∀ i : Fin n, 0 < (e.eval (accept s x i.val).store).toNat) :
+    (fuse x y r z n k e).work s = drawWords w (n*k) +
+      Weight.expectation (Kuno.uniform n) fun i =>
+        let m := (e.eval (accept s x i.val).store).toNat
+        (k % m : Nat) / (k : ℝ≥0∞) * drawWords w m := by
+  have rank : (pack x r n k).work s = drawWords w (n*k) := by
+    simp only [pack, Cmd.work, on, ↓reduceIte, Expr.eval, lit fit, Weight.expectation_const_zero,
+      add_zero]
+  rw [fuse, Cmd.work, rank]
+  congr 1
+  change (pack x r n k).after s (fun t (_ : Unit) => (spend y r z k e).work t) () = _
+  rw [after_pack _ on hn hk fit, Weight.bind_apply]
+  apply tsum_congr
+  intro i
+  dsimp only
+  rw [← tail_mean, Weight.bind_apply, Weight.expectation]
+  apply congrArg (Kuno.uniform n i * ·)
+  apply tsum_congr
+  intro j
+  obtain ⟨d, first, hd, _, test⟩ := cutoff safe (LiveEq.refl _ _) (by exact on)
+    ((Nat.le_mul_of_pos_left k hn).trans_lt fit) j (pos i)
+  have active := hd.active.symm.trans (show (accept s x i.val).active = true from on)
+  have same := (hd.mono safe.reads).eval (by exact on)
+  simp only [spend, Cmd.work, Cmd.run, Cmd.interpret, sem_assign, Weight.expectation_pure,
+    zero_add, first, test, active, ↓reduceIte, ← same]
+
+/-- Cost of the two original draws, including the dependence of the
+second bound on the accepted first value. -/
+theorem separate_words (x y : Slot g) (e : Expr w g) (on : s.active = true)
+    (hn : 0 < n) (fit : n < 2 ^ w) :
+    (separate x y n e).work s = drawWords w n + Weight.expectation (Kuno.uniform n)
+      (fun i => drawWords w (e.eval (accept s x i.val).store).toNat) := by
+  rw [separate, Cmd.work, Cmd.run_uniform on, Expr.eval, lit fit, below, ite_eq_right hn.ne',
+    Weight.expectation_pushforward]
+  simp only [Cmd.work, on, ↓reduceIte, Expr.eval, lit fit,
+    show ∀ i, (accept s x i).active = true from fun _ => on]
 
 /-- Fuse two draws even when the second bound depends on the first answer.
 Only reachable first answers need a positive second bound. -/
@@ -226,6 +296,14 @@ theorem dependent (x : Slot g) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w)
   .consequence (fun _ _ h => ⟨h, trivial⟩)
     (dependentOn (fun _ => True) x hn hk fit safe (fun s _ => pos s)) (fun _ _ h => h)
 
+theorem successor_value (x : Slot g) (s : State w g) (hn : 0 < n)
+    (fn : n < 2 ^ w) (i : Fin n) :
+    ((Expr.add (.slot x) (.lit 1)).eval (accept s x i.val).store).toNat = i.val + 1 := by
+  have inc : i.val + 1 < 2 ^ w := Nat.lt_of_le_of_lt i.isLt fn
+  have one : 1 < 2 ^ w := lt_of_le_of_lt hn fn
+  rw [Expr.eval, BitVec.toNat_add, Expr.eval, accept_value _ _ (i.isLt.trans fn), Expr.eval,
+    show (1 : Word w).toNat = 1 from lit one, Nat.mod_eq_of_lt inc]
+
 /-- A frequent dependent bound is the number of choices up to and including
 the first answer. Its addition cannot wrap when the first bound fits. -/
 theorem successor (x : Slot g) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w)
@@ -234,11 +312,7 @@ theorem successor (x : Slot g) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w)
       fuse x y r z n k (.add (.slot x) (.lit 1) : Expr w g) := by
   apply dependent x hn hk fit safe
   intro s _ i
-  have fn := (Nat.le_mul_of_pos_right n hk).trans_lt fit
-  have inc : i.val + 1 < 2 ^ w := Nat.lt_of_le_of_lt i.isLt fn
-  have one : 1 < 2 ^ w := lt_of_le_of_lt hn fn
-  rw [Expr.eval, BitVec.toNat_add, Expr.eval, accept_value _ _ (i.isLt.trans fn), Expr.eval,
-    show (1 : Word w).toNat = 1 from lit one, Nat.mod_eq_of_lt inc]
+  rw [successor_value x s hn ((Nat.le_mul_of_pos_right n hk).trans_lt fit)]
   exact Nat.succ_pos _
 
 end Kuno.Sampling.Fusion

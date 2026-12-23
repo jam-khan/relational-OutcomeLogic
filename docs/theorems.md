@@ -71,6 +71,30 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Digits.dependent`](../Kuno/Sampling/Digits.lean) | Match all six pair probabilities with a four-phase decoder. |
 | [`Kuno.Sampling.Digits.prefix_mass`](../Kuno/Sampling/Digits.lean) | Calculate the exact pending probability at any depth. |
 
+## Expected random words
+
+| Result | Guarantee |
+|---|---|
+| [`Kuno.Sampling.Amortized.seq`](../Kuno/Sampling/Cost.lean) | Carry a finite expected credit into a continuation and add the expected savings. |
+| [`Kuno.Sampling.Amortized.cases`](../Kuno/Sampling/Cost.lean) | Mix input rows, savings and credit with the same probabilities. |
+| [`Kuno.Sampling.Amortized.branch`](../Kuno/Sampling/Cost.lean) | Use different transitions and savings under an observable test. |
+| [`Kuno.Sampling.Amortized.loop`](../Kuno/Sampling/Cost.lean) | Charge every visited iteration, including unfinished paths. |
+| [`Kuno.Sampling.Cmd.work_group`](../Kuno/Sampling/Cost.lean) | Preserve expected consumption when grouping two guarded iterations. |
+| [`Kuno.Sampling.Resolve.Round.work`](../Kuno/Sampling/Cost.lean) | Use the exit proof’s conditional state law to charge private rounds. |
+| [`Kuno.Sampling.Resolve.Progress.work_eq`](../Kuno/Sampling/Cost.lean) | Verify a bounded solution of the expected cost recurrence. |
+| [`Kuno.Sampling.Program.lower_words`](../Kuno/Sampling/Lowering.lean) | Identify expected physical reads with the lowered cursor for normalized calls. |
+| [`Kuno.Sampling.Amortized.improves`](../Kuno/Sampling/Lowering.lean) | Deduct initial credit and certify the saving on the lowered entries. |
+| [`Kuno.Sampling.Fusion.fuse_words`](../Kuno/Sampling/Fusion.lean) | Compute the exact cost of a fused pair with a state-dependent second bound. |
+| [`Kuno.Sampling.Examples.fused_improves`](../Kuno/Sampling/Examples.lean) | Save 61/75 of a four-bit word on the dependent pair. |
+| [`Kuno.Sampling.Examples.third_improves`](../Kuno/Sampling/Examples.lean) | Save 4/21 of a three-bit word on the one-third coin. |
+| [`Kuno.Sampling.Examples.shuffleGrouped_words`](../Kuno/Sampling/Examples.lean) | Show that grouping shuffle iterations on its own saves no words. |
+| [`Kuno.Sampling.Digits.expected_words`](../Kuno/Sampling/Digits.lean) | Establish the exact mean of 1723/1365 four-bit words for the decoder. |
+| [`Kuno.Sampling.Digits.prefix_optimal`](../Kuno/Sampling/Digits.lean) | Bound the unresolved mass of every deterministic prefix decision meeting the label quotas. |
+| [`Kuno.Sampling.Digits.optimal`](../Kuno/Sampling/Digits.lean) | Sum the prefix bounds to obtain a lower bound on expected reads. |
+| [`Kuno.Sampling.Cache.law`](../Kuno/Sampling/Cache.lean) | Preserve the client’s final state law when reusing bits across requests. |
+| [`Kuno.Sampling.Cache.adaptive`](../Kuno/Sampling/Cache.lean) | Bound the cost of a client whose stopping decision depends on earlier bits. |
+| [`Kuno.Sampling.Cache.empty_words`](../Kuno/Sampling/Cache.lean) | Charge exactly ceil(n/w) words for a fixed number of bits from an empty cache. |
+
 ## From bounded draws to assembly
 
 | Result | Guarantee |
@@ -85,6 +109,8 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Examples.delay_improves`](../Kuno/Sampling/Examples.lean) | Certify an expected saving of half a physical word per fresh call. |
 | [`Kuno.Sampling.Program.compiled`](../Kuno/Sampling.lean) | Combine a finite-tape specification with Kraken decoding and the abstract fresh law. |
 | [`Kuno.Sampling.Contract.Equivalent.compiled`](../Kuno/Sampling.lean) | Compile a loop-free optimized program against its reference law under independent refill. |
+| [`Kuno.Sampling.Contract.Equivalent.compiled_words`](../Kuno/Sampling.lean) | Carry an exact expected word cost through a loop-free optimized program to completed Kraken replies. |
+| [`Kuno.Sampling.Examples.six_compiled`](../Kuno/Sampling.lean) | Compile the factor-six dependent pair and account for its single bounded scan. |
 | [`Kuno.Sampling.Examples.fused_compiled`](../Kuno/Sampling.lean) | Relate every valid Kraken plan for the 64-bit fused sampler to the two-draw source. |
 | [`Kuno.Sampling.Examples.draws_compiled`](../Kuno/Sampling.lean) | Implement both scans exactly on every tape and return a uniform pair under independent refill. |
 

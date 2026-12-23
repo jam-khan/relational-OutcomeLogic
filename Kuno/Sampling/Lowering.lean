@@ -1,4 +1,4 @@
-import Kuno.Sampling.Semantics
+import Kuno.Sampling.Cost
 import Kuno.Samplers.Programs
 import Kuno.Rewrite
 
@@ -380,22 +380,31 @@ theorem bounded_fresh {β : Type} (x : Slot g) (tag : String) (es : List (Expr w
       | cons u xs => simp [scan, trial, exactWord, out]
     · exact congrArg Weight.pure (hide exactWord _ _)
 
-/-- Exact expected physical words for one live draw starting at cursor zero. -/
-theorem bounded_words (x : Slot g) (tag : String) (es : List (Expr w g))
+/-- A live draw advances any incoming cursor by the mean scan length. -/
+theorem bounded_cursor (x : Slot g) (tag : String) (es : List (Expr w g))
     (live : t.store.control = .running) (value : (e.eval (trim t.store)).toNat = n)
-    (pos : 0 < n) (start : t.cursor = 0) :
+    (pos : 0 < n) :
     Weight.expectation (sem (Lang.interpret .fresh (bounded x e tag es)) t)
-      (fun r => r.cursor) = (2 ^ w : Nat) / ((2 ^ w - 2 ^ w % n : Nat) : ℝ≥0∞) := by
+      (fun r => r.cursor) = ↑t.cursor + drawWords w n := by
   have fit : n ≤ 2 ^ w := value ▸ (e.eval (trim t.store)).isLt.le
   have eq := congrFun (completed x tag es live value pos (fun _ i (_ : Unit) => ↑i)) ()
-  rw [iSup_apply, start] at eq
-  rw [← Logic.cursor_limit pos fit]
+  rw [iSup_apply] at eq
+  rw [drawWords, ite_eq_right pos.ne', ← Logic.cursor_limit_from pos fit]
   refine eq.trans (iSup_congr fun k => ?_)
   rw [Weight.bind_apply]
   apply tsum_congr
   intro xs
   simp only [Logic.completedCursor]
   split <;> rfl
+
+/-- Expected physical words for one live draw starting at cursor zero. -/
+theorem bounded_words (x : Slot g) (tag : String) (es : List (Expr w g))
+    (live : t.store.control = .running) (value : (e.eval (trim t.store)).toNat = n)
+    (pos : 0 < n) (start : t.cursor = 0) :
+    Weight.expectation (sem (Lang.interpret .fresh (bounded x e tag es)) t)
+      (fun r => r.cursor) = (2 ^ w : Nat) / ((2 ^ w - 2 ^ w % n : Nat) : ℝ≥0∞) := by
+  rw [bounded_cursor x tag es live value pos, start, Nat.cast_zero, zero_add, drawWords,
+    ite_eq_right pos.ne']
 
 end Lowering
 
@@ -413,6 +422,31 @@ def Cmd.LoopFree : Cmd w g → Prop
   | .seq a b | .branch _ a b => a.LoopFree ∧ b.LoopFree
   | .loop .. => False
   | .uniform .. | .word .. | .op _ => True
+
+theorem Cmd.LoopFree.probability {a : Cmd w g} (h : a.LoopFree) (s : State w g) :
+    Weight.IsProbability (a.run s) := by
+  induction a generalizing s with
+  | op => exact Weight.isProbability_pure _
+  | word =>
+    cases live : s.active with
+    | false => rw [run_stopped _ live]; exact Weight.isProbability_pure _
+    | true =>
+      rw [run_word live, Weight.IsProbability, mass_pushforward]
+      exact uniform_prob (by positivity)
+  | uniform =>
+    cases live : s.active with
+    | false => rw [run_stopped _ live]; exact Weight.isProbability_pure _
+    | true => rw [run_uniform live]; exact below_probability ..
+  | seq a b ha hb => exact (ha h.1 s).bind (hb h.2)
+  | branch p a b ha hb =>
+    by_cases on : p.guard s
+    · rw [run, interpret, sem_ite_pos on]; exact ha h.1 s
+    · rw [run, interpret, sem_ite_neg on]; exact hb h.2 s
+  | loop => contradiction
+
+theorem Program.probability {p : Program w g} (finite : p.body.LoopFree) (s : Store w g) :
+    Weight.IsProbability (p.law s) :=
+  (finite.probability _).bind fun _ => Weight.isProbability_pure _
 
 namespace Lowering
 
@@ -553,6 +587,198 @@ theorem emit_relates {c : Cmd w g} {d : Stmt w (frame g extra)}
     exact Relates.loop (Agree count) (fun _ _ h => h) (fun _ _ h => h.guard p)
       (fun _ _ h => ia ha keep _ _ h.1) (fun _ _ h _ => h)
 
+/-! ## Accounting for rejected words inside a program -/
+
+private theorem total_bind {X Y : Type} {μ : Weight X} {f : X → Weight Y}
+    (sub : Weight.IsSubprob μ) (valid : ∀ x, Weight.IsSubprob (f x))
+    (total : Weight.IsProbability (Weight.bind μ f)) :
+    Weight.IsProbability μ ∧ ∀ x ∈ Weight.support μ, Weight.IsProbability (f x) := by
+  have full : Weight.IsProbability μ := le_antisymm sub
+    (total.ge.trans (Weight.mass_bind_le_mass μ f fun x _ => valid x))
+  refine ⟨full, fun x hx => le_antisymm (valid x) (le_of_not_gt fun lt => ?_)⟩
+  have nz : μ x ≠ 0 := hx
+  have fin : μ x ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top ((le_tsum μ x).trans sub)
+  rw [Weight.IsProbability, Weight.mass_bind, Algebra.ennreal_sum_eq_tsum] at total
+  have strict := ENNReal.tsum_lt_tsum (f := fun y => μ y * Weight.mass (f y)) (g := μ)
+    (ne_top_of_le_ne_top ENNReal.one_ne_top total.le)
+    (fun y => (mul_le_mul_right (valid y) (μ y)).trans_eq (mul_one _))
+    ((ENNReal.mul_lt_mul_right nz fin lt).trans_eq (mul_one _))
+  rw [total, ← Weight.mass_eq_tsum, full] at strict
+  exact lt_irrefl _ strict
+
+private theorem cursor_mono {h : Shape} (d : Stmt w h) (s t : State w h)
+    (ht : t ∈ Weight.support (sem (Lang.interpret .fresh d) s)) : s.cursor ≤ t.cursor := by
+  induction d generalizing s t with
+  | op a =>
+    simp only [Lang.interpret, sem_assign, Weight.support_pure, Set.mem_singleton_iff] at ht
+    subst t
+    unfold State.perform
+    split <;> exact le_rfl
+  | read x k es =>
+    by_cases h : s.active = true
+    · rw [Lang.interpret, sem_ite_pos (by exact h), Prob.Cmd.draw, sem_sample,
+        pushforward, Weight.mem_support_bind_iff] at ht
+      obtain ⟨i, _, hi⟩ := ht
+      simp only [Weight.support_pure, Set.mem_singleton_iff] at hi
+      subst t
+      exact Nat.le_succ _
+    · rw [sem_stopped _ _ s (Bool.eq_false_iff.mpr h), Weight.support_pure,
+        Set.mem_singleton_iff] at ht
+      exact ht.symm ▸ le_rfl
+  | seq a b ha hb =>
+    rw [Lang.interpret, sem_seq, Weight.mem_support_bind_iff] at ht
+    obtain ⟨u, hu, hut⟩ := ht
+    exact (ha s u hu).trans (hb u t hut)
+  | branch p a b ha hb =>
+    by_cases h : p.guard s
+    · rw [Lang.interpret, sem_ite_pos h] at ht
+      exact ha s t ht
+    · rw [Lang.interpret, sem_ite_neg h] at ht
+      exact hb s t ht
+  | loop p a ha =>
+    exact (loopSem_support_invariant p.guard (sem (Lang.interpret .fresh a))
+      (fun u => s.cursor ≤ u.cursor) (fun u hu _ v hv => hu.trans (ha u v hv)) s le_rfl t ht).1
+
+private def reads {h : Shape} (u : State w h) : ℝ≥0∞ := u.cursor
+
+/-- In a coupled step charge the physical counter from the right and
+the continuation budget from the left. Only reachable pairs matter. -/
+private theorem compare {X Y : Type} {μ : Weight X} {ν : Weight Y} {R : X → Y → Prop}
+    (sim : Coupled R μ ν) (charge : Y → ℝ≥0∞) (cost : X → ℝ≥0∞) (lo hi : Y → ℝ≥0∞)
+    (step : ∀ x ∈ Weight.support μ, ∀ y, R x y →
+      lo y ≤ charge y + cost x ∧ charge y + cost x ≤ hi y) :
+    Weight.expectation ν lo ≤ Weight.expectation ν charge + Weight.expectation μ cost ∧
+    Weight.expectation ν charge + Weight.expectation μ cost ≤ Weight.expectation ν hi := by
+  obtain ⟨joint, pair⟩ := sim
+  have lift (z : X × Y) (hz : z ∈ Weight.support joint) :=
+    step z.1 (by rw [← pair.margL_eq]; exact
+      (Algebra.Weighted.mem_support_margL_iff joint _).mpr ⟨z.2, hz⟩) z.2
+        (pair.supported _ _ hz)
+  rw [← pair.margL_eq, ← pair.margR_eq, expectation_margL, expectation_margR,
+    expectation_margR, expectation_margR, ← Weight.expectation_add_cost]
+  exact ⟨Weight.expectation_mono_on_support _ (fun z hz => (lift z hz).1),
+    Weight.expectation_mono_on_support _ (fun z hz => (lift z hz).2)⟩
+
+private theorem simulate {a : Cmd w g} {d : Stmt w (frame g extra)}
+    (code : emit extra a = some d) (same : Agree false s t) :
+    Coupled (Agree false) (a.run s) (sem (Lang.interpret .fresh d) t) := by
+  have sim := emit_relates code (count := false) (by simp) _ _ same
+  simp only [Cmd.run, Cmd.interpret_ofStmt] at sim
+  exact sim
+
+private def Accounts (a : Cmd w g) (d : Stmt w (frame g extra)) : Prop :=
+  ∀ s t, Agree false s t → Weight.IsProbability (a.run s) →
+    Weight.expectation (sem (Lang.interpret .fresh d) t) reads = reads t + a.work s
+
+private theorem loop_accounts {a : Cmd w g} {d : Stmt w (frame g extra)}
+    (code : emit extra a = some d) (body : Accounts a d) (p : Test w g) :
+    Accounts (.loop p a) (.loop (test p) d) := by
+  let l := loopSem p.guard a.run
+  let r := sem (Lang.interpret .fresh (.loop (test (extra := extra) p) d))
+  let short := loopIter (test (extra := extra) p).guard (sem (Lang.interpret .fresh d))
+  let charge := costIter p.guard a.run a.work (fun _ => 0)
+  have both (n : Nat) (s : State w g) (t : State w (frame g extra)) (h : Agree false s t)
+      (total : Weight.IsProbability (l s)) :
+      Weight.expectation (short n t) reads ≤ reads t + charge n s ∧
+        reads t + charge n s ≤ Weight.expectation (r t) reads := by
+    induction n generalizing s t with
+    | zero =>
+      have mass : Weight.mass (r t) = 1 :=
+        (simulate (a := .loop p a) (by simp [emit, code]) h).mass_eq.symm.trans total
+      refine ⟨by simp [short, Weight.expectation], ?_⟩
+      have le := Weight.expectation_mono_on_support (r t) (f := fun _ => reads t)
+        (g := reads) (fun u hu => Nat.cast_le.mpr (cursor_mono _ t u hu))
+      rwa [Weight.expectation_const, mass, one_mul, ← add_zero (reads t)] at le
+    | succ n ih =>
+      by_cases run : p.guard s
+      · have go := (h.guard p).mp run
+        rw [show l s = Weight.bind (a.run s) l from loopSem_pos run _] at total
+        obtain ⟨one, rest⟩ := total_bind (a.subprob s) (Cmd.subprob (.loop p a)) total
+        have step := compare (simulate code h) reads (charge n)
+          (fun u => Weight.expectation (short n u) reads)
+          (fun u => Weight.expectation (r u) reads)
+          (fun x hx y xy => ih x y xy (rest x hx))
+        rw [body s t h one, add_assoc] at step
+        unfold short charge
+        rw [loopIter_succ_pos go, costIter_succ_pos run,
+          show r t = Weight.bind (sem (Lang.interpret .fresh d) t) r from loopSem_pos go _,
+          Weight.expectation_bind, Weight.expectation_bind]
+        exact step
+      · have stop := mt (h.guard p).mpr run
+        unfold short charge
+        rw [loopIter_succ_neg stop, costIter_succ_neg run,
+          show r t = Weight.pure t from loopSem_neg stop _]
+        simp
+  intro s t h total
+  have mono : Monotone (fun n => short n t) := fun _ _ le => loopIter_monotone _ _ le t
+  change Weight.expectation (⨆ n, short n t) reads = reads t + ⨆ n, charge n s
+  rw [Weight.expectation_iSup _ mono, ENNReal.add_iSup]
+  exact le_antisymm (iSup_mono fun n => (both n s t h total).1)
+    (iSup_le fun n => (both n s t h total).2.trans_eq (Weight.expectation_iSup _ mono _))
+
+private theorem emit_accounts {a : Cmd w g} {d : Stmt w (frame g extra)}
+    (code : emit extra a = some d) : Accounts a d := by
+  induction a generalizing d <;>
+    simp only [emit, Option.bind_eq_bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at code
+  case op a =>
+    subst d
+    intro s t _ _
+    simp only [Lang.interpret, sem_assign, Weight.expectation_pure, reads, State.perform,
+      Cmd.work, add_zero]
+    split <;> rfl
+  case word x k =>
+    obtain ⟨⟨tag, es⟩, _, rfl⟩ := code
+    intro s t h _
+    rw [Cmd.work, h.active]
+    cases live : t.active with
+    | false => rw [sem_stopped _ _ _ live, Weight.expectation_pure]; simp
+    | true =>
+      rw [Lang.interpret, sem_ite_pos (by exact live), Prob.Cmd.draw, sem_sample,
+        Weight.expectation_pushforward]
+      simp only [reads, State.fill, Nat.cast_add, Nat.cast_one, Weight.expectation_const,
+        show Weight.mass (Kuno.uniform (2 ^ w)) = 1 from uniform_prob (by positivity), one_mul,
+        ↓reduceIte]
+  case uniform x e k =>
+    obtain ⟨⟨tag, es⟩, _, rfl⟩ := code
+    intro s t h _
+    rw [Cmd.work, h.active, h.store]
+    cases live : t.active with
+    | false => rw [sem_stopped _ _ _ live, Weight.expectation_pure]; simp
+    | true =>
+      have on : t.store.control = .running := by simpa [State.active] using live
+      rw [ite_eq_left rfl]
+      rcases Nat.eq_zero_or_pos (e.eval (trim t.store)).toNat with zero | pos
+      · rw [bounded_zero .fresh x tag es on zero, Weight.expectation_pure, zero]
+        simp [reads, drawWords, invalidBound]
+      · exact bounded_cursor x tag es on rfl pos
+  case seq a b ia ib =>
+    obtain ⟨a', ha, b', hb, rfl⟩ := code
+    intro s t h total
+    change Weight.IsProbability (Weight.bind (a.run s) b.run) at total
+    obtain ⟨one, rest⟩ := total_bind (a.subprob _) b.subprob total
+    let tail := fun u => Weight.expectation (sem (Lang.interpret .fresh b') u) reads
+    have both := compare (simulate ha h) reads b.work tail tail fun x hx y xy =>
+      let eq := ib hb x y xy (rest x hx)
+      ⟨eq.le, eq.ge⟩
+    rw [Lang.interpret, sem_seq, Weight.expectation_bind, Cmd.work, ← add_assoc,
+      ← ia ha s t h one]
+    exact le_antisymm both.1 both.2
+  case branch p a b ia ib =>
+    obtain ⟨a', ha, b', hb, rfl⟩ := code
+    intro s t h total
+    rw [Cmd.run, Cmd.interpret] at total
+    rw [Lang.interpret, Cmd.work]
+    by_cases run : p.guard s
+    · rw [sem_ite_pos run] at total
+      rw [sem_ite_pos ((h.guard p).mp run), ite_eq_left (show p.holds s = true from run)]
+      exact ia ha s t h total
+    · rw [sem_ite_neg run] at total
+      rw [sem_ite_neg (mt (h.guard p).mpr run), ite_eq_right (show p.holds s ≠ true from run)]
+      exact ib hb s t h total
+  case loop p a ia =>
+    obtain ⟨a', ha, rfl⟩ := code
+    exact loop_accounts ha (ia ha) p
+
 end Lowering
 
 namespace Program
@@ -604,6 +830,19 @@ theorem lower_counting (code : p.lower? extra = some d) (one : p.body.OneWord)
       rfl)
   simpa only [law_ofEntry, pushforward, id_eq, Weight.bind_pure] using law.symm
 
+/-- For a normalized call, the expected final cursor of the actual
+lowered code equals the sum of the source charges, including retries. -/
+theorem lower_words (code : p.lower? extra = some d) (t : Store w (frame g extra))
+    (total : Weight.IsProbability (p.law (trim t))) :
+    exitWords (freshLaw d.body t) = p.words (trim t) := by
+  change Weight.mass (pushforward State.result (p.body.run { store := trim t })) = 1 at total
+  rw [mass_pushforward] at total
+  have work := emit_accounts (emitted code) { store := trim t } { store := t }
+    (Agree.of_store rfl (by simp)) total
+  rw [exitWords, freshLaw, Weight.expectation_pushforward]
+  rw [show reads ({ store := t } : State w (frame g extra)) = 0 by simp [reads], zero_add] at work
+  exact work
+
 end Program
 
 /-- A replacement under the closed contract survives lowering. Its input
@@ -620,5 +859,62 @@ theorem Contract.Equivalent.lower {p q : Program w g} {ok : Store w g → Prop}
       pushforward Result.closed (freshLaw b.body t)
     rw [Program.lower_closed left, Program.lower_closed right]
     exact same (Lowering.trim t) ht
+
+/-- Package a source work comparison as a physical word saving under
+independent refill. Equality of observed laws transfers totality. -/
+theorem Contract.Equivalent.improves {p q : Program w g} {ok : Store w g → Prop}
+    {a b : Entry w (Lowering.frame g extra)} {saving : ℝ≥0∞}
+    (same : (Contract.closed ok).Equivalent p q)
+    (left : p.lower? extra = some a) (right : q.lower? extra = some b)
+    (total : ∀ s, ok s → Weight.IsProbability (p.law s))
+    (finite : ∀ s, ok s → p.words s ≠ ∞)
+    (bound : ∀ s, ok s → q.words s + saving ≤ p.words s) :
+    Logic.Improves (Contract.closed (fun t => ok (Lowering.trim t))).freshOnly
+      a.body b.body saving := by
+  refine ⟨same.lower left right, ?_, ?_, ?_⟩
+  all_goals
+    intro t u ht
+    cases u <;> first | exact False.elim ht | simp only [Supply.law]
+    have prob := total (Lowering.trim t) ht
+  · rw [Weight.IsProbability, ← mass_pushforward Result.closed, Program.lower_closed left,
+      mass_pushforward, prob]
+  · rw [Program.lower_words left t prob]
+    exact finite _ ht
+  · have full : Weight.IsProbability (q.law (Lowering.trim t)) := by
+      have mass := congrArg Weight.mass (same (Lowering.trim t) ht)
+      rw [mass_pushforward, mass_pushforward, prob] at mass
+      exact mass.symm
+    rw [Program.lower_words left t prob, Program.lower_words right t full]
+    exact bound _ ht
+
+/-- Close a local quantitative proof on actual program inputs. A claimed
+saving must cover any credit supplied by the initial index. -/
+theorem Amortized.improves {A B : Type} {p q : Program w g} {ok : Store w g → Prop}
+    {I : Boundary A (State w g) (State w g)} {O : Boundary B (State w g) (State w g)}
+    {k : A → Weight B} {pre save : A → ℝ≥0∞} {post : B → ℝ≥0∞}
+    {a b : Entry w (Lowering.frame g extra)} {saving : ℝ≥0∞}
+    (proof : Amortized I p.body.costed q.body.costed O k pre post save)
+    (left : p.lower? extra = some a) (right : q.lower? extra = some b)
+    (init : ∀ s, ok s → ∃ i, I.left i = Weight.pure { store := s } ∧
+      I.right i = Weight.pure { store := s } ∧ saving + pre i ≤ save i ∧ pre i ≠ ∞)
+    (obs : O.Agrees (fun x => x.result.closed) (fun y => y.result.closed))
+    (total : ∀ s, ok s → Weight.IsProbability (p.law s))
+    (finite : ∀ s, ok s → p.words s ≠ ∞) :
+    Logic.Improves (Contract.closed (fun t => ok (Lowering.trim t))).freshOnly
+      a.body b.body saving := by
+  have law : (Contract.closed ok).Equivalent p q := by
+    refine Contract.Equivalent.ofRefines proof.law ?_ obs
+    intro s hs
+    obtain ⟨i, l, r, _⟩ := init s hs
+    have h := I.row i
+    rwa [l, r] at h
+  apply law.improves left right total finite
+  intro s hs
+  obtain ⟨i, l, r, paid, fin⟩ := init s hs
+  have le := proof.bound i
+  rw [l, r, Weight.expectation_pure, Weight.expectation_pure] at le
+  apply (ENNReal.add_le_add_iff_right fin).mp
+  rw [add_assoc]
+  exact (add_le_add le_rfl paid).trans (le_self_add.trans le)
 
 end Kuno.Sampling

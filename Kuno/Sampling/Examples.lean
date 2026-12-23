@@ -521,12 +521,77 @@ theorem fusedWith_closed (n k : Nat) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 
   have tail : finishPair (w := w) ≃[L] finishPair := by kuno_frame
   exact Relates.closed (L := L) (edit.append tail)
 
+/-- Expected physical words for the reference at any legal first bound. -/
+theorem dependentWith_words (n : Nat) (hn : 0 < n) (fit : n < 2 ^ w) :
+    (dependentWith n hn fit).words initial = drawWords w n +
+      Weight.expectation (Kuno.uniform n) fun i => drawWords w (i.val + 1) := by
+  rw [Program.words, dependentWith, Cmd.work_append,
+    Fusion.separate_words _ _ _ (by rfl) hn fit,
+    show (finishPair (w := w)).work = fun _ => 0 from rfl,
+    Weight.expectation_const_zero, add_zero]
+  simp only [secondBound, Fusion.successor_value _ _ hn fit]
+
+/-- Every legal fusion factor has a cost certificate. Its effect on the
+first rejection rate can outweigh a smaller fallback probability. -/
+theorem fusedWith_words (n k : Nat) (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w) :
+    (fusedWith n k hn hk fit).words initial = drawWords w (n*k) +
+      Weight.expectation (Kuno.uniform n) fun i =>
+        (k % (i.val + 1) : Nat) / (k : ℝ≥0∞) * drawWords w (i.val + 1) := by
+  have safe : Fusion.Safe ({i%0, i%1} : Slots dependent.shape) i%1 i%2 i%3
+      (secondBound (w := w)) := by constructor <;> exact of_decide_eq_true rfl
+  have fn := (Nat.le_mul_of_pos_right n hk).trans_lt fit
+  rw [Program.words, fusedWith, Cmd.work_append, Fusion.fuse_words _ (by rfl) hn hk fit safe
+    (by intro i; rw [secondBound, Fusion.successor_value _ _ hn fn]; exact Nat.succ_pos _),
+    show (finishPair (w := w)).work = fun _ => 0 from rfl,
+    Weight.expectation_const_zero, add_zero]
+  simp only [secondBound, Fusion.successor_value _ _ hn fn]
+
 end
 
 /-- The named program is exactly the n = 3, k = 5 optimization. -/
 theorem fused_closed :
     (Sampling.Contract.closed (fun _ => True)).Equivalent dependent fused :=
   fusedWith_closed (w := 4) 3 5 (by decide) (by decide) (by decide)
+
+local macro "pair_cost" : tactic =>
+  `(tactic|
+    (have diff : (16 : ℝ≥0∞) - 1 = 15 := by
+       exact ENNReal.sub_eq_of_eq_add (by simp) (by norm_num)
+     norm_num [Weight.expectation, tsum_fintype, Fin.sum_univ_succ, Kuno.uniform, drawWords, diff]
+     apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+     simp (disch := finiteness) [ENNReal.toReal_add]
+     norm_num))
+
+/-- Expected reads for the original pair with independent four-bit words. -/
+theorem dependent_words : dependent.words initial = 94 / 45 := by
+  rw [show dependent = dependentWith (w := 4) 3 (by decide) (by decide) from rfl,
+    dependentWith_words]
+  pair_cost
+
+/-- Expected reads for the same pair after factor-five fusion. -/
+theorem fused_words : fused.words initial = 287 / 225 := by
+  rw [show fused = fusedWith (w := 4) 3 5 (by decide) (by decide) (by decide) from rfl,
+    fusedWith_words]
+  pair_cost
+
+/-- The optimized word entry saves exactly 61/75 of a four-bit word
+on average. The contract hides the counter and uses independent refill. -/
+theorem fused_improves :
+    Logic.Improves (Sampling.Contract.closed (fun t => Lowering.trim t = initial)).freshOnly
+      (dependent.lower (some "Empty")).body (fused.lower (some "Empty")).body (61 / 75) := by
+  apply (show (Sampling.Contract.closed (fun t => t = initial)).Equivalent dependent fused
+    from fun t _ => fused_closed t trivial).improves (dependent.lower_ok (some "Empty"))
+      (fused.lower_ok (some "Empty"))
+  · exact fun t _ => dependent.probability (by repeat' constructor) t
+  · rintro _ rfl
+    rw [dependent_words]
+    finiteness
+  · rintro _ rfl
+    rw [dependent_words, fused_words]
+    apply le_of_eq
+    apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+    simp (disch := finiteness) [ENNReal.toReal_add]
+    norm_num
 
 /-! ## Replacing a draw inside an adaptive loop
 
@@ -852,6 +917,32 @@ theorem certificate :
   intro a
   exact (Weight.pure_bind a target).trans (Weight.bind_pure _).symm
 
+private theorem step_words (s : S) (live : s.active = true) : step.work s = 1 := by
+  let toggle : Cmd 3 retryThird.shape :=
+    .branch test (.op (.set i%0 (.sub (.lit 1) v%0))) (.op .skip)
+  have no : toggle.work = fun _ => 0 := by funext u; simp [toggle, Cmd.work]
+  rw [step, Cmd.work, no, Weight.expectation_const_zero, Cmd.work, ite_eq_left live, add_zero]
+
+/-- Independently of the phase and the words already spent, a live
+header has one compulsory read and a one-in-eight retry. -/
+theorem loop_words (a : Phase) :
+    (Cmd.loop test step).work (header a) = 8 / 7 := by
+  have fin (p : Phase) : Weight.bind (done p) outputs.right (reply true) ≠ ∞ := by
+    simp only [done, Weight.smul_bind, Weight.add_bind, Weight.pure_bind, outputs,
+      Boundary.points, Pi.smul_apply, smul_eq_mul, Pi.add_apply, Weight.pure_apply]
+    split_ifs <;> finiteness
+  have mean (p : Phase) : Weight.expectation (inputs.right p) step.work = 1 := by
+    rw [inputs, Boundary.points, Weight.expectation_pure, step_words _ rfl]
+  have pay := round.work (reply true) fin step.work (fun _ => 1) mean a
+  rw [inputs, Boundary.points, Weight.expectation_pure] at pay
+  refine pay.trans (progress.work_eq _ (fun _ => 8 / 7) (8/7)
+    (by finiteness) (fun _ => le_rfl) ?_ a)
+  intro p
+  rw [retry, Weight.expectation_smul, Weight.expectation_pure]
+  apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+  simp (disch := finiteness) [ENNReal.toReal_add]
+  norm_num
+
 end Third
 
 open Third in
@@ -880,6 +971,54 @@ theorem third_closed :
   · unfold Third.observe
     simp only [finish, retryThird, Cmd.block, Cmd.after_seq, Cmd.after_op]
     rfl
+
+/-- The original one-third coin rejects two of the eight words. -/
+theorem third_words : third.words initial = 4 / 3 := by
+  let suffix : Cmd 3 third.shape :=
+    .seq (.branch (.eq (.slot third.slots.u) (.lit 0)) (.done "Coin" [.lit 1]) (.op .skip))
+      (.done "Coin" [.lit 0])
+  have no : suffix.work = fun _ => 0 := by
+    funext u
+    unfold suffix
+    rw [Cmd.work, show (Cmd.done "Coin" [.lit 0] : Cmd 3 third.shape).work =
+      fun _ => 0 from rfl, Weight.expectation_const_zero]
+    simp [Cmd.work, Cmd.done]
+  change (Cmd.seq (.uniform third.slots.u (.lit 3) (.need "More" [.lit 0])) suffix).work
+    { store := initial } = _
+  rw [Cmd.work, no, Weight.expectation_const_zero, add_zero]
+  change (8 : ℝ≥0∞) / 6 = _
+  apply (ENNReal.div_eq_div_iff (by norm_num) (by simp) (by norm_num) (by simp)).mpr
+  norm_num
+
+open Third in
+/-- The alternating coin rejects one of eight words at each visit. -/
+theorem retryThird_words : retryThird.words initial = 8 / 7 := by
+  have no : finish.work = fun _ => 0 := by
+    funext u
+    simp only [finish, Cmd.work, Cmd.done]
+    split <;> simp [Weight.expectation]
+  simp only [Program.words, retryThird, Cmd.block, Cmd.work, zero_add, Cmd.run, Cmd.interpret,
+    sem_assign, Weight.expectation_pure]
+  change (Cmd.loop test step).work (header (false,0)) +
+    Weight.expectation _ finish.work = _
+  rw [no, Weight.expectation_const_zero, add_zero, loop_words]
+
+/-- Both lowered coin implementations produce the same public coin.
+Each optimized call saves 4/21 of a three-bit word on average. -/
+theorem third_improves :
+    Logic.Improves (Sampling.Contract.closed (fun t => Lowering.trim t = initial)).freshOnly
+      third.lower.body retryThird.lower.body (4 / 21) := by
+  apply third_closed.improves third.lower_ok retryThird.lower_ok
+  · exact fun t _ => third.probability (by repeat' constructor) t
+  · rintro _ rfl
+    rw [third_words]
+    finiteness
+  · rintro _ rfl
+    rw [third_words, retryThird_words]
+    apply le_of_eq
+    apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+    simp (disch := finiteness) [ENNReal.toReal_add]
+    norm_num
 
 /-! ## An in-place shuffle of three elements -/
 
@@ -928,6 +1067,15 @@ theorem shuffleGrouped_law (s : Store 64 shufflePrefix.shape) :
   simp only [Program.law, shufflePrefix, shuffleGrouped, Cmd.block, Cmd.after_seq]
   unfold Cmd.after
   rw [Cmd.run_group]
+  rfl
+
+/-- Unrolling changes the control flow and leaves the expected number
+of physical words unchanged, including rejected shuffle indices. -/
+theorem shuffleGrouped_words (s : Store 64 shufflePrefix.shape) :
+    shufflePrefix.words s = shuffleGrouped.words s := by
+  simp only [Program.words, shufflePrefix, shuffleGrouped, Cmd.block]
+  conv_lhs => rw [Cmd.work, Cmd.work_group, Cmd.run_group]
+  conv_rhs => rw [Cmd.work]
   rfl
 
 def three : Store 64 shufflePrefix.shape := { slot := #v[3,0,0,0], mem := #v[#[0,1,2]] }
@@ -1087,24 +1235,13 @@ inspect the exact checkpoint, partial writes and cursor.
 accept immediately and four retry, giving a mean of 4/3 physical reads. -/
 theorem die_words :
     exitWords (freshLaw (die.lower (some "Empty")).body (Lowering.extend initial)) = 4 / 3 := by
-  let t : State 4 (Lowering.frame die.shape (some "Empty")) :=
-    { store := Lowering.extend initial }
-  let e : Expr 4 die.shape := bound 6
-  let finish : Stmt 4 (Lowering.frame die.shape (some "Empty")) :=
-    .op (.ret "Face" [.slot ⟨0, by decide⟩])
-  change exitWords (freshLaw (.seq (Lowering.bounded die.slots.x e "Empty" []) finish) t.store) = _
-  rw [exitWords, freshLaw, Weight.expectation_pushforward, Lang.interpret, sem_seq,
-    Weight.expectation_bind]
-  have final (u : State 4 (Lowering.frame die.shape (some "Empty"))) :
-      Weight.expectation (sem (Lang.interpret .fresh finish) u) (fun r => r.result.cursor) =
-        ↑u.cursor := by
-    simp only [finish, Lang.interpret, sem_assign, Weight.expectation_pure, State.perform]
-    split <;> rfl
-  simp only [final]
-  exact (Lowering.bounded_words (t := t) (e := e) (n := 6) die.slots.x "Empty" []
-    rfl rfl (by decide) rfl).trans (by
-      apply (ENNReal.div_eq_div_iff (by norm_num) (by simp) (by norm_num) (by simp)).mpr
-      norm_num)
+  rw [Program.lower_words (die.lower_ok (some "Empty")) _
+    (die.probability (by repeat' constructor) _), Lowering.trim_extend]
+  simp only [Program.words, die, Cmd.block, Cmd.work, Cmd.done, Weight.expectation]
+  change (16 : ℝ≥0∞) / 12 + (∑' u : State 4 die.shape, _ * 0) = _
+  simp only [mul_zero, tsum_zero, add_zero]
+  apply (ENNReal.div_eq_div_iff (by norm_num) (by simp) (by norm_num) (by simp)).mpr
+  norm_num
 
 /-- The two lowered programs retain the exact costs of their source
 programs because neither binary choice can reject a word. -/

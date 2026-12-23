@@ -1,3 +1,4 @@
+import Kuno.Sampling.Cache
 import Kuno.Sampling.Digits
 
 /-! Named programs, fresh laws and exact interoperability with word programs. -/
@@ -948,4 +949,133 @@ private def histogram (n : Nat) : Array Nat :=
 #guard histogram 3 == #[1365,682,682,455,455,455,2]
 #guard histogram 4 == #[21845,10922,10922,7281,7281,7281,4]
 
+/-! Expected physical reads under independent refill. -/
+
+-- Losing all exit mass cannot turn a word-consuming loop into a free call.
+example : Resolve.work spin (fun _ => 1) () = ∞ := by
+  have one (n : Nat) : Resolve.pending spin n () = 1 := by
+    induction n with
+    | zero => rfl
+    | succ n ih => simpa [Resolve.pending, spin] using ih
+  rw [Resolve.work_unit]
+  simp only [one, ENNReal.tsum_const_eq_top_of_ne_zero one_ne_zero]
+
+-- Zero bounds fault without reading. A stopped continuation consumes nothing.
+example : drawWords 4 0 = 0 := rfl
+example (s : State 4 die.shape) (off : s.active = false) :
+    (Cmd.uniform die.slots.x (bound 6)).work s = 0 ∧
+    (Cmd.word die.slots.x).work s = 0 := by simp [Cmd.work, off]
+
+-- The counter of each lowered entry includes the rejected words.
+example (t : Store 4 (Lowering.frame dependent.shape (some "Empty")))
+    (start : Lowering.trim t = initial) :
+    exitWords (freshLaw (dependent.lower (some "Empty")).body t) = 94 / 45 ∧
+    exitWords (freshLaw (fused.lower (some "Empty")).body t) = 287 / 225 := by
+  rw [Program.lower_words (dependent.lower_ok (some "Empty")) t
+      (dependent.probability (by repeat' constructor) _),
+    Program.lower_words (fused.lower_ok (some "Empty")) t
+      (fused.probability (by repeat' constructor) _), start]
+  exact ⟨dependent_words, fused_words⟩
+
+-- A decoder which always returns by word two cannot meet these quotas.
+example (d : Fin (16 ^ 2) → Option Digits.Label) (valid : Digits.SoundPrefix d) :
+    (3 : ℝ≥0∞) / 256 ≤ pushforward d (Kuno.uniform (16 ^ 2)) none := by
+  have lower := Digits.prefix_optimal 2 d valid
+  rw [Digits.pending_probability, show Digits.size ((Digits.next^[2]) 0) = 3 from rfl] at lower
+  norm_num at lower
+  exact lower
+
+-- A client may stop on a bit and retain every earlier bit.
+private def logBit (xs : List (Fin 2)) (b : Fin 2) := b :: xs
+private def keep (xs : List (Fin 2)) := xs.head? ≠ some 1
+
+example :
+    pushforward Prod.fst (((Cache.reference logBit 64).loop (fun a => keep a.1)).run ([],0)) =
+    pushforward (fun t => t.1.1)
+      (((Cache.cached logBit 64).loop (fun t => keep t.1.1)).run (([],0),0)) :=
+  Cache.law logBit keep 64 []
+
+-- Check the empty-cache charge, including both sides of the refill boundary.
+example :
+    Cache.batch logBit 0 (([], (0 : Fin 64)),0) = 0 ∧
+    Cache.batch logBit 1 (([], (0 : Fin 64)),0) = 1 ∧
+    Cache.batch logBit 64 (([], (0 : Fin 64)),0) = 1 ∧
+    Cache.batch logBit 65 (([], (0 : Fin 64)),0) = 2 := by
+  norm_num [Cache.empty_words]
+
+#guard Cache.take logBit ([], (0 : Fin 4)) 13 == (([1],3),6)
+#guard Cache.take logBit ([1], (3 : Fin 4)) 6 == (([0,1],2),3)
+
 end InternalSteps
+
+namespace WordSaving
+open RelOL
+open RelOL.Prob hiding Cmd
+open Kuno.Sampling.Examples (initial)
+open scoped ENNReal
+
+-- Eliminate a singleton draw. Charge the initial credit when converting
+-- a local quantitative proof to a contract on the lowered entries.
+kuno sampler request given 4 returns Value(Word) where
+  var x
+  x ← uniform(1)
+  return Value(x)
+
+kuno sampler constant given 4 returns Value(Word) where
+  var x
+  x := 0
+  return Value(x)
+
+private def start : State 4 request.shape := { store := initial }
+private def finish (cursor : Nat) : State 4 request.shape :=
+  { store := { initial with control := .done "Value" [0] }, cursor }
+
+private theorem reads_one : request.words initial = 1 := by
+  simp only [Program.words, request, Cmd.block, Cmd.work, Cmd.done, Weight.expectation]
+  change (16 : ℝ≥0∞) / 16 + (∑' u : State 4 request.shape, _ * 0) = _
+  simp only [mul_zero, tsum_zero, add_zero]
+  exact ENNReal.div_self (by norm_num) (by simp)
+
+private theorem localProof :
+    Amortized (.fixed start start) request.body.costed constant.body.costed
+      (.fixed (finish 1) (finish 0)) Weight.pure (fun _ => 1) (fun _ => 0) (fun _ => 2) := by
+  refine ⟨⟨Weight.isSubprob_pure, ?_, ?_⟩, ?_⟩
+  · intro i
+    simp only [Boundary.fixed, Boundary.points, Weight.pure_bind, Cmd.costed]
+    rw [← Weight.bind_pure (request.body.run start)]
+    change request.body.after start Weight.pure = _
+    simp only [request, Cmd.block, Cmd.after_seq, Cmd.done, Cmd.after_op]
+    rw [Cmd.after_uniform _ (n := 1) (by rfl) rfl (by decide)]
+    funext t
+    simp only [Weight.bind_apply, tsum_fintype, Fin.sum_univ_one, Kuno.uniform]
+    norm_num
+    rfl
+  · intro i
+    simp only [Boundary.fixed, Boundary.points, Weight.pure_bind, Cmd.costed,
+      constant, Cmd.block, Cmd.run, Cmd.interpret, sem_seq, sem_assign]
+    rfl
+  · intro i
+    simp only [Boundary.fixed, Boundary.points, Weight.expectation_pure]
+    change constant.words initial + 2 + 0 ≤ request.words initial + 1
+    have zero : constant.words initial = 0 := by
+      simp [Program.words, constant, Cmd.block, Cmd.done, Cmd.work, Weight.expectation]
+    rw [zero, reads_one]
+    norm_num
+
+example :
+    Kuno.Logic.Improves
+      (Kuno.Sampling.Contract.closed (fun t => Lowering.trim t = initial)).freshOnly
+      (request.lower (some "Empty")).body (constant.lower (some "Empty")).body 1 := by
+  apply localProof.improves (ok := fun t => t = initial) (saving := 1)
+    (request.lower_ok (some "Empty")) (constant.lower_ok (some "Empty"))
+  · rintro _ rfl
+    exact ⟨(), rfl, rfl, by norm_num, by simp⟩
+  · intro i
+    simp only [Boundary.fixed, Boundary.points, pushforward_pure]
+    rfl
+  · exact fun t _ => request.probability (by repeat' constructor) t
+  · rintro _ rfl
+    rw [reads_one]
+    simp
+
+end WordSaving

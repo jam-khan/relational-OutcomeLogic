@@ -324,6 +324,28 @@ run_cmd Elab.Command.liftCoreM do
       ``Kuno.Sampling.Refines.resolveRight do throwError "coin lost private refinement"
   unless (← dependencies env ``Kuno.Sampling.Examples.shuffleGrouped_law false).contains
       ``Kuno.Sampling.Group.loop do throwError "shuffle lost guarded grouping"
+  -- A numerical claim must reach the charged program.
+  for proof in [``Kuno.Sampling.Examples.fused_improves, ``Kuno.Sampling.Examples.third_improves,
+      ``Kuno.Sampling.Examples.six_compiled] do
+    let used ← dependencies env proof false
+    for rule in [``Kuno.Sampling.Program.lower_words, ``Kuno.Sampling.Lowering.bounded_cursor,
+        ``Kuno.Logic.cursor_limit_from] do
+      unless used.contains rule do throwError "{proof} lost physical cost rule {rule}"
+  for (proof, required) in [
+      (``Kuno.Sampling.Examples.six_compiled, [``Kuno.Sampling.Fusion.fuse_words,
+        ``Kuno.Sampling.Program.compiled, ``Kuno.Sampling.Contract.Equivalent.compiled_words]),
+      (``Kuno.Sampling.Cache.adaptive, [``Kuno.Sampling.Amortized.loop, ``Kuno.Sampling.Amortized.seq,
+        ``Kuno.Sampling.Amortized.branch, ``Kuno.Sampling.Draw.fuse]),
+      (``Kuno.Sampling.Digits.optimal, [``Kuno.Sampling.Resolve.Round.work,
+        ``Kuno.Sampling.Resolve.work_unit, ``Kuno.Sampling.Digits.prefix_optimal]),
+      (``Kuno.Sampling.Digits.expected_words, [``Kuno.Sampling.Resolve.Round.work,
+        ``Kuno.Sampling.Resolve.Progress.work_eq]),
+      (``Kuno.Sampling.Examples.third_improves, [``Kuno.Sampling.Resolve.Round.work,
+        ``Kuno.Sampling.Resolve.Progress.work_eq])] do
+    let used ← dependencies env proof false
+    for rule in required do
+      unless used.contains rule do throwError "{proof} lost cost derivation {rule}"
+
   let tokenProof ← dependencies env ``Kuno.Tokens.compiled false
   for rule in [``Kuno.Tokens.tickets, ``Kuno.Tokens.valid, ``Kuno.Lang.Programs.Weighted.execute,
       ``Kuno.Schedule.Artifact.scratch_correct] do

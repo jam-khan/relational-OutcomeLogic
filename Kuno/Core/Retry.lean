@@ -68,7 +68,7 @@ theorem costIter_le_costSem (g : α → Prop) (k : α → Weight α)
     costIter g k cost post n s ≤ costSem g k cost post s :=
   le_iSup (fun m => costIter g k cost post m s) n
 
-private theorem expectation_iSup_cost (μ : Weight α) (f : ℕ → α → ℝ≥0∞)
+theorem expectation_iSup_cost (μ : Weight α) (f : ℕ → α → ℝ≥0∞)
     (hf : Monotone f) :
     Weight.expectation μ (fun s => ⨆ n, f n s) =
       ⨆ n, Weight.expectation μ (f n) := by

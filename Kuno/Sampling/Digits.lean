@@ -187,7 +187,15 @@ private theorem pending_count (n : Nat) (p : Phase) :
         (ENNReal.natCast_ne_top _)]
     exact ih _
 
-/-- After n input words, exactly the current phase width out of 16^n
+/-- The exact tail probability at any depth, including depth zero. -/
+theorem pending_probability (n : Nat) :
+    Resolve.pending retry n 0 = (size ((next^[n]) 0) : ℝ≥0∞) / 16 ^ n := by
+  have count := pending_count n 0
+  rw [show size 0 = 1 from rfl, Nat.cast_one, mul_one] at count
+  rw [← count, mul_comm (16 ^ n : ℝ≥0∞), ENNReal.mul_div_cancel_right (by positivity)
+    (ENNReal.pow_ne_top (by simp))]
+
+/-- After n input words, exactly the current phase width out of 16 ^ n
 prefixes are still pending. The extra unfolding checks the exit guard. -/
 theorem prefix_mass (n : Nat) :
     Weight.mass (Weight.bind (loopIter live body (n + 1) (.inl (0,0))) read) +
@@ -198,12 +206,104 @@ theorem prefix_mass (n : Nat) :
       Weight.mass_bind_of_isProbability _ _ (fun b _ => total b)] at h
     exact h
   have h := Resolve.mass_exits split n 0
-  rw [← round.finite, row_zero, Weight.pure_bind] at h
-  have count := pending_count n 0
-  rw [show size 0 = 1 from rfl, Nat.cast_one, mul_one] at count
-  rw [← count, mul_comm (16 ^ n : ℝ≥0∞), ENNReal.mul_div_cancel_right (by positivity)
-    (ENNReal.pow_ne_top (by simp))]
-  exact h
+  rwa [← round.finite, row_zero, Weight.pure_bind, pending_probability] at h
+
+/-! ## Expected words and the lower bound for deterministic prefix decoders -/
+
+/-- Each pending transition reads exactly one independent four-bit word. -/
+def words : ℝ≥0∞ :=
+  costSem live body (fun _ => 1) (fun _ => 0) (.inl (0,0))
+
+private theorem phase_work : words = Resolve.work retry (fun _ => 1) 0 := by
+  have fin (p) : done p 0 ≠ ∞ := ENNReal.div_ne_top (by simp)
+    (by exact_mod_cast (Nat.mul_pos (pos p) (by decide : 0 < 16)).ne')
+  have mean (p) : Weight.expectation (row p) (fun _ => 1) = 1 := by
+    rw [Weight.expectation_const, round.rows p, one_mul]
+  simpa only [words, row_zero, Weight.expectation_pure] using
+    round.work 0 fin (fun _ => 1) (fun _ => 1) mean 0
+
+/-- Solve one recurrence per conditional phase. The bound by two
+prevents an infinite tail from carrying unaccounted credit. -/
+theorem expected_words : words = 1723 / 1365 := by
+  let V (p : Phase) : ℝ≥0∞ := (#[1723/1365, 1432/1365, 4288/4095, 1544/1365] :
+    Array ℝ≥0∞)[p.val]'(by simp)
+  have bound (p : Phase) : V p ≤ 2 := by
+    fin_cases p <;> norm_num [V] <;> rw [ENNReal.div_le_iff (by norm_num) (by simp)] <;> norm_num
+  have step (p : Phase) : 1 + Weight.expectation (retry p) V = V p := by
+    rw [retry, Weight.expectation_smul, Weight.expectation_pure]
+    fin_cases p <;> norm_num [V, size, next]
+    all_goals
+      apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+      simp (disch := finiteness) [ENNReal.toReal_add]
+      norm_num
+  exact phase_work.trans (progress.work_eq (fun _ => 1) V 2 (by simp) bound step 0)
+
+/-- Completed prefixes are irrevocable. A deterministic decoder with
+no initial entropy has exactly 16 ^ n equiprobable prefixes at depth n.
+Its completed mass for each label must fit under the final target law. -/
+def SoundPrefix {n : Nat} (d : Fin (16 ^ n) → Option Label) : Prop :=
+  ∀ j, pushforward d (Kuno.uniform (16 ^ n)) (some j) ≤ target 0 j
+
+private theorem residue (n : Nat) (j : Label) :
+    16 ^ n * numerator 0 j % 18 = numerator ((next^[n]) 0) j := by
+  induction n with
+  | zero => fin_cases j <;> decide
+  | succ n ih =>
+    have step (p : Phase) : 16 * numerator p j % 18 = numerator (next p) j := by
+      fin_cases p <;> fin_cases j <;> decide
+    rw [pow_succ', mul_assoc, ← Nat.mul_mod_mod, ih, Function.iterate_succ_apply', step]
+
+private theorem prefix_count {n : Nat} (d : Fin (16 ^ n) → Option Label) (j : Option Label) :
+    pushforward d (Kuno.uniform (16 ^ n)) j =
+      ((Finset.univ.filter (fun i => d i = j)).card : ℝ≥0∞) / 16 ^ n := by
+  rw [pushforward, Weight.bind_apply, tsum_fintype]
+  simp only [Weight.pure_apply, Kuno.uniform, eq_comm (a := j), mul_ite, mul_one, mul_zero,
+    ← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, div_eq_mul_inv, Nat.cast_pow,
+    Nat.cast_ofNat]
+
+/-- At every depth the decoder leaves the least possible pending mass.
+The competing decision tree may use arbitrary memory and computation. -/
+theorem prefix_optimal (n : Nat) (d : Fin (16 ^ n) → Option Label) (sound : SoundPrefix d) :
+    Resolve.pending retry n 0 ≤ pushforward d (Kuno.uniform (16 ^ n)) none := by
+  let hits (j : Option Label) := (Finset.univ.filter (fun i => d i = j)).card
+  let p := (next^[n]) 0
+  have all : hits none + ∑ j : Label, hits (some j) = 16 ^ n := by
+    have parts : ∑ j : Option Label, hits j = 16 ^ n := by
+      simpa using Finset.sum_card_fiberwise_eq_card_filter Finset.univ Finset.univ d
+    rw [Fintype.sum_option] at parts
+    exact parts
+  have quota (j : Label) : 18 * hits (some j) + numerator p j ≤ 16 ^ n * numerator 0 j := by
+    have cap := sound j
+    rw [prefix_count, target, show (18 * size 0 : Nat) = 18 from rfl, Nat.cast_ofNat,
+      ENNReal.le_div_iff_mul_le (.inl (by norm_num)) (.inl (by simp)), mul_comm,
+      div_eq_mul_inv, ← mul_assoc, ← div_eq_mul_inv,
+      ENNReal.div_le_iff (by positivity) (ENNReal.pow_ne_top (by simp)),
+      mul_comm (numerator 0 j : ℝ≥0∞)] at cap
+    have le : 18 * hits (some j) ≤ 16 ^ n * numerator 0 j := by exact_mod_cast cap
+    have eq := Nat.div_add_mod (16 ^ n * numerator 0 j) 18
+    rw [residue] at eq
+    have small : numerator p j < 18 := by
+      unfold p
+      rw [← residue]
+      exact Nat.mod_lt _ (by decide)
+    change 18 * _ + numerator p j = _ at eq
+    omega
+  have sum (q : Phase) : ∑ j : Label, numerator q j = 18 * size q := by fin_cases q <;> decide
+  have bound := Finset.sum_le_sum (s := Finset.univ) (fun j _ => quota j)
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum, sum, ← Finset.mul_sum, sum,
+    show size 0 = 1 from rfl, mul_one, mul_comm (16 ^ n)] at bound
+  have best : size p ≤ hits none := by omega
+  rw [prefix_count, pending_probability]
+  exact ENNReal.div_le_div_right (Nat.cast_le.mpr best) _
+
+/-- Sum the prefix bounds to compare expected consumption. Even
+inconsistent choices of a different valid decoder at every depth
+cannot improve the bound. -/
+theorem optimal (d : (n : Nat) → Fin (16 ^ n) → Option Label)
+    (sound : ∀ n, SoundPrefix (d n)) :
+    words ≤ ∑' n, pushforward (d n) (Kuno.uniform (16 ^ n)) none := by
+  rw [phase_work, Resolve.work_unit]
+  exact tsum_le_tsum fun n => prefix_optimal n (d n) (sound n)
 
 open Examples
 
@@ -238,6 +338,16 @@ theorem dependent :
     if x = (pairResult 2 (i.val + 1)).closed then (3 : ℝ≥0∞)⁻¹ else 0
   simp only [Fin.sum_univ_two, mul_add, mul_ite, mul_zero]
   rfl
+
+/-- The exact marginal benefit over factor-five fusion in the same
+four-bit model. No claim about machine time is needed. -/
+theorem saving :
+    words + 272 / 20475 = fused.words initial ∧
+    words + 677 / 819 = Examples.dependent.words initial := by
+  rw [expected_words, fused_words, dependent_words]
+  constructor <;>
+    apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp <;>
+    simp (disch := finiteness) [ENNReal.toReal_add] <;> norm_num
 
 end
 end Kuno.Sampling.Digits

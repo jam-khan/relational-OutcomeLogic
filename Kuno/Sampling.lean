@@ -1,3 +1,4 @@
+import Kuno.Sampling.Cache
 import Kuno.Sampling.Digits
 import Kuno.Schedule
 
@@ -52,6 +53,24 @@ theorem Contract.Equivalent.compiled {g : Shape} {p q : Program 64 g} {extra : O
   obtain ⟨machine, _, law, _⟩ := Program.compiled code t live fit out spec
   exact ⟨out, spec, machine, law.trans (same _ allowed).symm⟩
 
+/-- A loop-free optimized program has a total finite-tape implementation.
+Its fresh call terminates, so we can recover the exact expected word cost
+of the completed Kraken replies, including all rejected words. -/
+theorem Contract.Equivalent.compiled_words {g : Shape} {p q : Program 64 g} {extra : Option String}
+    {d : Entry 64 (frame g extra)} {ok : Store 64 g → Prop}
+    (same : (Contract.closed ok).Equivalent p q) (code : q.lower? extra = some d)
+    (finite : q.body.LoopFree) (t : Store 64 (frame g extra)) (live : t.control = .running)
+    (allowed : ok (trim t)) (fit : Compiler.TagsFit (frame g extra)) :
+    ∃ out : Tape 64 → Result 64,
+      (∀ xs, Compiler.Implements d { store := t, tape := xs } (out xs)) ∧
+      pushforward Result.closed (completedLaw out) =
+        pushforward Result.closed (p.law (trim t)) ∧
+      exitWords (completedLaw out) = q.words (trim t) := by
+  obtain ⟨out, spec, machine, law⟩ := same.compiled code finite t live allowed fit
+  refine ⟨out, machine, law, ?_⟩
+  rw [← freshLaw_of_exec d.body t (by rw [live]; rfl) out spec]
+  exact Program.lower_words code t (q.probability finite _)
+
 namespace Examples
 
 /-- The compiled pair sampler implements the exact finite replies, including
@@ -88,6 +107,30 @@ theorem fused_compiled :
   have proof := same.compiled (target.lower_ok (some "Empty")) (by repeat' constructor)
     t rfl trivial (by unfold Compiler.TagsFit; decide)
   rw [show trim t = initial from trim_extend _] at proof
+  exact proof
+
+/-- Six is a multiple of all possible second bounds. The optimized
+64-bit entry therefore only pays for the scan below 18. -/
+theorem six_compiled :
+    let source := dependentWith (w := 64) 3 (by decide) (by decide)
+    let target := fusedWith (w := 64) 3 6 (by decide) (by decide) (by decide)
+    let t := extend (extra := some "Empty") (initial (w := 64) (g := dependent.shape))
+    let d := target.lower (some "Empty")
+    ∃ out : Tape 64 → Result 64,
+      (∀ xs, Compiler.Implements d { store := t, tape := xs } (out xs)) ∧
+      pushforward Result.closed (completedLaw out) =
+        pushforward Result.closed (source.law initial) ∧
+      exitWords (completedLaw out) = drawWords 64 18 := by
+  intro source target t d
+  have same := fusedWith_closed (w := 64) 3 6 (by decide) (by decide) (by decide)
+  have proof := same.compiled_words (target.lower_ok (some "Empty")) (by repeat' constructor)
+    t rfl trivial (by unfold Compiler.TagsFit; decide)
+  have cost : target.words initial = drawWords 64 18 := by
+    rw [fusedWith_words]
+    have no (i : Fin 3) : 6 % (i.val + 1) = 0 := by fin_cases i <;> decide
+    simp only [no, Nat.cast_zero, ENNReal.zero_div, zero_mul, Weight.expectation_const_zero,
+      add_zero]
+  rw [show trim t = initial from trim_extend _, cost] at proof
   exact proof
 
 end Examples
