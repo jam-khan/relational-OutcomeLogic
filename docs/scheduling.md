@@ -2,6 +2,49 @@
 
 A schedule is a program that chooses where to apply transformations. Kuno checks each step in Lean. An agent, a human or an ordinary search script can propose the steps. The compiled sampler has no dependency on that policy.
 
+## From a sampler to one x86-64 procedure
+
+A [recipe](../Kuno/Sampling/Compilation.lean) connects two scripts. The sampling script can change how much randomness the program uses. Lowering fixes the exhaustion policy and emits word operations. The machine script then preserves the optimized program's behavior on each tape.
+
+```lean
+import Kuno.Sampling
+open Kuno.Lang Kuno.Sampling Kuno.Sampling.Examples
+
+def kernel := pair64.compile {
+  sampling := [.find "pair" (.draw dependent.slots.x), .fuse "pair" 5]
+  fallback := some "Empty"
+  machine := [.find "retry" "loop" 0, .edit "retry" .peel,
+    .registers 3, .allocate, .analyze .sample] }
+
+example (s : Store 64 (Lowering.frame dependent.shape (some "Empty")))
+    (live : s.control = .running) : ∃ out, kernel.Correct s out :=
+  kernel.correct s live
+
+#eval (kernel.code "pair").length
+```
+
+The first script merges two draws. The second script peels the first scanner loop and chooses a register allocation. Each script has its own cursor names. `kernel.code` is the selected Kraken procedure. The [correctness theorem](proofs.md#the-selected-procedure) applies to that procedure under the compiler's calling and layout assumptions.
+
+By default the machine restores the full exit frame. Set `scratch := true` only when the caller ignores private scalar cells on exit. This enables lifetime splitting, coalescing and trimming. [`bitKernel`](../Kuno/Sampling.lean) uses the scratch convention and retains a proved word bound through both schedules.
+
+### Trying a recipe from JSON
+
+After `lake build Kuno CompilerTests`, run the following from the repository root.
+
+```sh
+lake env lean --run tests/CompilerGate.lean --recipe pair <<'JSON'
+{
+  "sampling": [["find","pair","draw","x"], ["fuse","pair","5"]],
+  "machine": [["find","retry","loop"], ["peel","retry"], ["registers","3"], ["allocate"], ["samples"]],
+  "fallback": "Empty"
+}
+JSON
+```
+
+The [runner](../tests/CompilerGate.lean) accepts `pair`, `bits` or `collect`. It checks the proposed scripts, validates the instruction layout and replays the selected code against its lowered entry on 15 tapes. The JSON reply includes the symbol, assembly, slot count, workspace budget, scratch setting, finite-tape progress check and number of replay cases. The replay checks exact execution of the chosen implementation. The fresh-law proof justifies changing the sampling algorithm.
+
+Use two arrays of string lists, `sampling` and `machine`. An empty array keeps the corresponding stage unchanged. Optional fields are `fallback` and `scratch`. Sampling selectors accept declared names or zero-based indices, for example `["find","save","store","xs"]`. Append an occurrence index to resolve ambiguity. The machine script uses the [word commands](#try-a-schedule) below. Both stages report zero-based step numbers.
+
 ## Scheduling a sampler
 
 The [source scheduler](../Kuno/Sampling/Schedule.lean) works on bounded draws before lowering. Write the sampler once. Here the second bound depends on the first answer.
@@ -45,7 +88,9 @@ Fusion draws below 15, decodes the first answer and [recycles the remainder](lan
 
 Use `Schedule.checked` to see why a script failed. Draw edits require open requests at the sites they replace. Fusion protects arguments, bound inputs, destinations and live outputs, including reads on later iterations. It needs two dead local slots. The optional `scratch 2` reserves two anonymous slots in the fixed frame.
 
-For fusion with a bound other than a positive literal or `x + 1`, use `pair.prepare` with the script and prove the remaining positivity goals with `Session.finish`. The [offset example](../tests/SamplingGate.lean) handles `x + 2`. Swapping computed bounds needs positivity for all stores. A plan proves correctness independently of cost. `Plan.Saves` records a separate lower bound on words saved for a chosen input domain.
+Kuno infers an interval for each bound. If `x` was drawn below 3, `x + 2` lies in 2–4. In four bits `x + 14` can wrap to zero and the check leaves an obligation. Masks and right shifts also narrow intervals. Fusion may use the first draw's range. Swapping needs positivity for every input store.
+
+Intervals can miss correlations such as `(x + 1) - x`. Use `prepare` and `Session.finish` to prove the remaining goals, then pass the result to `Schedule.Plan.build` with the backend options. The [sampling tests](../tests/SamplingGate.lean) exercise all three cases. `Plan.Saves` records a separate lower bound on words saved for a chosen input domain.
 
 ### A cache that survives a buffer write
 
@@ -76,6 +121,8 @@ These counts measure randomness consumption. They give no timing information.
 For a first bound of three, `.recycle "loop" 5` draws below 15. The quotient gives the first answer. A private slot holds the remainder until the next guard. If it passes, ranks 0–2 supply a second answer and ranks 3–4 trigger a new draw below three. This version needs a second dead local for division. The [tests](../tests/SamplingGate.lean) cover early return, rejection, exhaustion and the preserved buffer prefix.
 
 ### Defining a rule
+
+Use `Schedule.Rule.ofProof` to register a theorem about a particular pair of source and replacement fragments. Kuno checks the word width, the matched syntax and whether the theorem preserves every slot the continuation needs. The host can pass named rules to `Recipe.ofJson`. A script selects one with `["apply","cursor","ruleName"]`. Unknown or ambiguous names fail. See [`packExact`](../tests/ScheduleGate.lean).
 
 Pass a [`Schedule.Rule`](../Kuno/Sampling/Schedule.lean) to `.applyRule "p" rule`. Choose a single node, an adjacent pair or a loop. The matcher receives the fragment and the slots needed after it. It can reject the request, return an `Edit.proved`, or return an edit with explicit mathematical goals. The proof must preserve the demanded outputs from agreement on the source inputs. The scheduler lifts it through the surrounding code, updates names and rechecks the generated program. The [`discardFirst` test](../tests/SamplingGate.lean) implements a shrinking rule entirely outside the scheduler.
 

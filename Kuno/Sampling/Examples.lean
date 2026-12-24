@@ -740,9 +740,9 @@ theorem fourBits_words (s : Store 64 bitRun.shape) :
   rw [mul_add, mul_one, show (3 : ℝ≥0∞) = 1 + 2 by norm_num, ← add_assoc]
   exact add_le_add (bitRun_words s) le_rfl
 
--- The continuation bit alone pays for the source loop. A full buffer
--- can only stop it earlier, and writing a bit never changes its value.
-private theorem bit_budget (s : Store 64 bitRun.shape) :
+/-- The continuation bit alone pays for the source loop. A full buffer
+can only stop it earlier, and writing a bit never changes its value. -/
+theorem bitRun_budget (s : Store 64 bitRun.shape) :
     Weight.IsProbability (bitRun.law s) ∧ bitRun.words s ≤ 2 := by
   let visit := Prefetch.visit (g := bitRun.shape) i%1 2 writeBit
   let V := fun t : State 64 bitRun.shape => if t.store.slot[1] = 1 then (2 : ℝ≥0∞) else 0
@@ -804,7 +804,7 @@ theorem fourBits_lower (t : Store 64 (Lowering.frame bitRun.shape (some "Empty")
     Weight.IsProbability a ∧ Weight.IsProbability b ∧ exitWords a ≤ 2 ∧
       4 * exitWords b ≤ exitWords a + 3 := by
   intro a b
-  obtain ⟨prob, cost⟩ := bit_budget (Lowering.trim t)
+  obtain ⟨prob, cost⟩ := bitRun_budget (Lowering.trim t)
   have target : Weight.IsProbability (fourBits.target.law (Lowering.trim t)) := by
     have law := congrArg Weight.mass (fourBits.correct (Lowering.trim t) trivial)
     rw [mass_pushforward, mass_pushforward, prob] at law

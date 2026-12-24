@@ -165,26 +165,96 @@ def Positive (x : Slot g) (n : Nat) (e : Expr w g) : Prop :=
   ∀ s : State w g, s.active = true → ∀ i : Fin n,
     0 < (e.eval (accept s x i.val).store).toNat
 
+/-- Adapt a theorem about concrete syntax into a reusable edit. The
+scheduler checks the width, matched code and all live outputs. -/
+def Rule.ofProof (region : Region) (src out : Cmd w g) (kept : Slots g)
+    (proof : src ≃[kept] out) : Rule g where
+  region := region
+  rewrite {bits} live candidate := by
+    by_cases width : bits = w
+    · subst bits
+      by_cases hit : candidate = src
+      · subst candidate
+        exact do
+          let ⟨ok⟩ ← check (live ⊆ kept) "replacement would discard a live output"
+          return .proved out (proof.atDemand ok)
+      · exact .error "selected code does not match the rule"
+    · exact .error "rule has a different word width"
+
+/-! ## Certifying bounds without enumerating the first draw -/
+
+/-- Inclusive interval of a machine expression. If an addition or
+subtraction might wrap, fall back to the entire word range. -/
+def bounds (upper : Slot g → Nat) : Expr w g → Nat × Nat
+  | .slot i => (0, upper i)
+  | .lit v => (v.toNat, v.toNat)
+  | .len _ => (0, 2^w - 1)
+  | .add a b =>
+    let u := bounds upper a
+    let v := bounds upper b
+    if u.2 + v.2 < 2^w then (u.1 + v.1, u.2 + v.2) else (0, 2^w - 1)
+  | .sub a b =>
+    let u := bounds upper a
+    let v := bounds upper b
+    if v.2 ≤ u.1 then (u.1 - v.2, u.2 - v.1) else (0, 2^w - 1)
+  | .mask a b => (0, min (bounds upper a).2 (bounds upper b).2)
+  | .shr e d =>
+    let u := bounds upper e
+    (u.1 / 2^d.val, u.2 / 2^d.val)
+
+/-- Every machine value is in the interval computed from slot limits. -/
+theorem bounds_sound {upper : Slot g → Nat} (s : Store w g)
+    (ok : ∀ i : Slot g, s.slot[i.val].toNat ≤ upper i) (e : Expr w g) :
+    (bounds upper e).1 ≤ (e.eval s).toNat ∧ (e.eval s).toNat ≤ (bounds upper e).2 := by
+  have full (x : Word w) : 0 ≤ x.toNat ∧ x.toNat ≤ 2^w - 1 :=
+    ⟨Nat.zero_le _, Nat.le_sub_one_of_lt x.isLt⟩
+  induction e with
+  | slot i => exact ⟨Nat.zero_le _, ok i⟩
+  | lit => exact ⟨le_rfl, le_rfl⟩
+  | len => exact full _
+  | add a b ia ib =>
+    simp only [bounds, Expr.eval]
+    split
+    · rename_i fit
+      have high := Nat.add_le_add ia.2 ib.2
+      rw [BitVec.toNat_add, Nat.mod_eq_of_lt (high.trans_lt fit)]
+      exact ⟨Nat.add_le_add ia.1 ib.1, high⟩
+    · exact full _
+  | sub a b ia ib =>
+    simp only [bounds, Expr.eval]
+    split
+    · rename_i fit
+      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact ib.2.trans (fit.trans ia.1))]
+      exact ⟨tsub_le_tsub ia.1 ib.2, tsub_le_tsub ia.2 ib.1⟩
+    · exact full _
+  | mask _ _ ia ib =>
+    rw [Expr.eval, BitVec.toNat_and]
+    exact ⟨Nat.zero_le _, le_min (Nat.and_le_left.trans ia.2) (Nat.and_le_right.trans ib.2)⟩
+  | shr _ _ ih =>
+    rw [Expr.eval, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+    exact ⟨Nat.div_le_div_right ih.1, Nat.div_le_div_right ih.2⟩
+
+private def limit (w : Nat) (x : Slot g) (n : Nat) (i : Slot g) :=
+  if i = x then n - 1 else 2^w - 1
+
 private def needed (x : Slot g) (n : Nat) (e : Expr w g) : List Prop :=
-  if e = .add (.slot x) (.lit 1) then []
-  else match e with
-    | .lit v => if 0 < v.toNat then [] else [Positive x n e]
-    | _ => [Positive x n e]
+  if 0 < (bounds (limit w x n) e).1 then [] else [Positive x n e]
 
 private theorem positive {x : Slot g} {n : Nat} {e : Expr w g}
-    (hn : 0 < n) (fit : n < 2 ^ w) (h : Solved (needed x n e)) : Positive x n e := by
+    (fit : n < 2 ^ w) (h : Solved (needed x n e)) : Positive x n e := by
   unfold needed at h
   split at h
-  · subst e
-    intro s _ i
-    rw [Fusion.successor_value x s hn fit]
-    exact Nat.succ_pos _
-  · cases e with
-    | lit v =>
-      by_cases pos : 0 < v.toNat
-      · exact fun _ _ _ => pos
-      · exact h _ (by simp [pos])
-    | _ => exact h _ (by simp)
+  · rename_i pos
+    intro s _ j
+    refine pos.trans_le (bounds_sound _ ?_ e).1
+    intro i
+    unfold limit
+    split
+    · subst i
+      rw [accept_value _ _ (j.isLt.trans fit)]
+      exact Nat.le_sub_one_of_lt j.isLt
+    · exact Nat.le_sub_one_of_lt (BitVec.isLt _)
+  · exact h _ (by simp)
 
 /-- Only use local slots. The protected set includes inputs of the bound,
 both destinations and everything observable after this pair. -/
@@ -214,7 +284,7 @@ private def fuseEdit (L : Slots g) (x y : Slot g) (v : Word w) (e : Expr w g) (k
       · simp [M]
       · intro i hi
         exact Finset.mem_erase.mpr ⟨fun eq => read (eq ▸ hi), by simp [M, hi]⟩
-    have pos := positive hn ((Nat.le_mul_of_pos_right _ hk).trans_lt fit) h
+    have pos := positive ((Nat.le_mul_of_pos_right _ hk).trans_lt fit) h
     have edit := (Fusion.dependent x hn hk fit safe pos).atDemand
       (show L ⊆ M by intro i hi; simp [M, hi])
     simpa only [Fusion.separate, asWord] using edit⟩
@@ -276,18 +346,16 @@ def Rule.delay : Rule g where
     | _ => .error "expected a constant open draw followed by a branch"
 
 private def needsPositive (e : Expr w g) : List Prop :=
-  match e with
-  | .lit v => if 0 < v.toNat then [] else [False]
-  | _ => [∀ s : Store w g, 0 < (e.eval s).toNat]
+  if 0 < (bounds (fun _ => 2^w - 1) e).1 then []
+  else [∀ s : Store w g, 0 < (e.eval s).toNat]
 
 private theorem isPositive (e : Expr w g) (h : Solved (needsPositive e)) (s : Store w g) :
     0 < (e.eval s).toNat := by
-  cases e with
-  | lit v =>
-    by_cases pos : 0 < v.toNat
-    · exact pos
-    · exact False.elim (h False (by simp [needsPositive, pos]))
-  | _ => exact h (∀ t : Store w g, 0 < (Expr.eval t _).toNat) (by simp [needsPositive]) s
+  unfold needsPositive at h
+  split at h
+  · rename_i pos
+    exact pos.trans_le (bounds_sound s (fun _ => Nat.le_sub_one_of_lt (BitVec.isLt _)) e).1
+  · exact h _ (List.mem_singleton_self _) s
 
 /-- Exchange neighboring draws. Neither bound may depend on the other
 answer. Unrecognized bounds leave explicit positivity obligations. -/

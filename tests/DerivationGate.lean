@@ -318,6 +318,20 @@ run_cmd Elab.Command.liftCoreM do
       ``Kuno.Sampling.Prefetch.step, ``Kuno.Sampling.Examples.bitRun_words,
       ``Kuno.Sampling.Program.lower_words, ``Kuno.Sampling.Lowering.bounded_cursor] do
     unless bits.contains rule do throwError "generated loop cost lost {rule}"
+  -- Each two-stage recipe must reach the actual machine proof, the
+  -- progress check on the lowered tree, and its own probabilistic edit.
+  for (proof, required) in [
+      (``Kuno.Sampling.Examples.pairKernel_correct,
+        [``Kuno.Sampling.Fusion.dependentOn, ``Kuno.Sampling.Schedule.bounds_sound,
+          ``Kuno.Schedule.Artifact.correct]),
+      (``Kuno.Sampling.Examples.bitKernel_correct,
+        [``Kuno.Sampling.Prefetch.loop, ``Kuno.Sampling.Prefetch.work,
+          ``Kuno.Sampling.Program.lower_words, ``Kuno.Schedule.Artifact.scratch_correct])] do
+    let used ← dependencies env proof false
+    for rule in required ++ [``Kuno.Sampling.Program.compile, ``Kuno.Schedule.run,
+        ``Kuno.Sampling.Artifact.implements, ``Kuno.Sampling.Program.lower_closed,
+        ``Kuno.Sampling.Lowering.responsive_total, ``Kuno.Lang.freshLaw_of_exec] do
+      unless used.contains rule do throwError "{proof} lost recipe dependency {rule}"
   let lowered ← dependencies env ``Kuno.Sampling.Examples.fused_compiled false
   for rule in [``Kuno.Sampling.Program.optimize, ``Kuno.Sampling.Fusion.dependentOn,
       ``Kuno.Sampling.Program.compiled,

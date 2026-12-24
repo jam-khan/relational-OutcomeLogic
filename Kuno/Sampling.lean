@@ -1,6 +1,5 @@
-import Kuno.Sampling.Cache
+import Kuno.Sampling.Compilation
 import Kuno.Sampling.Digits
-import Kuno.Schedule
 
 /-!
 # From a sampling law to a Kraken contract
@@ -133,6 +132,41 @@ theorem six_compiled :
       add_zero]
   rw [show trim t = initial from trim_extend _, cost] at proof
   exact proof
+
+/-! ## End-to-end recipes -/
+
+/-- Fuse dependent draws, peel the first retry loop in the lowered code,
+and allocate registers with the ordinary full-frame calling convention. -/
+def pairKernel := pair64.compile {
+  sampling := fusePair dependent.slots.x 5
+  fallback := some "Empty"
+  machine := [.find "retry" "loop" 0, .edit "retry" .peel,
+    .registers 3, .allocate, .analyze .sample] }
+
+/-- The selected full-frame procedure implements the optimized tape reply
+and the original two-draw law on independent refill. -/
+theorem pairKernel_correct (s : Store 64 (frame dependent.shape (some "Empty")))
+    (live : s.control = .running) : ∃ out, pairKernel.Correct s out :=
+  pairKernel.correct s live
+
+/-- Batch the adaptive loop twice, keep the buffer pointer in a register
+and reuse dead private cells under the scratch calling convention. -/
+def bitKernel := bitRun.compile {
+  sampling := [.find "loop" .loop, .batch "loop", .batch "loop"]
+  fallback := some "Empty"
+  machine := [.find "outer" "loop" 0, .registers 4, .allocate, .allocateAt "outer",
+    .analyze .sample, .buffer 0, .color true, .trim]
+  scratch := true }
+
+/-- Every finite tape, including exhaustion after a partial write, has a
+decoded reply. Its completed law agrees with the unbatched sampler and
+its expected word consumption pays for at most three unused bits. -/
+theorem bitKernel_correct (s : Store 64 (frame bitRun.shape (some "Empty")))
+    (live : s.control = .running) :
+    ∃ out, bitKernel.Correct s out ∧
+      4 * exitWords (completedLaw out) ≤ bitRun.words (trim s) + 3 :=
+  bitKernel.correctWithCost s live fourBits.target (bitRun_budget _).1
+    (fun n => 4 * n ≤ bitRun.words (trim s) + 3) (fourBits_words _)
 
 end Examples
 end Kuno.Sampling

@@ -34,7 +34,7 @@ The [test guide](docs/evaluation/README.md) lists the dependencies and checks fo
 | Review the research | [Worked example and reading plan](docs/guide.md) · [Evidence audit](docs/evaluation/audit.md) · [Roadmap](docs/roadmap.md) |
 | Understand the system | [Architecture](docs/architecture.md) · [Language](docs/language.md) · [Theorem guide](docs/theorems.md) |
 | Verify a rewrite | [Contracts](docs/contracts.md) · [Proof methods](docs/proofs.md) · [Relational rules](docs/logic.md) |
-| Generate and check code | [Sampler schedules](docs/scheduling.md#scheduling-a-sampler) · [Word schedules](docs/scheduling.md#try-a-schedule) · [Compiler and ABI](docs/compiler.md) |
+| Generate and check code | [Sampler to assembly](docs/scheduling.md#from-a-sampler-to-one-x86-64-procedure) · [Sampler rules](docs/scheduling.md#scheduling-a-sampler) · [Word schedules](docs/scheduling.md#try-a-schedule) · [Compiler and ABI](docs/compiler.md) |
 | Study a sampler | [Bounded draws](docs/samplers/bounded.md) · [Shuffle](docs/samplers/shuffle.md) · [Subsets](docs/samplers/subsets.md) · [Weighted choice and recovery](docs/samplers/weighted-recovery.md) |
 | Study an application | [DuckDB row sampling](docs/evaluation/database.md) · [PyTorch Geometric negative sampling](docs/evaluation/graph.md) · [PyTorch distributed sampling](docs/evaluation/distributed.md) · [llama.cpp tokens](docs/evaluation/llama.md) |
 | Reproduce results | [Evaluation](docs/evaluation/README.md) · [CUDA multinomial study](docs/evaluation/multinomial.md) |

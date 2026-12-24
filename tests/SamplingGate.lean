@@ -757,25 +757,52 @@ kuno sampler saved given 4 returns Pair(Word, Word) requests Save(Word) scratch 
 #guard rejection saved (fusePair saved.slots.x 5) ==
   some "'pair': fusion cannot replace an explicit checkpoint"
 
--- A positive, nonstandard second bound needs one mathematical argument.
+-- The first bound restricts x to [0,2], so adding two cannot wrap.
 kuno sampler offset given 4 returns Pair(Word, Word) scratch 2 where
   var x y
   x ← uniform(3)
   y ← uniform(x + 2)
   return Pair(x, y)
 
-#guard rejection offset (fusePair offset.slots.x 5) ==
+#guard (Schedule.checked offset (fusePair offset.slots.x 5)).isOk
+
+kuno sampler wrapOffset given 4 returns Pair(Word, Word) scratch 2 where
+  var x y
+  x ← uniform(3)
+  y ← uniform(x + 14)
+  return Pair(x, y)
+
+#guard rejection wrapOffset (fusePair wrapOffset.slots.x 5) ==
   some "unproved bound, use Session.finish"
 
-private def manual := (offset.prepare (fusePair offset.slots.x 5)).finish (by
-  change Schedule.Solved [Schedule.Positive offset.slots.x 3 (.add v%0 (.lit 2) : Expr 4 _)]
+-- Independent intervals forget the correlation between the two uses of x.
+kuno sampler correlated given 4 returns Pair(Word, Word) scratch 2 where
+  var x y
+  x ← uniform(3)
+  y ← uniform((x + 1) - x)
+  return Pair(x, y)
+
+#guard rejection correlated (fusePair correlated.slots.x 5) ==
+  some "unproved bound, use Session.finish"
+
+private def manual := (correlated.prepare (fusePair correlated.slots.x 5)).finish (by
+  change Schedule.Solved [Schedule.Positive correlated.slots.x 3
+    (.sub (.add v%0 (.lit 1)) v%0 : Expr 4 _)]
   intro p hp
   obtain rfl := List.mem_singleton.mp hp
   intro s _ i
   fin_cases i <;> simp [Expr.eval, accept, Store.put])
 
-example : (Kuno.Sampling.Contract.closed (fun _ => True)).Equivalent offset manual.target :=
+example : (Kuno.Sampling.Contract.closed (fun _ => True)).Equivalent correlated manual.target :=
   manual.correct
+
+kuno sampler masked (a : Word) given 64 returns Pair(Word, Word) where
+  var x y
+  x ← uniform((a &&& 255) + 1)
+  y ← uniform((a >>> 3) + 1)
+  return Pair(x, y)
+
+#guard (Schedule.checked masked [.find "pair" (.draw masked.slots.x), .swap "pair"]).isOk
 
 -- Cursors on memory effects, assignments and tests in the surviving suffix
 -- must still point to those instructions, even after fusion adds a branch.

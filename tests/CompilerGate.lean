@@ -1,5 +1,5 @@
 import CompilerTests
-import Kuno.Sampling.Examples
+import Kuno.Sampling
 
 open CompilerTests
 open Kuno.Lang Kuno.Lang.Programs Kuno.Compiler
@@ -10,7 +10,8 @@ set_option maxRecDepth 4000
 
 namespace Lowered
 open scoped Kuno.Sampling
-open Kuno.Sampling.Examples (shufflePrefix zeros bitRun twoBits fourBits)
+open Kuno.Sampling.Examples (shufflePrefix zeros bitRun twoBits fourBits pairKernel bitKernel)
+open Kuno.Sampling (Artifact Recipe Names)
 
 -- A rejected word must not overwrite the bound of its own retry.
 kuno sampler inPlace (n : Word) given 64 returns Sample(Word) where
@@ -46,13 +47,16 @@ private def scheduledReply (k : Nat) (xs : Tape 64) : Result 64 :=
     | none => empty used
     | some y => ⟨.done "Pair" [.ofNat 64 x, .ofNat 64 y], #[], used⟩
 
-private def checkScheduled {g : Shape} (k : Nat) (entry : Entry 64 g) : IO Nat := do
-  let code := kernel s!"scheduled_pair_{k}" entry []
+private def replay {g : Shape} {p : Kuno.Sampling.Program 64 g} {fallback : Option String}
+    {scratch : Bool} (name : String) (a : Artifact p fallback scratch) (c : Trial) :=
+  checkCompiled (kernel name a.lowered []) c a.selected.1 a.selected.2 scratch
+
+private def checkScheduled (k : Nat) (run : Trial → Except String (Result 64)) : IO Nat := do
   -- Hit every decoded rank, both sides of each cutoff, and empty/rejected tapes.
   let ranks := (List.range (3*k)).map fun i => ((2*i+1) * 2^63 / (3*k)).toUInt64
   let cases := tapes ++ ranks.flatMap fun x => [[x], [0,x], [x,0,top], [x,top]]
   for xs in cases do
-    let actual ← IO.ofExcept (checkCompiled code {args := [], tape := xs})
+    let actual ← IO.ofExcept (run {args := [], tape := xs})
     let expected := scheduledReply k (xs.map (·.toBitVec.toFin))
     unless actual == expected do
       throw (IO.userError s!"factor {k} tape {xs}: got {repr actual}, expected {repr expected}")
@@ -71,15 +75,14 @@ private def bitReply (width : Nat) (xs buf : List UInt64) : Result 64 := Id.run 
     if bit == 0 then return ⟨.done "Count" [.ofNat 64 (i+1)], #[mem], used⟩
   return ⟨.done "Count" [.ofNat 64 buf.length], #[mem], used⟩
 
-private def checkBits {g : Shape} (width : Nat) (entry : Entry 64 g) : IO Nat := do
-  let code := kernel s!"scheduled_bits_{width}" entry []
+private def checkBits (width : Nat) (run : Trial → Except String (Result 64)) : IO Nat := do
   let ranks := (List.range (2^width)).map fun i => (i * 2^(64-width)).toUInt64
   let cases := [[]] ++ ranks.flatMap fun x => [[x], [top, x]]
   let sizes := [0, 1, width - 1, width, width + 1, 2 * width, 2 * width + 1] |>.eraseDups
   for n in sizes do
     let buf := (List.range n).map fun i => (9 + i).toUInt64
     for xs in cases do
-      let actual ← IO.ofExcept (checkCompiled code {args := [], tape := xs, buffers := [buf]})
+      let actual ← IO.ofExcept (run {args := [], tape := xs, buffers := [buf]})
       let expected := bitReply width xs buf
       unless actual == expected do
         throw (IO.userError s!"{width} bits, size {n}, tape {xs}: {repr actual} vs {repr expected}")
@@ -155,6 +158,33 @@ private def checkRecycling : IO Unit := do
       throw (IO.userError s!"recycle {xs}: got {repr actual} vs {repr expected}")
   IO.println s!"Checked {cases.length} generated recycling calls against a two-visit oracle"
 
+-- A data-only entry point for recipe experiments. The host picks the source
+-- and test inputs. The proposal cannot replace the reference or supply proofs.
+open Lean (Json toJson) in
+private def exportRecipe {g : Shape} (name : String) (p : Kuno.Sampling.Program 64 g)
+    (names : Names g) (buffers : List (List UInt64)) (json : Json) : IO Unit := do
+  let recipe ← IO.ofExcept (Recipe.ofJson names json)
+  let a ← IO.ofExcept (recipe.run p)
+  let k := kernel name a.lowered []
+  let prog := a.code (symbol k)
+  let _ ← IO.ofExcept (checkedLayout prog)
+  for xs in tapes do
+    let _ ← IO.ofExcept (replay name a {args := [], tape := xs, buffers})
+  IO.println (Json.compress (Json.mkObj [
+    ("entry", toJson name), ("symbol", toJson (symbol k)), ("scratch", toJson recipe.scratch),
+    ("responsive", toJson (Kuno.Sampling.Lowering.responsive a.lowered.body)),
+    ("slots", toJson k.shape.slots), ("budget", toJson (budget k.entry.body)),
+    ("cases", toJson tapes.length), ("assembly", toJson (toATT prog))]))
+
+def runRecipe (name : String) : IO Unit := do
+  let json ← IO.ofExcept (Lean.Json.parse (← (← IO.getStdin).readToEnd))
+  match name with
+  | "bits" => exportRecipe name bitRun bitRun.names [[9,8,7,6,5]] json
+  | "collect" => exportRecipe name collect64 collect64.names [[9,8]] json
+  | "pair" =>
+    exportRecipe name Kuno.Sampling.Examples.pair64 Kuno.Sampling.Examples.dependent.names [] json
+  | _ => throw (IO.userError "expected bits, collect or pair")
+
 -- Compare the compiled DSL programs with independently written word entries.
 def check : IO Unit := do
   let a ← compareEntry "bound" (inPlace.lower (some "Restart")) (below 64)
@@ -166,18 +196,24 @@ def check : IO Unit := do
       {args := [n], tape := xs, buffers := [[0,1,2,3]]})
   let d ← compareEntry "zeros" zeros.lower geo (draws [[]])
   IO.println s!"Checked {a+b+c+d} lowered sampler calls in Kraken against four word entries"
-  let f ← checkScheduled 5 (Kuno.Sampling.Examples.five.target.lower (some "Empty"))
-  let g ← checkScheduled 6 (Kuno.Sampling.Examples.six.target.lower (some "Empty"))
+  let plain := fun {g : Shape} (name : String) (entry : Entry 64 g) (c : Trial) =>
+    checkCompiled (kernel name entry []) c
+  let f ← checkScheduled 5 (plain "pair_5" (Kuno.Sampling.Examples.five.target.lower (some "Empty")))
+  let g ← checkScheduled 6 (plain "pair_6" (Kuno.Sampling.Examples.six.target.lower (some "Empty")))
   IO.println s!"Checked {f+g} generated fusion calls in Kraken against a finite-tape oracle"
-  let h ← checkBits 2 (twoBits.target.lower (some "Empty"))
-  let i ← checkBits 4 (fourBits.target.lower (some "Empty"))
+  let h ← checkBits 2 (plain "bits_2" (twoBits.target.lower (some "Empty")))
+  let i ← checkBits 4 (plain "bits_4" (fourBits.target.lower (some "Empty")))
   IO.println s!"Checked {h+i} generated loop calls in Kraken against a bit-by-bit oracle"
+  let j ← checkScheduled 5 (replay "pair_full" pairKernel)
+  let k ← checkBits 4 (replay "bits_scratch" bitKernel)
+  IO.println s!"Checked combined recipes in Kraken on {j} full-frame and {k} scratch calls"
   checkFour
   checkRecycling
 
 end Lowered
 
 def main (args : List String) : IO Unit := do
+  if let ["--recipe", name] := args then return ← Lowered.runRecipe name
   if args == ["--choices"] then return ← samplerCatalog "choices" choices
   if args == ["--rewrites"] then
     return ← samplerCatalog "rewrites" ((production ++ tuned).filter (fun k =>

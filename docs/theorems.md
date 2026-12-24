@@ -43,6 +43,8 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Relates.frame`](../Kuno/Sampling/Context.lean) | Agreement on those inputs suffices to preserve control, buffers and live outputs. |
 | [`Kuno.Sampling.Relates.atDemand`](../Kuno/Sampling/Schedule.lean) | Lift a local equivalence using the source's computed input demand. |
 | [`Kuno.Sampling.Schedule.Rule`](../Kuno/Sampling/Schedule.lean) | Package a matcher with replacement syntax, proof obligations and a contextual proof. |
+| [`Kuno.Sampling.Schedule.Rule.ofProof`](../Kuno/Sampling/Schedule.lean) | Turn a local theorem into an edit that checks the matched syntax and live outputs. |
+| [`Kuno.Sampling.Schedule.bounds_sound`](../Kuno/Sampling/Schedule.lean) | Infer machine-word bounds safely, including when arithmetic could wrap. |
 | [`Kuno.Sampling.Transform.drop`](../Kuno/Sampling/Transforms.lean) | Remove a positive draw whose value cannot be observed. |
 | [`Kuno.Sampling.Transform.delay`](../Kuno/Sampling/Transforms.lean) | Postpone a draw across an independent guard and skip it on unused paths. |
 | [`Kuno.Sampling.Transform.swap`](../Kuno/Sampling/Transforms.lean) | Exchange neighboring draws with independent, positive bounds. |
@@ -119,6 +121,7 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Lowering.bounded_exec`](../Kuno/Sampling/Lowering.lean) | Match the mathematical scan on every finite tape, including checkpoints and rejected words. |
 | [`Kuno.Sampling.Lowering.bounded_words`](../Kuno/Sampling/Lowering.lean) | Compute the exact expected physical word count for one positive draw. |
 | [`Kuno.Sampling.Program.lower_total`](../Kuno/Sampling/Lowering.lean) | Terminate on every finite tape when only lowering introduces loops. |
+| [`Kuno.Sampling.Lowering.responsive_total`](../Kuno/Sampling/Lowering.lean) | Terminate on every finite tape when each continuing loop visit consumes input. |
 | [`Kuno.Sampling.Program.lower_closed`](../Kuno/Sampling/Lowering.lean) | Preserve the fresh law of returns, faults and memory through lowering. |
 | [`Kuno.Sampling.Program.lower_counting`](../Kuno/Sampling/Lowering.lean) | Preserve the counter as well when all positive bounds divide the word range. |
 | [`Kuno.Sampling.Contract.Equivalent.lower`](../Kuno/Sampling/Lowering.lean) | Carry a closed equivalence proof over to both lowered programs. |
@@ -129,6 +132,13 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Examples.six_compiled`](../Kuno/Sampling.lean) | Compile the factor-six dependent pair and account for its single bounded scan. |
 | [`Kuno.Sampling.Examples.fused_compiled`](../Kuno/Sampling.lean) | Relate every valid Kraken plan for the 64-bit fused sampler to the two-draw source. |
 | [`Kuno.Sampling.Examples.draws_compiled`](../Kuno/Sampling.lean) | Implement both scans exactly on every tape and return a uniform pair under independent refill. |
+| [`Kuno.Sampling.Program.compile`](../Kuno/Sampling/Compilation.lean) | Build one checked artifact from sampling and machine schedules. |
+| [`Kuno.Sampling.Artifact.correct`](../Kuno/Sampling/Compilation.lean) | Connect the selected Kraken code on each tape to the original fresh-input law. |
+| [`Kuno.Sampling.Artifact.correctOfTotal`](../Kuno/Sampling/Compilation.lean) | Discharge finite-tape termination separately for loops with other progress measures. |
+| [`Kuno.Sampling.Artifact.Correct.saves`](../Kuno/Sampling/Compilation.lean) | Transfer a proved saving to the expected cursor of completed machine calls. |
+| [`Kuno.Sampling.Artifact.correctWithCost`](../Kuno/Sampling/Compilation.lean) | Check that a separately proved cost bound refers to the sampler actually generated. |
+| [`Kuno.Sampling.Examples.pairKernel_correct`](../Kuno/Sampling.lean) | Fuse the pair and peel a retry loop while retaining the complete exit frame. |
+| [`Kuno.Sampling.Examples.bitKernel_correct`](../Kuno/Sampling.lean) | Carry the four-bit bound through register allocation and private-cell reuse. |
 
 ## Replacing one sampler with another
 

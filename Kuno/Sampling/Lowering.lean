@@ -325,6 +325,88 @@ theorem bounded_total (x : Slot g) (e : Expr w g) (tag : String) (es : List (Exp
   · have stop : t.active = false := by simp [State.active, live]
     exact ⟨t, tape_sem_iff.mp (by rw [sem_stopped .tape _ _ stop]; simp [Weight.pure_apply])⟩
 
+/-! ## Finite tapes and source loops
+
+Check the emitted word tree once. A continuing path through a loop body
+must read at least once. A return or a failed read cannot take the back
+edge. This check covers both user loops and the scanner's own retries.
+-/
+
+private def advances : Stmt w g → Bool
+  | .read .. | .op (.ret ..) => true
+  | .seq a b => advances a || advances b
+  | .branch _ a b => advances a && advances b
+  | _ => false
+
+/-- Sufficient condition for termination on every finite tape. A loop
+that relies solely on a decreasing scalar needs a separate argument. -/
+def responsive : Stmt w g → Bool
+  | .seq a b | .branch _ a b => responsive a && responsive b
+  | .loop _ a => advances a && responsive a
+  | _ => true
+
+private theorem shorter {a : Stmt w g} {u v : State w g} (run : Exec a u v)
+    (read : advances a) (live : v.active) : v.tape.length < u.tape.length := by
+  induction run with
+  | op o s =>
+    cases o <;> try contradiction
+    simp [State.perform, State.active, Op.eval] at live
+    split at live <;> simp_all
+  | read x tag es s =>
+    have on := (Exec.read x tag es s).active_start live
+    cases tape : s.tape with
+    | nil =>
+      simp only [State.read, on, ↓reduceIte, tape] at live
+      contradiction
+    | cons => simp [State.read, on, tape]
+  | seq ha hb ia ib =>
+    rcases Bool.or_eq_true _ _ |>.mp read with left | right
+    · obtain ⟨xs, eq, _⟩ := hb.consumes
+      have lt := ia left (hb.active_start live)
+      rw [eq, List.length_append] at lt
+      omega
+    · obtain ⟨xs, eq, _⟩ := ha.consumes
+      rw [eq, List.length_append]
+      exact (ib right live).trans_le (Nat.le_add_left ..)
+  | yes _ _ ih => exact ih ((Bool.and_eq_true _ _).mp read).1 live
+  | no _ _ ih => exact ih ((Bool.and_eq_true _ _).mp read).2 live
+  | stop | step => contradiction
+
+/-- Construct a complete execution even if every word supplied is rejected.
+This proves finite-tape termination independently of fresh-input total mass. -/
+theorem responsive_total {a : Stmt w g} (ok : responsive a) (s : State w g) :
+    ∃ t, Exec a s t := by
+  induction a generalizing s with
+  | op => exact ⟨_, .op ..⟩
+  | read => exact ⟨_, .read ..⟩
+  | seq _ _ ia ib =>
+    obtain ⟨left, right⟩ := (Bool.and_eq_true _ _).mp ok
+    obtain ⟨t, ha⟩ := ia left s
+    obtain ⟨u, hb⟩ := ib right t
+    exact ⟨u, .seq ha hb⟩
+  | branch p _ _ ia ib =>
+    obtain ⟨left, right⟩ := (Bool.and_eq_true _ _).mp ok
+    cases on : p.holds s with
+    | true =>
+      obtain ⟨t, run⟩ := ia left s
+      exact ⟨t, .yes on run⟩
+    | false =>
+      obtain ⟨t, run⟩ := ib right s
+      exact ⟨t, .no on run⟩
+  | loop p a body =>
+    obtain ⟨read, valid⟩ := (Bool.and_eq_true _ _).mp ok
+    induction s using (measure (fun u : State w g => u.tape.length)).wf.induction with
+    | h s ih =>
+      cases on : p.holds s with
+      | false => exact ⟨s, .stop on⟩
+      | true =>
+        obtain ⟨t, run⟩ := body valid s
+        cases next : p.holds t with
+        | false => exact ⟨t, .step on run (.stop next)⟩
+        | true =>
+          obtain ⟨u, rest⟩ := ih t (shorter run read ((Bool.and_eq_true _ _).mp next).1)
+          exact ⟨u, .step on run rest⟩
+
 /-! ## Fresh values and physical cost -/
 
 private theorem completed {β : Type} (x : Slot g) (tag : String) (es : List (Expr w g))

@@ -1,3 +1,4 @@
+import Kuno.Sampling
 import Kuno.Samplers.Packing
 import Kuno.Samplers.Weighted
 
@@ -322,7 +323,87 @@ private def checkWeighted : IO Unit := do
   let fresh ← IO.ofExcept (Schedule.Weighted.select #[3,6] 12 3 4 .freshIndex [])
   unless fresh.store.mem[0] == #[0,1,2,2] do throw (IO.userError "lost fresh optimization")
 
+namespace Combined
+open Kuno.Sampling.Examples (pair64 dependent bitRun bitKernel)
+open scoped Kuno.Sampling Kuno.Lang.Slots
+
+kuno sampler small given 64 returns Pair(Word, Word) where
+  var x y
+  x ← uniform(2)
+  y ← uniform(4)
+  return Pair(x, y)
+
+-- Register an existing theorem without writing a matcher. Only its
+-- declared frame may be used by the surrounding continuation.
+private def packExact (w : Nat) (fit : 2 * 4 < 2 ^ w) (kept : Sampling.Slots small.shape) :
+    Sampling.Schedule.Rule small.shape :=
+  Sampling.Schedule.Rule.ofProof .adjacent
+    (Sampling.Fusion.separate i%0 i%1 2 (.lit 4) : Sampling.Cmd w _)
+    (Sampling.Fusion.pack i%0 i%1 2 4) kept
+    (Sampling.Fusion.packed _ _ (by decide) (by decide) fit)
+
+private def extend (rules : List (String × Sampling.Schedule.Rule small.shape)) :
+    Except String Bool := do
+  let json ← Lean.Json.parse r#"{"sampling":[["find","p","draw","x"],["apply","p","ticket"]],
+    "machine":[["allocate"]],"fallback":"Empty"}"#
+  let r ← Sampling.Recipe.ofJson small.names json rules
+  let a ← r.run small
+  return a.sampling.target.body ==
+    (Sampling.Fusion.pack i%0 i%1 2 4).append (.done "Pair" [v%0,v%1])
+
+private def bits (raw : String) : Except String Bool := do
+  let r ← Sampling.Recipe.ofJson bitRun.names (← Lean.Json.parse raw)
+  let a ← r.run bitRun
+  return a.sampling.target.body == bitKernel.sampling.target.body
+
+kuno sampler uncertain (m : Word) given 64 returns Pair(Word, Word) scratch 2 where
+  var x y
+  x ← uniform(2)
+  y ← uniform(m)
+  return Pair(x, y)
+
+-- A loop that can take the back edge without a read needs a custom proof.
+-- The other branch may also exit directly without reading.
+private def gate (skip : Stmt 64 small.shape) :=
+  let p : Test 64 small.shape := .eq v%0 (.lit 0)
+  Sampling.Lowering.responsive (.loop p (.branch p (.read i%0 "Empty" []) skip))
+
+#guard !gate (.op .skip)
+#guard gate (.op (.ret "Pair" [v%0,v%1]))
+
+def check : IO Unit := do
+  let full := packExact 64 (by decide) Finset.univ
+  unless (← IO.ofExcept (extend [("ticket", full)])) do
+    throw (IO.userError "registered rule emitted the wrong body")
+  bad (extend []) "unknown or ambiguous"
+  bad (extend [("ticket", full), ("ticket", full)]) "unknown or ambiguous"
+  bad (extend [("ticket", packExact 64 (by decide) {i%0})]) "discard a live output"
+  bad (extend [("ticket", packExact 4 (by decide) Finset.univ)]) "different word width"
+  let good := bits r#"{"sampling":[["find","store","store","xs"],["find","b","loop"],
+    ["batch","b"],["batch","b"]],"machine":[["find","b","loop"],["allocate","b"],
+    ["samples"],["split"]],"fallback":"Empty","scratch":true}"#
+  unless (← IO.ofExcept good) do throw (IO.userError "JSON and typed schedules disagree")
+  bad (bits r#"{"sampling":[],"machine":[]}"#) "lowering"
+  bad (bits r#"{"sampling":[],"machine":[],"fallbak":"Empty"}"#) "unknown recipe field"
+  bad (bits r#"{"sampling":[["find","bad","draw","z"]],"machine":[]}"#) "sampling step 0"
+  bad (bits r#"{"sampling":[["find","bad","loop"],["pack","bad"]],"machine":[]}"#)
+    "sampling step 1"
+  bad (bits r#"{"sampling":[],"machine":[["split"]],"fallback":"Empty"}"#) "scratch contract"
+  bad (bits r#"{"sampling":[],"machine":[["allocate","missing"]],"fallback":"Empty"}"#)
+    "machine: step 0"
+  bad (bits r#"{"sampling":[],"machine":[["bad-policy"]],"fallback":"Empty"}"#) "machine step 0"
+  let pending : Sampling.Recipe uncertain.shape :=
+    { sampling := [.find "x" (.draw uncertain.slots.x), .fuse "x" 4], fallback := some "Empty" }
+  bad (pending.run uncertain) "sampling step 1"
+  let badSwap : Sampling.Recipe dependent.shape :=
+    { sampling := [.find "x" (.draw dependent.slots.x), .swap "x"], fallback := some "Empty" }
+  bad (badSwap.run pair64) "second bound depends"
+  IO.println "Combined recipes checked for names, extensions, open proofs, scratch use and progress"
+
+end Combined
+
 def main : IO Unit := do
+  Combined.check
   checkCursors
   checkLegality
   checkEdits

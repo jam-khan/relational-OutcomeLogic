@@ -105,6 +105,16 @@ For a client that consumes no other words, let $d$ be the expected word cost of 
 
 In [`bitRun`](../Kuno/Sampling/Examples.lean), each continuing visit writes a fair bit and stops on zero. One draw costs one word. The source terminates almost surely and uses at most two words in expectation. Applying the pair theorem twice gives $4W_{\text{four}} \le W_{\text{source}}+3$. The theorem `fourBits_lower` connects this bound to the final word cursors of the two lowered programs under independent refill. The [compiler tests](../tests/CompilerGate.lean) separately check the exact finite behavior of each generated program in Kraken against a bit-by-bit oracle.
 
+### The selected procedure
+
+[`Artifact.correct`](../Kuno/Sampling/Compilation.lean) ties three statements to the **same** function from a finite tape to a reply.
+
+1. On every finite tape the lowered program has an execution. For a valid call and a well-formed layout, the selected Kraken procedure decodes to that reply, including the cursor, partial writes and any exhaustion request. The machine proof uses the full-frame or scratch convention chosen in the recipe.
+2. With independent refill, completed replies agree with the original sampler on control and all memory. The exact finite reply belongs to the optimized sampler. A fixed tape can distinguish the two algorithms.
+3. If the source has total mass one, the expected cursor of completed replies equals the optimized program's word charge. [`bitKernel_correct`](../Kuno/Sampling.lean) uses this equality to transfer the four-bit bound to the scheduled procedure.
+
+The [progress check](../Kuno/Sampling/Lowering.lean) examines the lowered word tree. A read shortens the remaining tape or stops the call. A return stops it. A sequence needs one such component and a branch needs both arms to guarantee progress. Each loop body must make progress and all its nested loops must pass. The proof uses induction on remaining tape length, including tapes on which every draw rejects. A deterministic loop can terminate without reading input. Use `Artifact.correctOfTotal` with a separate termination proof in that case. A proof of finite-tape termination alone gives no guarantee of almost-sure termination under fresh refill.
+
 ### A reference step can require unbounded private retries
 
 A [round](../Kuno/Sampling/Loops.lean) describes one visit starting with a distribution over concrete states. From phase $a$, let $B(a)$ give the unconditional weights of immediate exits and $T(a)$ give the weights of continuing to each next phase. To justify a target law $F$, prove the following.

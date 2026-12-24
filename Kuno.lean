@@ -18,6 +18,7 @@ Kuno.Sampling.Context checks which slots the surrounding program can read.
 Kuno.Sampling.Fusion proves local bounded-draw optimizations using Kuno.Sampling.Rules.
 Kuno.Sampling.Transforms moves draws, compresses weighted choices and specializes division.
 Kuno.Sampling.Schedule generates and certifies local edits under fresh input.
+Kuno.Sampling.Compilation checks sampler and machine recipes together.
 Kuno.Sampling.Loops proves private retries and grouping of guarded iterations.
 Kuno.Sampling.Cost carries word charges and amortized savings across boundaries.
 Kuno.Sampling.Cache verifies bit reuse and carries private ranks across loop visits.

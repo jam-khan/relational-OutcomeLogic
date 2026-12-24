@@ -31,6 +31,12 @@ inductive Cmd (w : Nat) (g : Shape) where
 
 variable {w : Nat} {g : Shape}
 
+/-- Source identifiers for data-only recipes. Anonymous scratch cells
+have indices but no declared names. -/
+structure Names (g : Shape) where
+  slots : List (String × Slot g) := []
+  buffers : List (String × Buffer g) := []
+
 /-- Construct a positive constant bound without truncating it to the word width. -/
 def bound (n : Nat) (fits : 0 < n ∧ n < 2 ^ w := by decide) : Expr w g :=
   .lit (.ofFin ⟨n, fits.2⟩)

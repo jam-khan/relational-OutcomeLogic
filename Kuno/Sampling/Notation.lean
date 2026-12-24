@@ -262,10 +262,11 @@ end
 
 private def declareFrame (f : Frame) (scratch : Nat) : CommandElabM Ident := do
   let shape := mkIdentFrom f.name (f.name.getId ++ `shape)
+  let names := mkIdentFrom f.name (f.name.getId ++ `names)
   let slots : Array Ident := f.slots.map (f.ref `slots)
   let buffers : Array Ident := f.buffers.map fun (x, _) => f.ref `buffers x
   -- Check every generated name before adding declarations to the environment.
-  for id in #[f.name, shape] ++ slots ++ buffers do
+  for id in #[f.name, shape, names] ++ slots ++ buffers do
     withRef id do discard <| mkDeclName (← getCurrNamespace) {} id.getId
   let modes ← f.buffers.mapM fun (_, mode) =>
     match mode with
@@ -280,6 +281,12 @@ private def declareFrame (f : Frame) (scratch : Nat) : CommandElabM Ident := do
     elabCommand (← `(abbrev $id : Lang.Slot $shape := ⟨$(quote i), by decide⟩))
   for id in buffers, i in [:buffers.size] do
     elabCommand (← `(abbrev $id : Lang.Buffer $shape := ⟨$(quote i), by decide⟩))
+  let bindings := fun (ids : Array Ident) => ids.mapM fun (id : Ident) =>
+    `(($(quote id.getId.eraseMacroScopes.getString!), $id:ident))
+  let words ← bindings slots
+  let arrays ← bindings buffers
+  elabCommand (← `(def $names : Names $shape :=
+    { slots := [$words,*], buffers := [$arrays,*] }))
   return shape
 
 elab_rules : command
