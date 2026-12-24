@@ -306,6 +306,18 @@ run_cmd Elab.Command.liftCoreM do
       ``Kuno.Sampling.Demand.closed, ``Kuno.Sampling.Relates.loopEdit,
       ``Kuno.Sampling.Relates.append] do
     unless batch.contains rule do throwError "adaptive fusion lost {rule}"
+  -- A cached rank has to remain hidden and unmodified across the entire
+  -- first visit. Its fallback must use the same residual proof as fusion.
+  let cached ← dependencies env ``Kuno.Sampling.Examples.collectCached false
+  for rule in [``Kuno.Sampling.Schedule.Session.applyRule, ``Kuno.Sampling.Prefetch.recycle_loop,
+      ``Kuno.Sampling.Relates.protect, ``Kuno.Sampling.Draw.move, ``Kuno.Sampling.Draw.recycle,
+      ``Kuno.Sampling.Fusion.spend_saved, ``Kuno.Sampling.Relates.groupLeft] do
+    unless cached.contains rule do throwError "loop recycling lost {rule}"
+  let bits ← dependencies env ``Kuno.Sampling.Examples.fourBits_lower false
+  for rule in [``Kuno.Sampling.Prefetch.work, ``Kuno.Sampling.Cmd.work_group,
+      ``Kuno.Sampling.Prefetch.step, ``Kuno.Sampling.Examples.bitRun_words,
+      ``Kuno.Sampling.Program.lower_words, ``Kuno.Sampling.Lowering.bounded_cursor] do
+    unless bits.contains rule do throwError "generated loop cost lost {rule}"
   let lowered ← dependencies env ``Kuno.Sampling.Examples.fused_compiled false
   for rule in [``Kuno.Sampling.Program.optimize, ``Kuno.Sampling.Fusion.dependentOn,
       ``Kuno.Sampling.Program.compiled,

@@ -38,7 +38,8 @@ def spend (y r z : Slot g) (k : Nat) (e : Expr w g) : Cmd w g :=
 def fuse (x y r z : Slot g) (n k : Nat) (e : Expr w g) : Cmd w g :=
   .seq (pack x r n k) (spend y r z k e)
 
-private def write (s : State w g) (x : Slot g) (u : Word w) : State w g :=
+/-- Update a private coordinate without consuming a further draw. -/
+def write (s : State w g) (x : Slot g) (u : Word w) : State w g :=
   { s with store := s.store.put x u }
 
 private theorem written (s : State w g) (x : Slot g) (v : Word w) :
@@ -90,7 +91,7 @@ private theorem unpack (t : State w g) (x y : Slot g) (on : t.active = true)
   simp [write, accept, Store.put]
 
 /-- A direct calculation for a whole packed block, under any continuation. -/
-private theorem after_pack {X : Type} (f : State w g → Weight X) (on : t.active = true)
+theorem after_pack {X : Type} (f : State w g → Weight X) (on : t.active = true)
     (hn : 0 < n) (hk : 0 < k) (fit : n * k < 2 ^ w) :
     (pack x y n k).after t f =
       Weight.bind (Kuno.uniform n) fun i =>
@@ -201,6 +202,35 @@ private theorem after_spend (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
     apply congrArg (Weight.bind _)
     funext i
     exact congrArg Weight.pure (hd.accept i.val).view_eq.symm
+
+/-- A residual in a complete block returns its remainder. An incomplete
+block carries no usable answer and starts an independent draw. -/
+noncomputable def redeem (s : State w g) (y : Slot g) (m : Nat) (j : Fin k) :
+    Weight (State w g) :=
+  if j.val < k - k % m then Weight.pure (accept s y (j.val % m))
+  else pushforward (fun i : Fin m => accept s y i.val) (Kuno.uniform m)
+
+/-- The saved rank may have travelled through an arbitrary computation.
+Only its value and the live inputs of the new request matter here. -/
+theorem spend_saved (safe : Safe L y r z e) (h : LiveEq (L.erase y) s t)
+    (on : s.active = true) (hk : k < 2 ^ w) (j : Fin k)
+    (saved : t.store.slot[r.val] = .ofNat w j.val) (pos : 0 < (e.eval s.store).toNat) :
+    Coupled (LiveEq L) (redeem s y (e.eval s.store).toNat j) ((spend y r z k e).run t) := by
+  have fin := ne_top_of_le_ne_top ENNReal.one_ne_top ((spend y r z k e).subprob t)
+  have read := after_spend safe h on hk j pos
+  have old : write t r (.ofNat w j.val) = t := by
+    rw [← saved]
+    simp [write, Store.put, Vector.set_getElem_self]
+  rw [old] at read
+  have eq : pushforward (LiveEq.view L) (redeem s y (e.eval s.store).toNat j) =
+      pushforward (LiveEq.view L) ((spend y r z k e).run t) := by
+    change _ = (spend y r z k e).after t (see L)
+    rw [read, redeem]
+    split
+    · exact pushforward_pure _ _
+    · rw [pushforward_pushforward]
+      rfl
+  exact ((coupled_observe_iff _ _ fin).mpr eq).mono fun _ _ z => LiveEq.of_view z
 
 private theorem tail_mean (m : Nat) (u : ℝ≥0∞) :
     Weight.expectation (Kuno.uniform k) (fun j => if j.val < k - k % m then 0 else u) =

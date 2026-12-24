@@ -41,6 +41,7 @@ inductive Test (w : Nat) (g : Shape) where
   | lt (a b : Expr w g)
   | neg (p : Test w g)
   | both (p q : Test w g)
+  deriving DecidableEq
 
 /-- Operations that never access the tape. -/
 inductive Op (w : Nat) (g : Shape) where
@@ -52,6 +53,7 @@ inductive Op (w : Nat) (g : Shape) where
   | load (x : Slot g) (a : Buffer g) (i : Expr w g)
   | store (a : Buffer g) (i e : Expr w g)
   | ret (tag : String) (fields : List (Expr w g))
+  deriving DecidableEq
 
 /-- The only operation that can ask for more input is `read`. -/
 inductive Stmt (w : Nat) (g : Shape) where

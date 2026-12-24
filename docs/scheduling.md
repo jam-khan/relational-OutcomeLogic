@@ -32,13 +32,52 @@ Fusion draws below 15, decodes the first answer and [recycles the remainder](lan
 | `.find "p" (.draw x)` | Name a unique draw. Supply `(some 1)` as the last argument to choose the second match. Assignment, store, branch, loop and return selectors are also available. |
 | `.fuse "p" k` | Fuse two adjacent bounded draws. The first bound is constant and its product with the positive factor must fit. |
 | `.pack "p"` | Pack adjacent constant bounds into one draw and decode into two distinct destinations. |
+| `.drop "p"` | Remove a positive constant draw whose answer is dead on every path. |
+| `.delay "p"` | Move a constant draw past the next independent guard and keep it only on the paths that need it. |
+| `.swap "p"` | Swap adjacent draws with distinct destinations. Neither bound may read the other destination. Both must be positive. |
+| `.compress "p" k` | Divide a positive ticket count and the cutoffs of a following decision tree by the same factor. Reject any use of the original rank in a leaf or suffix. |
+| `.shift "p"` | Replace division and remainder by a power of two with a mask and a shift. The remainder destination must be absent from the numerator. |
 | `.group "loop"` | Group two iterations and check the guard again before the second visit. |
+| `.batch "loop"` | Pack the first draw of two visits together. Cache the second answer across the first visit. |
+| `.recycle "loop" k` | Cache a rank below `k`. On a second visit, use its remainder in complete blocks and refill on the tail. |
 
-`Schedule.inspect` exposes the path and live outputs of every fragment. A name tracks its occurrence across edits to surrounding code. Replacing a pair consumes names for both draws. Grouping invalidates names in the duplicated body. Select a copy explicitly to edit it again.
+`Schedule.inspect` exposes the path and live outputs of every fragment. Replacing a pair consumes names inside it and updates paths in the surviving suffix. A loop edit preserves the header name and invalidates names in the duplicated body. Select a copy explicitly to edit it again.
 
-Use `Schedule.checked` to see why a script failed. Both draw edits reject explicit checkpoints. Fusion protects arguments, bound inputs, destinations and live outputs, including reads on later iterations. It needs two dead local slots. The optional `scratch 2` reserves two anonymous slots in the fixed frame.
+Use `Schedule.checked` to see why a script failed. Draw edits require open requests at the sites they replace. Fusion protects arguments, bound inputs, destinations and live outputs, including reads on later iterations. It needs two dead local slots. The optional `scratch 2` reserves two anonymous slots in the fixed frame.
 
-For a bound other than a positive literal or `x + 1`, use `pair.prepare` with the script and prove the remaining positivity goals with `Session.finish`. The [offset example](../tests/SamplingGate.lean) handles `x + 2`. A plan proves correctness independently of cost. `Plan.Saves` records a separate lower bound on words saved for a chosen input domain.
+For fusion with a bound other than a positive literal or `x + 1`, use `pair.prepare` with the script and prove the remaining positivity goals with `Session.finish`. The [offset example](../tests/SamplingGate.lean) handles `x + 2`. Swapping computed bounds needs positivity for all stores. A plan proves correctness independently of cost. `Plan.Saves` records a separate lower bound on words saved for a chosen input domain.
+
+### A cache that survives a buffer write
+
+[`bitRun`](../Kuno/Sampling/Examples.lean) writes bits until the first zero or the end of the buffer. Each pass of `.batch` doubles the maximum number of visits served by one accepted ticket. The next visit sees the updated buffer and stop bit.
+
+```lean
+import Kuno.Sampling.Examples
+open Kuno.Sampling.Examples
+
+def four := bitRun.optimize [.find "loop" .loop, .batch "loop", .batch "loop"]
+
+#guard (four.target.lower (some "Empty")).run 200 [] [0xd000000000000000] #[#[9,9,9,9,9]] ==
+  some ⟨.done "Count" [3], #[#[1,1,0,9,9]], 1⟩
+```
+
+The four leading bits are `1101`. The zero ends the call before the last bit can be used. The [word bound](proofs.md#caching-across-visits) allows for a partial batch. Each pass needs a positive constant first bound whose square fits, plus one private local that the body cannot read before assignment or write on any path.
+
+For a four-cell buffer the [Kraken test](../tests/CompilerGate.lean) enumerates all 16 equally likely four-bit strings. It places each string into the leading bits of separate tapes according to each schedule. All three variants agree on the count and buffer for each string.
+
+| Schedule | Total 64-bit words read | Mean per call |
+|---|---:|---:|
+| Original | 30 | 1.875 |
+| One batch pass | 20 | 1.250 |
+| Two batch passes | 16 | 1.000 |
+
+These counts measure randomness consumption. They give no timing information.
+
+For a first bound of three, `.recycle "loop" 5` draws below 15. The quotient gives the first answer. A private slot holds the remainder until the next guard. If it passes, ranks 0–2 supply a second answer and ranks 3–4 trigger a new draw below three. This version needs a second dead local for division. The [tests](../tests/SamplingGate.lean) cover early return, rejection, exhaustion and the preserved buffer prefix.
+
+### Defining a rule
+
+Pass a [`Schedule.Rule`](../Kuno/Sampling/Schedule.lean) to `.applyRule "p" rule`. Choose a single node, an adjacent pair or a loop. The matcher receives the fragment and the slots needed after it. It can reject the request, return an `Edit.proved`, or return an edit with explicit mathematical goals. The proof must preserve the demanded outputs from agreement on the source inputs. The scheduler lifts it through the surrounding code, updates names and rechecks the generated program. The [`discardFirst` test](../tests/SamplingGate.lean) implements a shrinking rule entirely outside the scheduler.
 
 ## Try a schedule
 

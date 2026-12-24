@@ -16,6 +16,7 @@ finite implementation must expose. Fields refer to the store before the draw. -/
 inductive OnEmpty (w : Nat) (g : Shape) where
   | unspecified
   | need (tag : String) (fields : List (Expr w g))
+  deriving DecidableEq
 
 /-- `uniform x n` draws below the current value of `n`. The bound must be
 positive whenever reached. Use `word` for the whole range of a word. -/
@@ -26,6 +27,7 @@ inductive Cmd (w : Nat) (g : Shape) where
   | seq (c d : Cmd w g)
   | branch (p : Test w g) (c d : Cmd w g)
   | loop (p : Test w g) (c : Cmd w g)
+  deriving DecidableEq
 
 variable {w : Nat} {g : Shape}
 

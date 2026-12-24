@@ -95,6 +95,16 @@ The [dependency check](../tests/DerivationGate.lean) verifies that the standalon
 
 Use [`Cmd.run_group`](../Kuno/Sampling/Loops.lean) for two consecutive visits with the same body. It checks the guard again **after** the first visit. The [grouped shuffle](../Kuno/Sampling/Examples.lean) reads the modified array on the second swap and leaves an odd final swap alone. Grouping by itself preserves the complete fresh state distribution, including the cursor, faults and possible divergence. To optimize the grouped body, apply `Relates.groupLeft` followed by the ordinary loop and local replacement rules. The [tests](../tests/SamplingGate.lean) combine grouping, dependent fusion, buffer writes and a sampled stop flag.
 
+### Caching across visits
+
+[`Prefetch.step`](../Kuno/Sampling/Cache.lean) replaces two guarded visits by a single packed draw and a private answer. The first visit may itself sample, write a buffer, fault or diverge. The proof moves the independent draw across this computation with `Draw.move`. The live frame keeps the cached answer hidden and `Relates.protect` shows that it survives unchanged. The updated guard determines whether to consume it or discard it.
+
+[`collectCached`](../Kuno/Sampling/Examples.lean) tests a harder case. The first visit uses the sampled `x` to choose the range of `y`, writes both answers to the buffer and may stop on `y = 0`. The cache holds one of five ranks for a possible second draw below three. `Prefetch.recycle_loop` uses `Fusion.spend_saved` and `Draw.recycle` to justify the fallback conditional on reaching that visit. The fallback can itself reject words. This example certifies the law without assuming the optimization saves work.
+
+For a client that consumes no other words, let $d$ be the expected word cost of one draw, including retries. When a packed pair costs at most $d$, [`Prefetch.work`](../Kuno/Sampling/Cache.lean) proves $2W_{\text{pair}} \le W_{\text{source}}+d$. The extra $d$ covers the last unused answer. The proof follows finite loop approximations, so a bound on the number of visits is unnecessary.
+
+In [`bitRun`](../Kuno/Sampling/Examples.lean), each continuing visit writes a fair bit and stops on zero. One draw costs one word. The source terminates almost surely and uses at most two words in expectation. Applying the pair theorem twice gives $4W_{\text{four}} \le W_{\text{source}}+3$. The theorem `fourBits_lower` connects this bound to the final word cursors of the two lowered programs under independent refill. The [compiler tests](../tests/CompilerGate.lean) separately check the exact finite behavior of each generated program in Kraken against a bit-by-bit oracle.
+
 ### A reference step can require unbounded private retries
 
 A [round](../Kuno/Sampling/Loops.lean) describes one visit starting with a distribution over concrete states. From phase $a$, let $B(a)$ give the unconditional weights of immediate exits and $T(a)$ give the weights of continuing to each next phase. To justify a target law $F$, prove the following.

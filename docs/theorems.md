@@ -42,6 +42,12 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Cmd.liveIn`](../Kuno/Sampling/Context.lean) | Compute the input slots demanded by the rest of the program, including later loop visits. |
 | [`Kuno.Sampling.Relates.frame`](../Kuno/Sampling/Context.lean) | Agreement on those inputs suffices to preserve control, buffers and live outputs. |
 | [`Kuno.Sampling.Relates.atDemand`](../Kuno/Sampling/Schedule.lean) | Lift a local equivalence using the source's computed input demand. |
+| [`Kuno.Sampling.Schedule.Rule`](../Kuno/Sampling/Schedule.lean) | Package a matcher with replacement syntax, proof obligations and a contextual proof. |
+| [`Kuno.Sampling.Transform.drop`](../Kuno/Sampling/Transforms.lean) | Remove a positive draw whose value cannot be observed. |
+| [`Kuno.Sampling.Transform.delay`](../Kuno/Sampling/Transforms.lean) | Postpone a draw across an independent guard and skip it on unused paths. |
+| [`Kuno.Sampling.Transform.swap`](../Kuno/Sampling/Transforms.lean) | Exchange neighboring draws with independent, positive bounds. |
+| [`Kuno.Sampling.Transform.compress`](../Kuno/Sampling/Transforms.lean) | Divide an aligned ticket tree by a common factor. |
+| [`Kuno.Sampling.Transform.shift_correct`](../Kuno/Sampling/Transforms.lean) | Decode a power-of-two rank using a shift and mask. |
 | [`Kuno.Sampling.Program.optimize`](../Kuno/Sampling/Schedule.lean) | Generate a checked replacement and its fresh-input correctness proof from a script. |
 | [`Kuno.Sampling.Schedule.Plan.follow`](../Kuno/Sampling/Schedule.lean) | Compose two schedules under the same closed observation. |
 | [`Kuno.Sampling.Relates.protect`](../Kuno/Sampling/Context.lean) | Preserve a relation on untouched slots or buffers through a local replacement. |
@@ -69,6 +75,8 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Resolve.Progress.blocks`](../Kuno/Sampling/Loops.lean) | Establish progress when a block of steps has a uniform chance of finishing. |
 | [`Kuno.Sampling.Refines.resolveRight`](../Kuno/Sampling/Loops.lean) | Replace one reference transition with a loop that may take private steps. |
 | [`Kuno.Sampling.Cmd.run_group`](../Kuno/Sampling/Loops.lean) | Preserve the complete fresh state law when grouping two guarded iterations. |
+| [`Kuno.Sampling.Prefetch.loop`](../Kuno/Sampling/Cache.lean) | Cache the second answer across a possibly randomized first visit. |
+| [`Kuno.Sampling.Prefetch.recycle_loop`](../Kuno/Sampling/Cache.lean) | Save a rank across a visit and refill only on the incomplete block if the loop continues. |
 | [`Kuno.Sampling.Examples.third_closed`](../Kuno/Sampling/Examples.lean) | Prove that a retry loop which complements the next coin gives the target one-third probability. |
 | [`Kuno.Sampling.Examples.shuffleGrouped_law`](../Kuno/Sampling/Examples.lean) | Group successive in-place swaps for every initial store. |
 | [`Kuno.Sampling.Digits.dependent`](../Kuno/Sampling/Digits.lean) | Match all six pair probabilities with a four-phase decoder. |
@@ -83,6 +91,9 @@ These names resolve after `import Kuno`. The [documentation check](../tests/DocG
 | [`Kuno.Sampling.Amortized.branch`](../Kuno/Sampling/Cost.lean) | Use different transitions and savings under an observable test. |
 | [`Kuno.Sampling.Amortized.loop`](../Kuno/Sampling/Cost.lean) | Charge every visited iteration, including unfinished paths. |
 | [`Kuno.Sampling.Cmd.work_group`](../Kuno/Sampling/Cost.lean) | Preserve expected consumption when grouping two guarded iterations. |
+| [`Kuno.Sampling.Prefetch.work`](../Kuno/Sampling/Cache.lean) | Bound expected words including a possible unmatched final visit. |
+| [`Kuno.Sampling.Examples.bitRun_words`](../Kuno/Sampling/Examples.lean) | Instantiate the pair bound on a generated adaptive buffer loop. |
+| [`Kuno.Sampling.Examples.fourBits_lower`](../Kuno/Sampling/Examples.lean) | Prove almost-sure termination and a four-bit batch bound on lowered word consumption. |
 | [`Kuno.Sampling.Resolve.Round.work`](../Kuno/Sampling/Cost.lean) | Use the exit proof’s conditional state law to charge private rounds. |
 | [`Kuno.Sampling.Resolve.Progress.work_eq`](../Kuno/Sampling/Cost.lean) | Verify a bounded solution of the expected cost recurrence. |
 | [`Kuno.Sampling.Program.lower_words`](../Kuno/Sampling/Lowering.lean) | Identify expected physical reads with the lowered cursor for normalized calls. |

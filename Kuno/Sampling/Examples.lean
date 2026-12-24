@@ -320,6 +320,9 @@ where
   if x = 0 then return Skip()
   return Pick(y)
 
+/-- Move the second draw into the path that returns a pick. -/
+def delayed := eager.optimize [.find "pick" (.draw eager.slots.y), .delay "pick"]
+
 theorem eager_law : eager.law initial =
     Weight.bind (Kuno.uniform 2) fun i =>
       if i = 0 then Weight.pure { skipResult with cursor := 2 }
@@ -628,6 +631,10 @@ so grouping duplicates the new body and rechecks the sampled stop flag. -/
 def collectGrouped := collectPairs.optimize
   ([.find "visits" .loop] ++ fusePair collectPairs.slots.x 5 ++ [.group "visits"])
 
+/-- Save a rank in [0,5) across the dependent second draw, the store and
+the stop decision. On another visit only ranks 3 and 4 need a new x. -/
+def collectCached := collectPairs.optimize [.find "visits" .loop, .recycle "visits" 5]
+
 namespace Batch
 open scoped Kuno.Lang.Slots
 
@@ -651,6 +658,169 @@ theorem collect_closed :
     (Sampling.Contract.closed (fun _ => True)).Equivalent collectPairs collectFused :=
   collectPlan.correct
 
+/-! ## Caching across buffer writes
+
+Stop after the first zero or when the output buffer fills. Neither the number
+of visits nor the number of unconsumed cached bits is known at entry.
+-/
+
+kuno sampler bitRun (xs : RWBuffer) given 64 returns Count(Word) scratch 2 where
+  var i x
+  i := 0
+  x := 1
+  while i < len(xs) && x = 1 do
+    x ← uniform(2)
+    xs[i] := x
+    i := i + 1
+  return Count(i)
+
+/-- One word supplies up to two visits, including the sampled stop bit. -/
+def twoBits := bitRun.optimize [.find "loop" .loop, .batch "loop"]
+
+/-- The second pass caches an entire two-bit ticket. -/
+def fourBits := bitRun.optimize [.find "loop" .loop, .batch "loop", .batch "loop"]
+
+section
+open scoped Kuno.Lang.Slots
+
+private def bitGuard : Test 64 bitRun.shape := .both (.lt v%0 (.len i%0)) (.eq v%1 (.lit 1))
+
+private def writeBit : Cmd 64 bitRun.shape :=
+  .seq (.op (.store i%0 v%0 v%1)) (.op (.set i%0 (.add v%0 (.lit 1))))
+
+private def bitLoop (a : Cmd 64 bitRun.shape) : Cmd 64 bitRun.shape :=
+  .block [.op (.set i%0 (.lit 0)), .op (.set i%1 (.lit 1)), .loop bitGuard a, .done "Count" [v%0]]
+
+private def startBits (s : Store 64 bitRun.shape) :=
+  (({store := s} : State 64 bitRun.shape).perform (.set i%0 (.lit 0))).perform (.set i%1 (.lit 1))
+
+private theorem setup_bits (s : Store 64 bitRun.shape) (a : Cmd 64 bitRun.shape) :
+    (bitLoop a).work {store := s} = (Cmd.loop bitGuard a).work (startBits s) := by
+  simp only [bitLoop, Cmd.block, Cmd.done, Cmd.work, Cmd.run, Cmd.interpret, sem_assign,
+    Weight.expectation_pure, zero_add, Weight.expectation_const_zero, add_zero, startBits]
+
+private theorem bit_price : drawWords 64 2 = 1 := by
+  norm_num [drawWords]
+  exact ENNReal.div_self (by norm_num) (by finiteness)
+
+/-- For every input buffer the generated pair loop costs at most half the
+source's expected words plus half a word for an unmatched last visit. -/
+theorem bitRun_words (s : Store 64 bitRun.shape) :
+    2 * twoBits.target.words s ≤ bitRun.words s + 1 := by
+  have safe : Prefetch.Safe bitGuard i%1 i%2 writeBit {i%0, i%1} := by constructor <;> decide
+  have free : ∀ t, writeBit.work t = 0 := by simp [writeBit, Cmd.work]
+  have price : drawWords 64 4 ≤ drawWords 64 2 := by norm_num [drawWords]
+  change 2 * (bitLoop (Prefetch.batch bitGuard i%1 i%2 2 writeBit)).work {store := s} ≤
+    (bitLoop (Prefetch.visit i%1 2 writeBit)).work {store := s} + 1
+  rw [setup_bits, setup_bits, ← bit_price]
+  exact Prefetch.work (v := 2) safe (by decide) (by decide) free price _
+
+private def writePair : Cmd 64 bitRun.shape := .seq (.op (.divRem i%1 i%2 v%1 (.lit 2)))
+  (.seq writeBit (.branch bitGuard (.seq (.op (.set i%1 v%2)) writeBit) (.op .skip)))
+
+/-- Batching the already scheduled program again pays at most three
+unused visits, independently of the size and contents of the buffer. -/
+theorem fourBits_words (s : Store 64 bitRun.shape) :
+    4 * fourBits.target.words s ≤ bitRun.words s + 3 := by
+  have safe : Prefetch.Safe bitGuard i%1 i%3 writePair {i%0, i%1} := by constructor <;> decide
+  have free : ∀ t, writePair.work t = 0 := by
+    have zero : writeBit.work = fun _ => 0 := by funext t; simp [writeBit, Cmd.work]
+    simp [writePair, Cmd.work, zero]
+  have price : drawWords 64 16 ≤ drawWords 64 4 := by norm_num [drawWords]
+  have half : 2 * fourBits.target.words s ≤ twoBits.target.words s + 1 := by
+    rw [Program.words, Program.words,
+      show fourBits.target.body = bitLoop (Prefetch.batch bitGuard i%1 i%3 4 writePair)
+        by decide +kernel,
+      show twoBits.target.body = bitLoop (Prefetch.visit i%1 4 writePair) by decide +kernel,
+      setup_bits, setup_bits, show (1 : ℝ≥0∞) = drawWords 64 4 by
+      rw [← bit_price]; norm_num [drawWords]]
+    exact Prefetch.work (v := 4) safe (by decide) (by decide) free price _
+  rw [show (4 : ℝ≥0∞) = 2 * 2 by norm_num, mul_assoc]
+  refine (mul_le_mul_right half 2).trans ?_
+  rw [mul_add, mul_one, show (3 : ℝ≥0∞) = 1 + 2 by norm_num, ← add_assoc]
+  exact add_le_add (bitRun_words s) le_rfl
+
+-- The continuation bit alone pays for the source loop. A full buffer
+-- can only stop it earlier, and writing a bit never changes its value.
+private theorem bit_budget (s : Store 64 bitRun.shape) :
+    Weight.IsProbability (bitRun.law s) ∧ bitRun.words s ≤ 2 := by
+  let visit := Prefetch.visit (g := bitRun.shape) i%1 2 writeBit
+  let V := fun t : State 64 bitRun.shape => if t.store.slot[1] = 1 then (2 : ℝ≥0∞) else 0
+  have bound (t) : V t ≤ 2 := by unfold V; split <;> simp
+  have keep (t) : Weight.expectation (writeBit.run t) V = V t := by
+    have inc (u : State 64 bitRun.shape) :
+        V (u.perform (.set i%0 (.add v%0 (.lit 1)))) = V u := by
+      unfold State.perform
+      split <;> simp [V, Op.eval, Store.put]
+    simp only [writeBit, Cmd.run, Cmd.interpret, sem_seq, sem_assign, Weight.pure_bind,
+      Weight.expectation_pure, inc]
+    unfold State.perform
+    split
+    · simp only [Op.eval]
+      split
+      · rfl
+      · split <;> rfl
+    · rfl
+  have step (t) (on : bitGuard.guard t) :
+      1 + Weight.expectation (visit.run t) V ≤ V t := by
+    simp only [bitGuard, Test.guard, Test.holds, Bool.and_eq_true, Test.eval,
+      Expr.eval, beq_iff_eq] at on
+    have live : V t = 2 := ite_eq_left on.2.2
+    have roll : visit.run t = Weight.bind (Kuno.uniform 2)
+        (fun i => writeBit.run (accept t i%1 i.val)) :=
+      Cmd.after_uniform (x := i%1) (e := .lit 2) (k := .unspecified) writeBit.run
+        on.1 rfl (by decide)
+    rw [live, roll, Weight.expectation_bind]
+    simp only [keep]
+    rw [Weight.expectation, tsum_fintype, Fin.sum_univ_two]
+    norm_num [V, accept, Store.put, Kuno.uniform]
+    rw [ENNReal.inv_mul_cancel (by norm_num) (by simp)]
+    norm_num
+  have ok : visit.LoopFree := by repeat' constructor
+  constructor
+  · have total (t) : Weight.IsProbability ((Cmd.loop bitGuard visit).run t) :=
+      loopSem_probability_of_potential _ _ ok.probability V step t
+        (ne_top_of_le_ne_top (by norm_num) (bound t))
+    simp only [Program.law, bitRun, Cmd.block, Cmd.done, Cmd.after_seq, Cmd.after_op]
+    exact (total _).bind fun _ => Weight.isProbability_pure _
+  · change (bitLoop visit).work {store := s} ≤ 2
+    rw [setup_bits, Cmd.work]
+    refine (costSem_le_of_potential _ _ _ _ V ?_ (fun _ _ => zero_le) _).trans (bound _)
+    intro t on
+    have one : visit.work t = 1 := by
+      have live := (Bool.and_eq_true _ _ |>.mp on).1
+      have zero : writeBit.work = fun _ => 0 := by funext u; simp [writeBit, Cmd.work]
+      simp only [visit, Prefetch.visit, Cmd.work, live, ↓reduceIte, Expr.eval, zero,
+        Weight.expectation_const_zero, add_zero]
+      exact bit_price
+    rw [one]
+    exact step t on
+
+/-- Both lowered entries terminate almost surely under fresh refill. The
+four-bit bound applies to the actual word cursor and has a finite baseline. -/
+theorem fourBits_lower (t : Store 64 (Lowering.frame bitRun.shape (some "Empty"))) :
+    let a := freshLaw (bitRun.lower (some "Empty")).body t
+    let b := freshLaw (fourBits.target.lower (some "Empty")).body t
+    Weight.IsProbability a ∧ Weight.IsProbability b ∧ exitWords a ≤ 2 ∧
+      4 * exitWords b ≤ exitWords a + 3 := by
+  intro a b
+  obtain ⟨prob, cost⟩ := bit_budget (Lowering.trim t)
+  have target : Weight.IsProbability (fourBits.target.law (Lowering.trim t)) := by
+    have law := congrArg Weight.mass (fourBits.correct (Lowering.trim t) trivial)
+    rw [mass_pushforward, mass_pushforward, prob] at law
+    exact law.symm
+  have left := bitRun.lower_ok (some "Empty")
+  have right := fourBits.target.lower_ok (some "Empty")
+  unfold a b
+  rw [Program.lower_words left t prob, Program.lower_words right t target]
+  refine ⟨?_, ?_, cost, fourBits_words _⟩
+  · rw [Weight.IsProbability, ← mass_pushforward Result.closed, Program.lower_closed left,
+      mass_pushforward, prob]
+  · rw [Weight.IsProbability, ← mass_pushforward Result.closed, Program.lower_closed right,
+      mass_pushforward, target]
+
+end
+
 /-! ## Compressing a weighted table
 
 The weights (2,0,6,4) have a common factor of two. There are no tickets
@@ -658,6 +828,17 @@ for label 1. The low bit remains uniform conditional on the returned label.
 -/
 
 namespace Table
+
+kuno sampler tickets given 4 returns Choice(Word) where
+  var t
+  t ← uniform(12)
+  if t < 2 then
+    return Choice(0)
+  else
+    if t < 8 then return Choice(2) else return Choice(3)
+
+/-- Turn (2,0,6,4) into (1,0,3,2) by rescaling the whole decision tree. -/
+def compressed := tickets.optimize [.find "t" (.draw tickets.slots.t), .compress "t" 2]
 
 def label (i : Nat) : Fin 4 := if i < 2 then 0 else if i < 8 then 2 else 3
 

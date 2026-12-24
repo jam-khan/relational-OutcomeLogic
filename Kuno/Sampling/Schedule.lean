@@ -1,4 +1,5 @@
-import Kuno.Sampling.Fusion
+import Kuno.Sampling.Cache
+import Kuno.Sampling.Transforms
 import Kuno.Sampling.Lowering
 
 /-!
@@ -21,12 +22,7 @@ actually reads. Run the source from both inputs first, then apply the local
 theorem at identical inputs. Only the demanded outputs must agree. -/
 theorem Relates.atDemand (edit : a ≃[M] b) (sub : L ⊆ M) :
     Relates (LiveEq (a.liveIn L)) a b (LiveEq L) := by
-  apply ofView
-  intro s t h
-  have left := frame a L s t h
-  have right := edit t t (LiveEq.refl _ _)
-  exact (coupled_eq_iff.mp (left.pushforward _ _ fun _ _ e => e.view_eq)).trans
-    (coupled_eq_iff.mp (right.pushforward _ _ fun _ _ e => (e.mono sub).view_eq))
+  exact fromSame fun s => (edit s s (LiveEq.refl _ _)).mono fun _ _ h => h.mono sub
 
 namespace Schedule
 
@@ -137,7 +133,31 @@ def select (c : Cmd w g) (s : Selector g) (nth : Option Nat := none) :
     | some f => .ok f
     | none => .error "occurrence out of range"
 
-/-! ## Editing the selected block -/
+/-! ## Local rule interface -/
+
+/-- The region offered to a matcher. An adjacent pair starts at the named
+instruction, even when the second instruction has a continuation. A loop
+edit keeps the header cursor and invalidates the body's cursors. -/
+inductive Region where
+  | node | adjacent | loop
+
+/-- A parameterized rule inspects a fragment and its demanded outputs.
+On success it constructs replacement syntax, residual goals and a proof.
+The scheduler owns the surrounding program, cursors and validity check. -/
+structure Rule (g : Shape) where
+  region : Region
+  rewrite : ∀ {w : Nat} (live : Slots g) (src : Cmd w g), Except String (Edit src live)
+
+/-- A rule with all side conditions discharged at the match site. -/
+def Edit.proved (out : Cmd w g)
+    (proof : Relates (LiveEq (a.liveIn L)) a out (LiveEq L)) : Edit a L :=
+  ⟨out, [], fun _ => proof⟩
+
+/-- Recover decidable evidence for a rule or report why matching failed. -/
+def Rule.check (p : Prop) [Decidable p] (msg : String) : Except String (PLift p) :=
+  if h : p then .ok ⟨h⟩ else .error msg
+
+open Rule (check)
 
 /-- The remaining mathematical obligation for an unrecognized second bound.
 This tests only values reachable after the first successful draw. -/
@@ -174,10 +194,7 @@ private def available (keep : Slots g) : List {i : Slot g // i ∉ keep} :=
 
 private theorem asWord (v : Word w) : BitVec.ofNat w v.toNat = v := by simp
 
-private def check (p : Prop) [Decidable p] (msg : String) : Except String (PLift p) :=
-  if h : p then .ok ⟨h⟩ else .error msg
-
-private def fuse (L : Slots g) (x y : Slot g) (v : Word w) (e : Expr w g) (k : Nat) :
+private def fuseEdit (L : Slots g) (x y : Slot g) (v : Word w) (e : Expr w g) (k : Nat) :
     Except String (Edit (.seq (.uniform x (.lit v)) (.uniform y e)) L) := do
   if let .lit b := e then
     if b == 0 then throw "second bound is zero"
@@ -202,7 +219,7 @@ private def fuse (L : Slots g) (x y : Slot g) (v : Word w) (e : Expr w g) (k : N
       (show L ⊆ M by intro i hi; simp [M, hi])
     simpa only [Fusion.separate, asWord] using edit⟩
 
-private def pack (L : Slots g) (x y : Slot g) (v u : Word w) :
+private def packEdit (L : Slots g) (x y : Slot g) (v u : Word w) :
     Except String (Edit (.seq (.uniform x (.lit v)) (.uniform y (.lit u))) L) := do
   let ⟨hn⟩ ← check (0 < v.toNat) "first bound is zero"
   let ⟨hk⟩ ← check (0 < u.toNat) "second bound is zero"
@@ -214,47 +231,191 @@ private def pack (L : Slots g) (x y : Slot g) (v u : Word w) :
     have edit := (Fusion.packed x y hn hk fit).atDemand (Finset.Subset.refl L)
     simpa only [Fusion.separate, asWord] using edit⟩
 
-/-- A pair at the head of a block is not usually a subtree. Splice in the
-replacement in the same right-associated form produced by the parser. -/
-private def withTail {x y : Slot g} {n m : Expr w g} {i j : OnEmpty w g}
-    (tail : Cmd w g) (e : Edit (.seq (.uniform x n i) (.uniform y m j)) (tail.liveIn L)) :
-    Edit (.seq (.uniform x n i) (.seq (.uniform y m j) tail)) L :=
-  ⟨e.out.append tail, e.goals, fun h => (e.sound h).append (Relates.frame tail L)⟩
+/-- Fuse two neighboring open draws and use the residual for the second
+answer. A nonstandard dependent bound can leave a positivity goal. -/
+def Rule.fuse (k : Nat) : Rule g where
+  region := .adjacent
+  rewrite L
+    | .seq (.uniform x (.lit n) .unspecified) (.uniform y e .unspecified) =>
+      fuseEdit L x y n e k
+    | .seq (.uniform _ _ (.need ..)) _ | .seq _ (.uniform _ _ (.need ..)) =>
+      .error "fusion cannot replace an explicit checkpoint"
+    | .seq (.uniform ..) (.uniform ..) => .error "fusion requires a constant first bound"
+    | _ => .error "expected two adjacent bounded draws"
 
-private def pair (k : Option Nat) (L : Slots g) : (u v : Cmd w g) →
-    Except String (Edit (.seq u v) L)
-  | .uniform x (.lit n) .unspecified, .uniform y e .unspecified =>
-    match k with
-    | some factor => fuse L x y n e factor
-    | none => match e with
-      | .lit m => pack L x y n m
-      | _ => .error "packing requires a constant second bound"
-  | .uniform _ _ (.need ..), _ | _, .uniform _ _ (.need ..) =>
-    .error "fusion cannot replace an explicit checkpoint"
-  | .uniform .., .uniform .. => .error "fusion requires a constant first bound"
-  | _, _ => .error "expected two adjacent bounded draws"
+/-- Decode an independent pair from one rank. -/
+def Rule.pack : Rule g where
+  region := .adjacent
+  rewrite L
+    | .seq (.uniform x (.lit n) .unspecified) (.uniform y (.lit m) .unspecified) =>
+      packEdit L x y n m
+    | .seq (.uniform _ _ (.need ..)) _ | .seq _ (.uniform _ _ (.need ..)) =>
+      .error "packing cannot replace an explicit checkpoint"
+    | _ => .error "packing requires two adjacent constant bounds"
 
--- Count only the top-level instructions flattened by Cmd.append.
+/-- Remove a draw only when the bound is definitely positive and the
+continuation, including its exceptional paths, cannot read the answer. -/
+def Rule.drop : Rule g where
+  region := .node
+  rewrite L
+    | .uniform x (.lit v) .unspecified => do
+      let ⟨pos⟩ ← check (0 < v.toNat) "draw may fault"
+      let ⟨dead⟩ ← check (x ∉ L) "draw is still live"
+      return .proved (.op .skip) (Transform.drop x v pos dead)
+    | _ => .error "expected a positive constant draw without a checkpoint"
+
+/-- Sink a draw through an independent branch, removing it on unused paths. -/
+def Rule.delay : Rule g where
+  region := .adjacent
+  rewrite L
+    | .seq (.uniform x (.lit v) .unspecified) (.branch p a b) => do
+      let ⟨pos⟩ ← check (0 < v.toNat) "draw may fault"
+      let ⟨free⟩ ← check (x ∉ Demand.test p) "guard reads the draw"
+      if x ∈ a.liveIn L ∧ x ∈ b.liveIn L then throw "both branches need the draw"
+      return .proved _ (Transform.delay x v pos p free a b L)
+    | _ => .error "expected a constant open draw followed by a branch"
+
+private def needsPositive (e : Expr w g) : List Prop :=
+  match e with
+  | .lit v => if 0 < v.toNat then [] else [False]
+  | _ => [∀ s : Store w g, 0 < (e.eval s).toNat]
+
+private theorem isPositive (e : Expr w g) (h : Solved (needsPositive e)) (s : Store w g) :
+    0 < (e.eval s).toNat := by
+  cases e with
+  | lit v =>
+    by_cases pos : 0 < v.toNat
+    · exact pos
+    · exact False.elim (h False (by simp [needsPositive, pos]))
+  | _ => exact h (∀ t : Store w g, 0 < (Expr.eval t _).toNat) (by simp [needsPositive]) s
+
+/-- Exchange neighboring draws. Neither bound may depend on the other
+answer. Unrecognized bounds leave explicit positivity obligations. -/
+def Rule.swap : Rule g where
+  region := .adjacent
+  rewrite L
+    | .seq (.uniform x e .unspecified) (.uniform y f .unspecified) => do
+      let ⟨ne⟩ ← check (x ≠ y) "the draws overwrite the same slot"
+      let ⟨l⟩ ← check (y ∉ inputs e) "first bound reads the second destination"
+      let ⟨r⟩ ← check (x ∉ inputs f) "second bound depends on the first answer"
+      return ⟨.seq (.uniform y f) (.uniform x e), needsPositive e ++ needsPositive f, fun h =>
+        Transform.swap x y ne e f l r (fun s =>
+          ⟨isPositive e (fun q hq => h q (List.mem_append_left _ hq)) s,
+           isPositive f (fun q hq => h q (List.mem_append_right _ hq)) s⟩) L⟩
+    | _ => .error "expected two open draws"
+
+/-- Divide a ticket range and all its observed cutoffs by a common factor. -/
+def Rule.compress (k : Nat) : Rule g where
+  region := .adjacent
+  rewrite L
+    | .seq (.uniform x (.lit v) .unspecified) a => do
+      let ⟨hk⟩ ← check (1 < k) "compression needs a factor above one"
+      let ⟨pos⟩ ← check (0 < v.toNat) "draw may fault"
+      let ⟨dv⟩ ← check (k ∣ v.toNat) "ticket count is not divisible by the factor"
+      unless x ∈ a.liveIn L do throw "ticket is unused"
+      let tree ← Transform.scale x (Nat.zero_lt_of_lt hk) L a
+      return .proved _ (Transform.compress v pos (Nat.zero_lt_of_lt hk) dv tree)
+    | _ => .error "expected a constant open draw followed by a ticket tree"
+
+/-- Replace division and remainder by a right shift and a low-bit mask. -/
+def Rule.shift : Rule g where
+  region := .node
+  rewrite {w} L
+    | .op (.divRem q r e (.lit v)) => do
+      let d := v.toNat.log2
+      let ⟨fit⟩ ← check (d < w) "shift exceeds word width"
+      let ⟨power⟩ ← check (v.toNat = 2 ^ d) "divisor is not a power of two"
+      let ⟨free⟩ ← check (r ∉ inputs e) "remainder would overwrite the numerator"
+      let ⟨ne⟩ ← check (q ≠ r) "division destinations must differ"
+      return .proved _ (Transform.shift_correct q r e v ⟨d, fit⟩ power free ne L)
+    | _ => .error "expected division by a constant"
+
+/-- Duplicate one visit, rechecking the guard before the second. -/
+def Rule.group : Rule g where
+  region := .loop
+  rewrite L
+    | .loop p body => .ok (.proved (.loop p (body.group p)) (by
+        intro s t h
+        rw [← Cmd.run_group]
+        exact Relates.frame _ _ _ _ h))
+    | _ => .error "expected a loop"
+
+/-- Prefetch the next loop answer. The slot must remain private and
+unmodified across an entire visit, including nested branches and loops. -/
+private def batchEdit (p : Test w g) (x : Slot g) (v : Word w) (c : Cmd w g)
+    (L : Slots g) (k : Nat) :
+    Except String (Edit (.loop p (Prefetch.visit x v c)) L) := do
+  let ⟨pos⟩ ← check (0 < v.toNat) "first bound is zero"
+  let ⟨hk⟩ ← check (0 < k) "cache factor must be positive"
+  let ⟨fit⟩ ← check (v.toNat * k < 2 ^ w) "paired loop bound does not fit"
+  let body := Prefetch.visit x v c
+  let I := (Cmd.loop p body).liveIn L
+  let keep := insert x (I ∪ c.liveIn I)
+  let some r := (available keep).find? fun i => decide (.slot i.val ∉ c.writes)
+    | throw "batching needs one private local untouched by the loop"
+  let ⟨stable⟩ ← check (.slot r.val ∉ c.writes) "loop overwrites the cached answer"
+  have inv : Demand.test p ∪ L ⊆ I ∧ body.liveIn I ⊆ I :=
+    Demand.closed body.liveIn (g.slots + 1) (Demand.test p ∪ L)
+  have safe : Prefetch.Safe p x r.val c I := by
+    refine ⟨Finset.Subset.trans Finset.subset_union_left inv.1, ?_, ?_, stable, ?_⟩
+    · simpa [body, Prefetch.visit, Cmd.liveIn, inputs, Demand.checkpoint] using inv.2
+    · exact fun h => r.property (by simp [keep, h])
+    · exact fun h => r.property (by simp [keep, h])
+  if eq : k = v.toNat then
+    return .proved (.loop p (Prefetch.batch p x r.val v c)) (by
+      subst k
+      exact .consequence (fun _ _ h => h) (Prefetch.loop safe pos fit)
+        (fun _ _ h => (h.mono inv.1).right))
+  -- The quotient temporary is needed only after the guard. The first
+  -- client may write it, unlike the rank that lives across both visits.
+  let z :: _ := available (insert r.val keep)
+    | throw "recycling needs a second dead local for division"
+  have free : z.val ∉ c.liveIn I := fun h => z.property (by simp [keep, h])
+  have ne : r.val ≠ z.val := fun h => z.property (by simp [h])
+  return .proved (.loop p (Prefetch.recycle p x r.val z.val v k c)) (by
+    exact .consequence (fun _ _ h => h) (Prefetch.recycle_loop safe free ne pos hk fit)
+      (fun _ _ h => (h.mono inv.1).right))
+
+private def cacheRule (factor : Option Nat) : Rule g where
+  region := .loop
+  rewrite L
+    | .loop p (.seq (.uniform x (.lit v) .unspecified) c) =>
+      batchEdit p x v c L (factor.getD v.toNat)
+    | _ => .error "expected a loop starting with an open constant draw"
+
+/-- Batch a loop beginning with an open constant draw. Reapplying this
+rule doubles the batch again when the range and private frame permit it. -/
+def Rule.batch : Rule g := cacheRule none
+
+/-- Cache one of k ranks across the first visit. Use the complete blocks
+on the second visit and refill on the tail. -/
+def Rule.recycle (k : Nat) : Rule g := cacheRule (some k)
+
+/-- Restore the unchanged suffix, including when a branch or assignment
+occupies the second position. Surface blocks associate to the right. -/
+private def withTail {u v : Cmd w g} (tail : Cmd w g) (e : Edit (.seq u v) (tail.liveIn L)) :
+    Edit (.seq u (.seq v tail)) L :=
+  ⟨e.out.append tail, e.goals, by
+    intro h s t hs
+    have same : (u.seq (v.seq tail)).run s = ((u.seq v).append tail).run s := by
+      rw [Cmd.run_append]
+      exact (Weight.bind_assoc (u.run s) v.run tail.run).symm
+    rw [same]
+    exact (e.sound h).append (Relates.frame tail L) s t hs⟩
+
 private def blockSize : Cmd w g → Nat
   | .seq u v => blockSize u + blockSize v
   | _ => 1
 
-private def editPair (k : Option Nat) (L : Slots g) : (c : Cmd w g) →
+private def editPair (rule : Rule g) (L : Slots g) : (c : Cmd w g) →
     Except String (Edit c L × Nat)
-  | .seq (.uniform x n i) (.seq (.uniform y m j) tail) => do
-    let edit ← pair k (tail.liveIn L) (.uniform x n i) (.uniform y m j)
+  | .seq u (.seq v tail) => do
+    let edit ← rule.rewrite (tail.liveIn L) (.seq u v)
     return (withTail tail edit, blockSize edit.out)
   | .seq u v => do
-    let edit ← pair k L u v
+    let edit ← rule.rewrite L (.seq u v)
     return (edit, blockSize edit.out)
-  | _ => .error "expected a sequence of draws"
-
-private def group (L : Slots g) : (c : Cmd w g) → Except String (Edit c L)
-  | .loop p body => .ok ⟨.loop p (body.group p), [], by
-      intro _ s t h
-      rw [← Cmd.run_group]
-      exact Relates.frame _ _ _ _ h⟩
-  | _ => .error "expected a loop"
+  | _ => .error "expected two adjacent instructions"
 
 /-! ## Scheduling and certification -/
 
@@ -313,9 +474,18 @@ structure Session (source : Program w g) where
 constant factor and automatically recycles its conditional remainder. -/
 inductive Command (g : Shape) where
   | find (name : String) (s : Selector g) (nth : Option Nat := none)
-  | fuse (name : String) (factor : Nat)
-  | pack (name : String)
-  | group (name : String)
+  | applyRule (name : String) (rule : Rule g)
+
+def Command.fuse (name : String) (factor : Nat) : Command g := .applyRule name (.fuse factor)
+def Command.pack (name : String) : Command g := .applyRule name .pack
+def Command.group (name : String) : Command g := .applyRule name .group
+def Command.batch (name : String) : Command g := .applyRule name .batch
+def Command.recycle (name : String) (k : Nat) : Command g := .applyRule name (.recycle k)
+def Command.drop (name : String) : Command g := .applyRule name .drop
+def Command.delay (name : String) : Command g := .applyRule name .delay
+def Command.swap (name : String) : Command g := .applyRule name .swap
+def Command.compress (name : String) (k : Nat) : Command g := .applyRule name (.compress k)
+def Command.shift (name : String) : Command g := .applyRule name .shift
 
 abbrev Script (g : Shape) := List (Command g)
 
@@ -360,24 +530,29 @@ private def commit (s : Session p) (f : Focus s.current.body) (edit : Edit f.cod
       (Relates.close (fun _ _ => LiveEq.refl _ _)
         (change.sound fun q hq => h q (List.mem_append_right _ hq))) }
 
-private def draws (s : Session p) (name : String) (k : Option Nat) : Except String (Session p) := do
+/-- Run every rule through the same contextual proof and entry checker. -/
+def applyRule (s : Session p) (name : String) (rule : Rule g) : Except String (Session p) := do
   let atPath ← s.path name
-  unless atPath.getLast? == some .first do throw "expected a draw followed by another draw"
-  let f ← s.locate atPath.dropLast
-  let (edit, size) ← (editPair k f.live f.code).mapError fun msg => s!"'{name}': {msg}"
-  s.commit f edit fun
-    | .next :: .next :: rest => some (List.replicate size .next ++ rest)
-    | _ => none
+  let report := fun msg => s!"'{name}': {msg}"
+  match rule.region with
+  | .adjacent =>
+    unless atPath.getLast? == some .first do throw (report "expected a following instruction")
+    let f ← s.locate atPath.dropLast
+    let (edit, size) ← (editPair rule f.live f.code).mapError report
+    s.commit f edit fun
+      | .next :: .next :: rest => some (List.replicate size .next ++ rest)
+      | _ => none
+  | region =>
+    let f ← s.locate atPath
+    let edit ← (rule.rewrite f.live f.code).mapError report
+    let keep := match region, f.code, edit.out with
+      | .loop, .loop .., .loop .. => true
+      | _, _, _ => false
+    s.commit f edit fun path => if keep && path.isEmpty then some [] else none
 
 def step (s : Session p) : Command g → Except String (Session p)
   | .find name sel nth => s.find name sel nth
-  | .fuse name k => s.draws name (some k)
-  | .pack name => s.draws name none
-  | .group name => do
-    let f ← s.focus name
-    let edit ← group f.live f.code
-    -- Grouping duplicates the body, so its descendants must be reselected.
-    s.commit f edit fun path => if path.isEmpty then some [] else none
+  | .applyRule name rule => s.applyRule name rule
 
 /-- Export the checked target and the composed theorem for the original source. -/
 def finish (s : Session p) (h : Solved s.goals) : Plan p := ⟨s.current, s.proof h⟩
