@@ -1,4 +1,4 @@
-import Kuno.Samplers.Primitives
+import Kuno.Word.Primitives
 import Kraken.X64.Parser
 import Kraken.Tactics
 import Kraken.X64.Sep

@@ -18,27 +18,28 @@ def check_structure():
         graph[module] = [name for line in IMPORT.findall(path.read_text())
                          for name in line.split("--", 1)[0].split()]
 
-    # The language and per-tape compiler must work without any case study.
+    # A standalone word program needs no probability theory. Lowering and
+    # scheduling may use the same certificates without importing each other.
     limits = {
         "Kuno.Core": ("Kuno.Core",),
-        "Kuno.Lang": ("Kuno.Core", "Kuno.Lang"),
-        "Kuno.Sampling.Syntax": ("Kuno.Lang.Syntax",),
+        "Kuno.Word": ("Kuno.Core", "Kuno.Word"),
+        "Kuno.Compiler": ("Kuno.Word.Execution", "Kuno.Word.Syntax", "Kuno.Compiler"),
+        "Kuno.Sampling.Syntax": ("Kuno.Word.Syntax",),
         "Kuno.Sampling.Notation": ("Kuno.Sampling.Syntax",),
-        "Kuno.Sampling.Semantics": ("Kuno.Sampling.Syntax", "Kuno.Lang.Distributions"),
-        "Kuno.Sampling.Refinement": ("Kuno.Sampling.Semantics",),
-        "Kuno.Sampling.Context": ("Kuno.Sampling.Refinement",),
-        "Kuno.Sampling.Loops": ("Kuno.Sampling.Context",),
-        "Kuno.Sampling.Rules": ("Kuno.Rewrite", "Kuno.Samplers.Recycling"),
-        "Kuno.Sampling.Cost": ("Kuno.Sampling.Loops", "Kuno.Core.Retry"),
-        "Kuno.Sampling.Cache": ("Kuno.Sampling.Fusion",),
-        "Kuno.Sampling.Fusion": ("Kuno.Sampling.Rules", "Kuno.Sampling.Cost"),
-        "Kuno.Sampling.Transforms": ("Kuno.Sampling.Fusion",),
-        "Kuno.Sampling.Schedule": ("Kuno.Sampling.Cache", "Kuno.Sampling.Transforms",
-                                   "Kuno.Sampling.Lowering"),
-        "Kuno.Sampling.Compilation": ("Kuno.Sampling.Schedule", "Kuno.Schedule"),
-        "Kuno.Sampling.Digits": ("Kuno.Sampling.Examples",),
-        "Kuno.Sampling.Lowering": ("Kuno.Sampling.Cost", "Kuno.Samplers.Programs", "Kuno.Rewrite"),
-        "Kuno.Compiler": ("Kuno.Lang", "Kuno.Compiler"),
+        "Kuno.Sampling.Semantics": ("Kuno.Sampling.Syntax", "Kuno.Word.Distributions"),
+        "Kuno.Sampling.Logic.Refinement": ("Kuno.Sampling.Semantics",),
+        "Kuno.Sampling.Logic.Context": ("Kuno.Sampling.Logic.Refinement",),
+        "Kuno.Sampling.Logic.Loops": ("Kuno.Sampling.Logic.Context",),
+        "Kuno.Sampling.Logic.Cost": ("Kuno.Sampling.Logic.Loops", "Kuno.Core.Retry"),
+        "Kuno.Sampling.Rules.Draws": ("Kuno.Word.Contracts", "Kuno.Word.Recycling"),
+        "Kuno.Sampling.Rules.Fusion": ("Kuno.Sampling.Logic.Cost", "Kuno.Sampling.Rules.Draws"),
+        "Kuno.Sampling.Rules.Caching": ("Kuno.Sampling.Rules.Fusion",),
+        "Kuno.Sampling.Rules.Rewrites": ("Kuno.Sampling.Logic.Context", "Kuno.Sampling.Rules.Draws"),
+        "Kuno.Sampling.Lowering": ("Kuno.Sampling.Logic.Cost", "Kuno.Word.Contracts"),
+        "Kuno.Scheduling.Sampler": ("Kuno.Sampling.Rules",),
+        "Kuno.Scheduling.Recipe": ("Kuno.Sampling.Lowering", "Kuno.Scheduling.Sampler",
+                                   "Kuno.Scheduling.Word"),
+        "Kuno.Applications": ("Kuno.Samplers",),
     }
 
     def belongs(name, layers):
@@ -71,39 +72,29 @@ def check_structure():
         errors.append(f"{module} omitted from the root build and axiom checks")
     # Check transitive imports too. These interfaces serve independent clients.
     backend = ("Kuno.Compiler", "Kuno.X64", "Kraken")
+    studies = ("Kuno.Samplers", "Kuno.Examples", "Kuno.Applications")
+    complete = "Kuno.Word.Completeness"
+    source = (*backend, *studies, complete, "Kuno.Sampling.Notation")
     excluded = {
         "Kuno.Core.Calculus": ("Kuno.Core.Probability", "Kuno.Core.Retry"),
-        "Kuno.Lang.Distributions": backend,
-        "Kuno.Sampling.Notation": (*backend, "Kuno.Core", "Kuno.Lang.Execution"),
-        "Kuno.Sampling.Semantics": (*backend, "Kuno.Samplers", "Kuno.Sampling.Notation"),
-        "Kuno.Sampling.Refinement": (*backend, "Kuno.Samplers", "Kuno.Sampling.Notation",
-                                     "Kuno.Completeness"),
-        "Kuno.Sampling.Context": (*backend, "Kuno.Samplers", "Kuno.Sampling.Notation"),
-        "Kuno.Sampling.Loops": (*backend, "Kuno.Samplers", "Kuno.Sampling.Notation",
-                                "Kuno.Completeness"),
-        "Kuno.Sampling.Cost": (*backend, "Kuno.Samplers", "Kuno.Sampling.Notation",
-                               "Kuno.Completeness"),
-        "Kuno.Sampling.Cache": (*backend, "Kuno.Sampling.Examples", "Kuno.Sampling.Lowering",
-                                "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Sampling.Fusion": (*backend, "Kuno.Sampling.Notation", "Kuno.Sampling.Lowering",
-                                "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Sampling.Lowering": (*backend, "Kuno.Sampling.Notation", "Kuno.Applications"),
-        "Kuno.Sampling.Transforms": (*backend, "Kuno.Sampling.Notation", "Kuno.Sampling.Lowering",
-                                     "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Sampling.Schedule": (*backend, "Kuno.Sampling.Examples", "Kuno.Sampling.Notation",
-                                   "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Sampling.Compilation": ("Kuno.Sampling.Notation", "Kuno.Sampling.Examples",
-                                      "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Sampling.Examples": (*backend, "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Sampling.Digits": (*backend, "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Rewrite": (*backend, "Kuno.Logic", "Kuno.Completeness"),
-        "Kuno.Logic": (*backend, "Kuno.Completeness"),
-        "Kuno.Completeness": backend,
-        "Kuno.Compiler": ("Kuno.Core", "Kuno.Samplers", "Kuno.Logic"),
-        # Rewrite rules use the arithmetic of bounded draws. The concrete
-        # program catalog, applications and completeness proof are independent.
-        "Kuno.Schedule": ("Kuno.Samplers.Programs", "Kuno.Applications", "Kuno.Completeness"),
-        "Kuno.Samplers": ("Kuno.Applications", "Kuno.Completeness"),
+        "Kuno.Word.Distributions": backend,
+        "Kuno.Word.Contracts": (*backend, "Kuno.Word.Logic", complete),
+        "Kuno.Word.Logic": (*backend, complete),
+        complete: backend,
+        "Kuno.Sampling.Notation": (*backend, "Kuno.Core", "Kuno.Word.Execution"),
+        "Kuno.Sampling.Semantics": source,
+        "Kuno.Sampling.Logic.Cost": source,
+        "Kuno.Sampling.Lowering": (*source, "Kuno.Scheduling"),
+        "Kuno.Sampling.Rules.Rewrites": (*source, "Kuno.Sampling.Rules.Fusion"),
+        "Kuno.Scheduling.Sampler": (*source, "Kuno.Sampling.Lowering"),
+        "Kuno.Scheduling.Word": (*studies, complete),
+        "Kuno.Scheduling.Recipe": (*studies, "Kuno.Sampling.Notation", complete),
+        "Kuno.Sampling": (*studies, complete),
+        "Kuno.Examples.Draws": (*backend, "Kuno.Samplers", "Kuno.Applications", complete),
+        "Kuno.Examples.DependentPairs": (*backend, "Kuno.Applications", complete),
+        "Kuno.Examples.Loops": (*backend, "Kuno.Applications", complete),
+        "Kuno.Compiler.Correctness": ("Kuno.Core", *studies, "Kuno.Word.Logic"),
+        "Kuno.Samplers": ("Kuno.Applications", "Kuno.Examples", complete),
         "Kuno.Samplers.Programs": (*backend, "Kuno.Core"),
         "Kuno.X64.Kernels": ("Kuno.Compiler", "Kuno.Core"),
     }

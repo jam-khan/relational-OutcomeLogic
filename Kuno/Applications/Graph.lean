@@ -1,4 +1,4 @@
-import Kuno.Applications.Database
+import Kuno.Samplers.Subsets.Selection
 
 /-!
 # Directed negative sampling
@@ -180,7 +180,7 @@ theorem position_edge (hi : i < (missing n edges).card) :
 
 /-- The client observes all output entries, in any order. -/
 noncomputable def law (n : ℕ) (edges : Finset Edge) (k : ℕ) : Weight (Multiset Edge) :=
-  Database.sample (edgeAt n edges) (missing n edges).card k
+  Projection.sample (edgeAt n edges) (missing n edges).card k
 
 /-- A legal reply contains exactly k distinct missing edges. -/
 def Valid (n : ℕ) (edges : Finset Edge) (k : ℕ) (reply : Multiset Edge) : Prop :=
@@ -190,7 +190,7 @@ variable {reply : Multiset Edge}
 
 /-- No deduplication or filtering step is needed after a completed call. -/
 theorem valid (hit : reply ∈ Weight.support (law n edges k)) : Valid n edges k reply := by
-  rw [law, Database.sample, pushforward, Weight.mem_support_bind_iff] at hit
+  rw [law, Projection.sample, pushforward, Weight.mem_support_bind_iff] at hit
   obtain ⟨s, hs, eq⟩ := hit
   simp only [Weight.support_pure, Set.mem_singleton_iff] at eq
   subst reply
@@ -227,7 +227,7 @@ theorem uniform (ok : Valid n edges k reply) :
     change (reply.map index).map read = reply
     rw [Multiset.map_map]
     exact (Multiset.map_congr rfl fun e h => (atEdge e h).2).trans (Multiset.map_id _)
-  rw [law, Database.sample, pushforward, Weight.bind_apply, tsum_eq_single ids]
+  rw [law, Projection.sample, pushforward, Weight.bind_apply, tsum_eq_single ids]
   · rw [Subset.point, ite_eq_left ⟨inside, size⟩, same]
     simp
   · intro t ne
@@ -259,7 +259,7 @@ theorem prefix_ne (pos : 0 < k) (lt : k < (missing n edges).card) :
   have inside : ids ⊆ range (missing n edges).card :=
     insert_subset (mem_range.mpr lt) (range_mono (by omega))
   have hit : ids.val.map (edgeAt n edges) ∈ Weight.support (law n edges k) := by
-    rw [law, Database.sample, pushforward, Weight.mem_support_bind_iff]
+    rw [law, Projection.sample, pushforward, Weight.mem_support_bind_iff]
     refine ⟨ids, ?_, by simp⟩
     rw [Weight.mem_support_iff, Subset.point, ite_eq_left ⟨inside, size⟩]
     exact ENNReal.inv_ne_zero.mpr (ENNReal.natCast_ne_top _)
@@ -283,16 +283,16 @@ theorem compiled (n : ℕ) (edges : Finset Edge) (a : Method) (b : Data)
     let count := (missing n edges).card
     ∃ out : Tape 64 → Result 64,
       (∀ xs, Returns plan (a.arg count b.length) (a.buffer count b) xs (out xs)) ∧
-      pushforward (fun r => (Database.keys a count b.length r).map (edgeAt n edges))
-        (Database.decoded out) = law n edges b.length := by
+      pushforward (fun r => (Projection.keys a count b.length r).map (edgeAt n edges))
+        (completedLaw out) = law n edges b.length := by
   let count := (missing n edges).card
   choose t run using a.total fit le size
   let out := fun xs => (t xs).result
   refine ⟨out, fun xs => machine plan ⟨_, run xs, rfl⟩, ?_⟩
-  have limit : freshLaw a.code.body (a.call count b).store = Database.decoded out := by
+  have limit : freshLaw a.code.body (a.call count b).store = completedLaw out := by
     exact freshLaw_of_exec _ _ (by rfl) out fun xs => ⟨t xs, run xs, rfl⟩
   rw [← limit]
-  exact Database.query_law (n := count) (b := b) (row := edgeAt n edges) a fit le size
+  exact Projection.query_law (n := count) (b := b) (row := edgeAt n edges) a fit le size
     (Multiset.map (edgeAt n edges)) (fun _ _ _ => rfl)
 
 end Kuno.Graph

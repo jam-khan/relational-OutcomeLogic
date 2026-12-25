@@ -1,4 +1,4 @@
-import Kuno.Lang.Distributions
+import Kuno.Word.Distributions
 import Kuno.Sampling.Syntax
 
 /-!

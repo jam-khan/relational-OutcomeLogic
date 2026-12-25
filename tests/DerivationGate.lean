@@ -218,7 +218,7 @@ private def dependencies (env : Environment) (proof : Name) (direct : Bool) :
     let some i := env.getModuleIdxFor? name | continue
     let m := env.header.moduleNames[i.toNat]!
     unless (`Kuno).isPrefixOf m do continue
-    if m == `Kuno.Completeness || (direct && semantic.contains name) then
+    if m == `Kuno.Word.Completeness || (direct && semantic.contains name) then
       throwError "{proof} depends on {name} via {m}"
     let some ci := env.find? name | continue
     todo := ci.getUsedConstantsAsSet.toList ++ todo
@@ -328,7 +328,8 @@ run_cmd Elab.Command.liftCoreM do
         [``Kuno.Sampling.Prefetch.loop, ``Kuno.Sampling.Prefetch.work,
           ``Kuno.Sampling.Program.lower_words, ``Kuno.Schedule.Artifact.scratch_correct])] do
     let used ← dependencies env proof false
-    for rule in required ++ [``Kuno.Sampling.Program.compile, ``Kuno.Schedule.run,
+    for rule in required ++ [``Kuno.Sampling.Program.optimize, ``Kuno.Sampling.Schedule.Plan.compile,
+        ``Kuno.Sampling.Schedule.Plan.build, ``Kuno.Schedule.run,
         ``Kuno.Sampling.Artifact.implements, ``Kuno.Sampling.Program.lower_closed,
         ``Kuno.Sampling.Lowering.responsive_total, ``Kuno.Lang.freshLaw_of_exec] do
       unless used.contains rule do throwError "{proof} lost recipe dependency {rule}"

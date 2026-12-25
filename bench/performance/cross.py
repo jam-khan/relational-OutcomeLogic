@@ -56,13 +56,13 @@ def build():
     cc = ["clang", "-D_ERRNO_H=1", "-target", TARGET, "-O3", "-ffreestanding", "-fno-stack-protector",
           "-ffunction-sections", "--sysroot=" + str(PORTS / "sysroot"), "-I", GSL]
     run(*cc, "-c", GSL / "randist/shuffle.c", "-o", "shuffle.o")
-    run(*cc, "-c", HERE / "trace_gsl.c", "-o", "gsl.o")
+    run(*cc, "-c", HERE / "references/trace_gsl.c", "-o", "gsl.o")
     host = output("rustc", "-vV").split("host: ")[1].split()[0]
     ld = Path(output("rustc", "--print", "sysroot")) / "lib/rustlib" / host / "bin/rust-lld"
     objects = []
     for phase, task in ((13, "epochs"), (14, "subsets")):
         src = BUILD / task / "selected.S"
-        meta = json.loads((HERE / f"results/phase{phase}-m4/run.json").read_text())
+        meta = json.loads((RESULTS / f"phase{phase}-m4/run.json").read_text())
         if digest(src) != meta["hashes"]["selected.S"]:
             raise ValueError(f"Phase {phase} schedule differs from the M4 run")
         obj = task + ".o"
@@ -278,7 +278,7 @@ def main():
         writer = csv.DictWriter(f, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    paths = [WORK / "cross.elf", UPSTREAM / "trace.rs", HERE / "trace_gsl.c",
+    paths = [WORK / "cross.elf", UPSTREAM / "trace.rs", HERE / "references/trace_gsl.c",
              GSL / "randist/shuffle.c", HERE / "cross.py", args.output / "paths.csv",
              WORK / "epochs.o", WORK / "subsets.o", ROOT / "scripts/check-ports.py"]
     info = dict(count=args.count, rustc=output("rustc", "-V"),

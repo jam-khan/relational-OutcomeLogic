@@ -13,7 +13,7 @@ import re
 import subprocess
 import sys
 
-import arm64
+from runner import arm64
 from paths import BUILD, HERE, digest
 
 OUT = BUILD / "bench"
@@ -98,7 +98,7 @@ def compile_batch(folder, plans, suffixes=("",)):
 
 
 def native_image(functions, header, x86):
-    subprocess.run([*CC, *TARGET, "-ffreestanding", "-c", HERE / "kernels.c",
+    subprocess.run([*CC, *TARGET, "-ffreestanding", "-c", HERE / "references/kernels.c",
                     "-o", OUT / "c-x64.o"], check=True)
     if platform.machine() in ("arm64", "aarch64"):
         native = OUT / "arm64.S"
@@ -107,7 +107,7 @@ def native_image(functions, header, x86):
         native = x86
     else:
         raise RuntimeError("native timing supports ARM64 or x86-64 Linux")
-    subprocess.run([*CC, "-ffreestanding", "-fPIC", "-c", HERE / "kernels.c", "-o", OUT / "kernels.o"], check=True)
+    subprocess.run([*CC, "-ffreestanding", "-fPIC", "-c", HERE / "references/kernels.c", "-o", OUT / "kernels.o"], check=True)
     subprocess.run(["clang", "-c", native, "-o", OUT / "native.o"], check=True)
     objects = [OUT / "kernels.o", OUT / "native.o"]
     return objects, list(functions)
@@ -175,7 +175,7 @@ def main():
     out.mkdir(exist_ok=True, parents=True)
     with (out / "sizes.csv").open("w") as file:
         csv.writer(file, lineterminator="\n").writerows([("symbol", "x64_bytes"), *sizes.items()])
-    subprocess.run([*CC, HERE / "measure.c", *objects, "-o", OUT / "measure"], check=True)
+    subprocess.run([*CC, HERE / "runner/measure.c", *objects, "-o", OUT / "measure"], check=True)
     if options.check:
         return
     data = subprocess.check_output([OUT / "measure", str(options.rounds)])
@@ -185,8 +185,8 @@ def main():
         "machine": platform.machine(), "rounds": options.rounds,
         "compiler": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
         "sha256": {p.name: digest(p) for p in
-                   [BUILD / "kuno-compiled-x64.S", BUILD / "kuno-ports.h", HERE / "kernels.c",
-                    HERE / "kernels.h", HERE / "measure.c", HERE / "arm64.py", Path(__file__)]}}
+                   [BUILD / "kuno-compiled-x64.S", BUILD / "kuno-ports.h", HERE / "references/kernels.c",
+                    HERE / "references/kernels.h", HERE / "runner/measure.c", HERE / "runner/arm64.py", Path(__file__)]}}
     (out / "run.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"Saved {options.rounds} paired rounds in {out}")
 

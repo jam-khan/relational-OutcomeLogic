@@ -118,7 +118,7 @@ def build(objects, recipes, fetch, unbiased):
     exe = target / "release/kuno-epochs"
     files = [*libs, *objects, exe, UPSTREAM / "Cargo.lock", UPSTREAM / "Cargo.toml", UPSTREAM / "epochs.rs",
              UPSTREAM / "ffi.rs", CLIENT / "epoch.c", CLIENT / "epoch.h", WORK / "selected.S",
-             BUILD / "kuno-epochs.h", VECTORS, Path(__file__), HERE / "arm64.py",
+             BUILD / "kuno-epochs.h", VECTORS, Path(__file__), HERE / "runner/arm64.py",
              HERE / "schedules.py", HERE / "run.py"]
     info = dict(platform=platform.platform(), machine=platform.machine(),
                 gsl=upstream.URL, gsl_sha256=upstream.SHA256,

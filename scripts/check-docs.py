@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -10,10 +11,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def check_guides() -> bool:
-    docs = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+    docs = [ROOT / name for name in ("README.md", "GUIDE.md", "PROGRESS.md")]
     blocks = 0
     valid = True
+    # Check the shared docs. Ignore personal notes and generated dependencies.
+    if (ROOT / ".git").exists() and shutil.which("git"):
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "-z", "--", "*.md"], cwd=ROOT, text=True,
+        )
+        for name in tracked.split("\0"):
+            if (ROOT / name).is_file() and ROOT / name not in docs:
+                print(f"FAIL: extra tracked guide {name}", file=sys.stderr)
+                valid = False
     for path in docs:
+        if not path.is_file():
+            print(f"FAIL: missing {path.name}", file=sys.stderr)
+            valid = False
+            continue
         text = path.read_text()
         for link in re.findall(r"\]\(([^ )]+)\)", text):
             if "://" in link:

@@ -15,7 +15,7 @@ from statistics import median
 import subprocess
 import sys
 
-import arm64
+from runner import arm64
 from run import CC, assemble, replay
 from stress import Native, RADIX, draw
 from paths import BUILD, HERE, digest
@@ -47,7 +47,7 @@ def build():
     obj = WORK / "native.o"
     subprocess.run(["clang", "-c", native, "-o", obj], check=True)
     replay({name: [name] for name in names}, [obj], WORK, BUILD / "kuno-rewrites.jsonl")
-    subprocess.run([*CC, HERE / "rewrites.c", obj, "-o", WORK / "measure"], check=True)
+    subprocess.run([*CC, HERE / "runner/rewrites.c", obj, "-o", WORK / "measure"], check=True)
 
 
 def speculative(cpu):

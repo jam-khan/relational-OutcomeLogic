@@ -1,6 +1,6 @@
-import Kuno.Sampling
+import Kuno.Examples.Compilation
 import Kuno.Samplers.Packing
-import Kuno.Samplers.Weighted
+import Kuno.Samplers.Weighted.Tables
 
 /-! Regression tests for cursor identity, legality failures and public observations. -/
 
@@ -350,6 +350,14 @@ private def extend (rules : List (String × Sampling.Schedule.Rule small.shape))
   let a ← r.run small
   return a.sampling.target.body ==
     (Sampling.Fusion.pack i%0 i%1 2 4).append (.done "Pair" [v%0,v%1])
+
+-- Inline recipes and an independently checked plan agree on the source edits.
+private def inlineBits := bitRun.compile {
+  sampling := [.find "l" .loop, .batch "l", .batch "l"]
+  fallback := some "Empty"
+  machine := [.allocate] }
+
+#guard inlineBits.sampling.target.body == bitKernel.sampling.target.body
 
 private def bits (raw : String) : Except String Bool := do
   let r ← Sampling.Recipe.ofJson bitRun.names (← Lean.Json.parse raw)

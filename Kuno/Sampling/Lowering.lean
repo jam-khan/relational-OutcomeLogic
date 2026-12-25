@@ -1,6 +1,5 @@
-import Kuno.Sampling.Cost
-import Kuno.Samplers.Programs
-import Kuno.Rewrite
+import Kuno.Sampling.Logic.Cost
+import Kuno.Word.Contracts
 
 /-!
 # Lowering bounded draws to word programs
@@ -323,7 +322,7 @@ theorem bounded_total (x : Slot g) (e : Expr w g) (tag : String) (es : List (Exp
     · obtain ⟨r, hr, _⟩ := bounded_exec x tag es live rfl pos
       exact ⟨r, hr⟩
   · have stop : t.active = false := by simp [State.active, live]
-    exact ⟨t, tape_sem_iff.mp (by rw [sem_stopped .tape _ _ stop]; simp [Weight.pure_apply])⟩
+    exact ⟨t, Exec.inert _ stop⟩
 
 /-! ## Finite tapes and source loops
 
@@ -998,5 +997,19 @@ theorem Amortized.improves {A B : Type} {p q : Program w g} {ok : Store w g → 
   apply (ENNReal.add_le_add_iff_right fin).mp
   rw [add_assoc]
   exact (add_le_add le_rfl paid).trans (le_self_add.trans le)
+
+namespace Schedule
+
+variable {p : Program w g} {plan : Plan p} {ok : Store w g → Prop} {n : ℝ≥0∞}
+
+/-- Transfer an optional cost certificate to both checked word entries. -/
+theorem Plan.Saves.lower {extra : Option String} {x y : Entry w (Lowering.frame g extra)}
+    (cost : plan.Saves ok n) (left : p.lower? extra = some x)
+    (right : plan.target.lower? extra = some y) :
+    Logic.Improves (Contract.closed (fun t => ok (Lowering.trim t))).freshOnly
+      x.body y.body n :=
+  (plan.on ok).improves left right cost.total cost.finite cost.bound
+
+end Schedule
 
 end Kuno.Sampling

@@ -224,9 +224,9 @@ def main():
     info.update(rounds=args.rounds, batches=args.batches, warmup=4, cpu=args.cpu,
                 order_seed=SEED, decisions=check_policy(exe))
     info.pop("rows_seed")
-    for path in (Path(__file__), ROOT / "Kuno/Samplers/Selection.lean",
-                 ROOT / "Kuno/Samplers/Subset.lean", ROOT / "Kuno/Samplers/Bitmap.lean",
-                 ROOT / "Kuno/Schedule.lean", ROOT / "tests/CompilerGate.lean"):
+    for path in (Path(__file__), ROOT / "Kuno/Samplers/Subsets/Selection.lean",
+                 ROOT / "Kuno/Samplers/Subsets/Reservoir.lean", ROOT / "Kuno/Samplers/Subsets/Bitmap.lean",
+                 ROOT / "Kuno/Scheduling/Word.lean", ROOT / "tests/CompilerGate.lean"):
         info["hashes"][path.name] = digest(path)
     if args.check:
         info.update(rounds=1, warmup=0, batches=1)

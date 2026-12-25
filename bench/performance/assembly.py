@@ -126,12 +126,12 @@ def comparison(out, rows, samples, models, listings):
     data = dict(static=rows, probes=samples, listings=listings,
                 models=[{k: v for k, v in r.items() if k != "pressure"} for r in models])
     payload = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
-    template = (HERE / "assembly.html").read_text()
+    template = (HERE / "analysis/assembly.html").read_text()
     (out / "comparison.html").write_text(template.replace("<!--DATA-->", payload))
 
 
 def trace_calls(objects, bodies, rows, out, mca, cpus, transfer):
-    import x64_paths as xp
+    from analysis import x64_paths as xp
 
     machines = {k: xp.Tracer(path, PREFIXES[k]) for k, path in objects.items()}
     templates, corpus, samples, models = {}, [], [], []
@@ -223,10 +223,10 @@ def main():
     entries = TRANSFER if args.transfer else CONTRACTS
     if args.transfer and not (args.selection or args.object):
         parser.error("--transfer needs a saved selection or an object")
-    source_file = HERE / ("transfer.c" if args.transfer else "kernels.c")
+    source_file = HERE / ("references/transfer.c" if args.transfer else "references/kernels.c")
     files = [source_file, Path(__file__)]
-    files += ([BUILD / "kuno-transfer.h", HERE / "transfer.h"] if args.transfer else
-              [BUILD / "kuno-ports.h", HERE / "kernels.h"])
+    files += ([BUILD / "kuno-transfer.h", HERE / "references/transfer.h"] if args.transfer else
+              [BUILD / "kuno-ports.h", HERE / "references/kernels.h"])
     if not args.object:
         selection = (args.selection or DEFAULT).resolve()
         subprocess.run([sys.executable, HERE / "optimize.py", "--apply", selection,
@@ -258,8 +258,8 @@ def main():
     if args.trace or args.mca:
         files += ([BUILD / "kuno-transfer.jsonl", BUILD / "kuno-transfer-probes.jsonl"]
                   if args.transfer else [BUILD / "kuno-compiled.jsonl"])
-        files += [HERE / "x64_paths.py",
-                  ROOT / "scripts/x64_replay.py", HERE / "stress.py", HERE / "assembly.html"]
+        files += [HERE / "analysis/x64_paths.py",
+                  ROOT / "scripts/x64_replay.py", HERE / "stress.py", HERE / "analysis/assembly.html"]
         manifest.update(trace_calls(objects, bodies, rows, out, args.mca, args.cpus, args.transfer))
         if args.mca:
             lines = subprocess.check_output([args.mca, "--version"], text=True).splitlines()

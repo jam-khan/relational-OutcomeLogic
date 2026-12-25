@@ -37,7 +37,7 @@ if command -v clang >/dev/null 2>&1; then
     -o .lake/build/kuno-vector-x64.o
   case "$(uname -sm)" in
     "Darwin arm64"|"Linux x86_64"|"Linux aarch64")
-      vector_sources=(bench/performance/vector.c)
+      vector_sources=(bench/performance/runner/vector.c)
       if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
         vector_sources+=(.lake/build/kuno-vector-x64.o)
       fi
@@ -61,15 +61,15 @@ if command -v clang >/dev/null 2>&1; then
         transfer=.lake/build/check-transfer
         mkdir -p "$transfer"
         python3 bench/performance/schedules.py --transfer > "$transfer/schedules.json"
-        python3 bench/performance/optimize.py --transfer --scratch --control phase913 --rounds 1 \
+        python3 bench/performance/optimize.py --transfer --scratch --control allocation --rounds 1 \
           --schedules "$transfer/schedules.json" --output "$transfer" > "$transfer/smoke.log"
         python3 bench/performance/optimize.py --scratch --apply "$transfer/selection.json" --output "$transfer/replay"
         cmp "$transfer/selected.o" "$transfer/replay/selected.o"
         # Exercise the selector and reproduce the object from just the saved choices.
         plans=.lake/build/check-plans
-        python3 bench/performance/schedules.py --phase914 > .lake/build/check-schedules.json
+        python3 bench/performance/schedules.py --through samplers > .lake/build/check-schedules.json
         python3 bench/performance/optimize.py --schedules .lake/build/check-schedules.json \
-          --control phase913 --scratch --objective size --output "$plans"
+          --control allocation --scratch --objective size --output "$plans"
         python3 bench/performance/optimize.py --scratch --apply "$plans/selection.json" --output "$plans/replay"
         cmp "$plans/selected.o" "$plans/replay/selected.o"
         python3 bench/performance/assembly.py --object "$plans/selected.o" --output "$plans/assembly"

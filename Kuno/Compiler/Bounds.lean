@@ -1,4 +1,4 @@
-import Kuno.Lang.Execution
+import Kuno.Word.Execution
 
 /-! # Bounds analysis -/
 

@@ -1,4 +1,4 @@
-import Kuno.Samplers.Recycling
+import Kuno.Word.Recycling
 import ProofStudy.Observations
 
 /-!

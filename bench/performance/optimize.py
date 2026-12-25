@@ -12,7 +12,7 @@ from statistics import geometric_mean, median
 import subprocess
 import sys
 
-import arm64
+from runner import arm64
 import schedules
 from run import CC, assemble, replay, text_sizes
 from paths import BUILD, HERE, ROOT, digest
@@ -109,7 +109,7 @@ def measure(out, plans, image, rounds, seed, scratch, transfer):
         raise ValueError("speed search requires ARM64 or x86-64 Linux")
     print(f"Timing {len(plans)} candidates on {target}", flush=True)
     kernels = out / "kernels.o"
-    source = "transfer.c" if transfer else "kernels.c"
+    source = "references/transfer.c" if transfer else "references/kernels.c"
     subprocess.run([*CC, "-fPIC", "-c", HERE / source, "-o", kernels], check=True)
     if native.suffix == ".S":
         subprocess.run(["clang", "-c", native, "-o", native.with_suffix(".o")], check=True)
@@ -122,7 +122,7 @@ def measure(out, plans, image, rounds, seed, scratch, transfer):
     flags = ["-DKUNO_SCRATCH"] if scratch else []
     if transfer:
         flags.append("-DKUNO_TRANSFER")
-    subprocess.run([*CC, "-I", out, "-DKUNO_SEARCH", *flags, HERE / "measure.c", *objects,
+    subprocess.run([*CC, "-I", out, "-DKUNO_SEARCH", *flags, HERE / "runner/measure.c", *objects,
                     "-o", out / "compare"], check=True)
     data = subprocess.check_output([out / "compare", str(2 * rounds), str(seed)])
     (out / "rounds.csv.gz").write_bytes(gzip.compress(data, mtime=0))
@@ -156,13 +156,15 @@ def choose(choices):
     return min(close, key=lambda p: (choices[p]["bytes"], p != "fast"))
 
 
-GENERATIONS = ("sched_p97_", "sched_p98_", "sched_p910_", "sched_p910b_",
-               "sched_p910c_", "sched_p911_", "sched_p912_", "sched_p913_", "sched_p914_")
-CONTROLS = ("phase9", "phase97", "phase98", "phase910a", "phase910b", "phase910bc", "phase911", "phase912", "phase913")
+GENERATIONS = tuple(pool.prefix for pool in schedules.POOLS[1:])
+CONTROLS = {pool.name: pool.archive for pool in schedules.POOLS[:-1]}
 
 
 def excluded(control):
-    return "sched_" if control == "fixed" else GENERATIONS[CONTROLS.index(control):]
+    """Exclude all recipes introduced after the control pool."""
+    if control == "fixed":
+        return "sched_"
+    return GENERATIONS[list(CONTROLS.values()).index(control):]
 
 
 def instructions(assembly):
@@ -244,12 +246,12 @@ def search(args, catalog):
                   if target else "")
         print(f'{entry:14} {pick:10} {choices["baseline"]["bytes"]:4} -> {row["bytes"]:4} B{timing}')
     sources = ([TRANSFER_CATALOG, BUILD / "kuno-transfer.h", BUILD / "kuno-transfer.jsonl",
-                HERE / "transfer.c", HERE / "transfer.h", HERE / "transfer_work.h"] if args.transfer else
-               [CATALOG, BUILD / "kuno-ports.h", HERE / "kernels.c", HERE / "kernels.h"])
-    sources.extend([ROOT / "Kuno/Samplers/Programs.lean", HERE / "measure.c",
-                    HERE / "arm64.py", HERE / "run.py", Path(__file__)])
+                HERE / "references/transfer.c", HERE / "references/transfer.h", HERE / "runner/transfer_work.h"] if args.transfer else
+               [CATALOG, BUILD / "kuno-ports.h", HERE / "references/kernels.c", HERE / "references/kernels.h"])
+    sources.extend([ROOT / "Kuno/Samplers/Programs.lean", HERE / "runner/measure.c",
+                    HERE / "runner/arm64.py", HERE / "run.py", Path(__file__)])
     if args.schedules:
-        sources.extend([HERE / name for name in ("schedules.py", "policies.py", "lowering.py", "paths.py")])
+        sources.extend([HERE / name for name in ("schedules.py", "policies/registers.py", "policies/lowering.py", "paths.py")])
         sources.append(args.schedules)
     if comparison:
         saved = geometric_mean(v["speedup"] for v in comparison.values())
@@ -277,7 +279,10 @@ def main():
     parser.add_argument("--schedules", type=Path, help="check agent recipes in Lean and add them to the search")
     parser.add_argument("--scratch", action="store_true",
                         help="allow private scalar cells on exit and refresh arguments before every call")
-    parser.add_argument("--control", choices=["fixed", *CONTROLS], default="fixed",
+    # Preserve the control IDs in published reports and saved selections.
+    parser.add_argument("--control", choices=["fixed", *CONTROLS.values()], default="fixed",
+                        type=lambda value: CONTROLS.get(value, value),
+                        metavar="{" + ",".join(["fixed", *CONTROLS]) + "}",
                         help="compare against fixed plans or an earlier schedule pool")
     parser.add_argument("--native-x64", action="store_true", help="require an x86-64 Linux timing host")
     parser.add_argument("--transfer", action="store_true", help="use the ten-entry transfer suite")

@@ -134,7 +134,7 @@ def build(obj, plans, unbiased, fetch):
     exe = target / "release/kuno-subsets"
     files = [WORK / "selected.S", WORK / "selected.o", obj, exe, HEADER, VECTORS,
              UPSTREAM / "Cargo.lock", UPSTREAM / "Cargo.toml", UPSTREAM / "subsets.rs", UPSTREAM / "ffi.rs",
-             Path(__file__), HERE / "arm64.py", HERE / "schedules.py", HERE / "run.py"]
+             Path(__file__), HERE / "runner/arm64.py", HERE / "schedules.py", HERE / "run.py"]
     info = dict(platform=platform.platform(), machine=platform.machine(),
                 clang=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
                 rustc=subprocess.check_output(["rustc", "-V"], text=True).strip(),

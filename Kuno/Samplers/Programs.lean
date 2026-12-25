@@ -1,4 +1,4 @@
-import Kuno.Lang.Execution
+import Kuno.Word.Execution
 
 /-! # Sampler entry points -/
 
@@ -19,30 +19,6 @@ open Expr (slot lit)
 open scoped Kuno.Lang.Slots
 
 variable {w : Nat} {g : Shape}
-
-/-- Sequence a nonempty list without adding a trailing operation. -/
-def block (xs : List (Stmt w g)) : Stmt w g :=
-  match xs with
-  | [] => .op .skip
-  | [x] => x
-  | x :: y :: ys => .seq x (block (y :: ys))
-
-/-- Finish the entire entry, including from inside a loop. -/
-def done (tag : String) (fields : List (Expr w g)) : Stmt w g :=
-  .op (.ret tag fields)
-
-private def again (body : Stmt w g) (reject : Test w g) : Stmt w g :=
-  .seq body (.loop reject body)
-
-/-- Compute the rejection threshold as unsigned `(-n) % n` before any read. -/
-def threshold (n : Expr w g) (tmp t : Slot g) : Stmt w g :=
-  .op (.divRem tmp t (.sub (.lit 0) n) n)
-
-/-- Read and retry with a precomputed threshold. The destination doubles as
-the input temporary. The low half is live until the rejection test. -/
-def draw (n t : Expr w g) (x low : Slot g) (tag : String) (fields : List (Expr w g)) :
-    Stmt w g :=
-  again (.seq (.read x tag fields) (.op (.mulWide x low (slot x) n))) (.lt (slot low) t)
 
 local macro "check_width " width:ident : tactic =>
   `(tactic| (have hw : $width > 0 := Nat.pos_of_ne_zero (NeZero.ne _)
@@ -253,8 +229,9 @@ end Kuno.Lang.Programs
 /-!
 ## Library algorithms
 
-These are source programs. The external implementations, valid inputs and
-observable differences are recorded in docs/kuno-ports.md.
+Word-level versions of bounded integers, paired ranks, shuffle, weighted
+lookup and speculative recovery. See GUIDE.md#library-ports for their inputs
+and the fields compared with each reference.
 -/
 
 namespace Kuno.Lang.Programs
@@ -375,8 +352,8 @@ end Kuno.Lang.Programs
 /-!
 ## Specialized implementations
 
-These are candidates for the optimization study. Some require prepared
-arguments or a different observation of randomness. See docs/kuno-tuning.md.
+Some variants require prepared arguments or a different observation
+of randomness. See GUIDE.md#sampler-inventory for their contracts.
 -/
 
 namespace Kuno.Lang.Programs.Tuned

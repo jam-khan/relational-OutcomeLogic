@@ -1,5 +1,5 @@
 import Kuno.Samplers.Programs
-import Kuno.Samplers.Primitives
+import Kuno.Word.Primitives
 
 /-! Small exhaustive calls and failures that a sampler must keep distinct. -/
 

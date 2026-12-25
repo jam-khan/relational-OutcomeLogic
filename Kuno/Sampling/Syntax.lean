@@ -1,4 +1,4 @@
-import Kuno.Lang.Syntax
+import Kuno.Word.Syntax
 
 /-!
 # Sampling programs

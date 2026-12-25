@@ -1,5 +1,5 @@
-import Kuno.Samplers.Alias
-import Kuno.Samplers.Selection
+import Kuno.Samplers.Weighted.Alias
+import Kuno.Samplers.Subsets.Selection
 import Kuno.Samplers.Packing
 import Kuno.Samplers.Shuffle
 import Kuno.X64.Kernels

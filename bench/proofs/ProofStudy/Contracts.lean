@@ -1,6 +1,6 @@
 import Kuno.Samplers.Shuffle
-import Kuno.Samplers.Subset
-import Kuno.Samplers.Weighted
+import Kuno.Samplers.Subsets.Reservoir
+import Kuno.Samplers.Weighted.Tables
 import Kuno.Samplers.Recovery
 
 /-!

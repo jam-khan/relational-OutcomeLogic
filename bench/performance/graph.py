@@ -16,7 +16,7 @@ import sys
 import time
 
 from paths import BUILD, digest
-import positions
+from applications import positions
 
 WORK = BUILD / "graph"
 MASK_LIMIT = 64 * 1024**2

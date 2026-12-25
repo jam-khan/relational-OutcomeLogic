@@ -1,4 +1,4 @@
-import Kuno.Schedule
+import Kuno.Scheduling.Word
 import Kraken.X64.Parser
 import Kraken.X64.SIMD
 

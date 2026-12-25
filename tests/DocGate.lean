@@ -26,7 +26,9 @@ def wanted (index : NameSet) (n : Name) (ci : ConstantInfo) : Bool :=
 
 run_cmd Elab.Command.liftCoreM do
   let env ← getEnv
-  let body ← IO.FS.readFile "docs/theorems.md"
+  let guide ← IO.FS.readFile "GUIDE.md"
+  let [_, indexText] := guide.splitOn "<!-- theorems -->" | throwError "missing theorem index"
+  let [body, _] := indexText.splitOn "<!-- /theorems -->" | throwError "unterminated theorem index"
   let names := (body.splitOn "`").toArray.filter fun t =>
     t.startsWith "RelOL." || t.startsWith "Kuno."
   if names.isEmpty then throwError "empty theorem index"
@@ -34,7 +36,7 @@ run_cmd Elab.Command.liftCoreM do
     let some i := env.getModuleIdxFor? name.toName
       | throwError "unknown indexed declaration {name}"
     let source := (toString env.header.moduleNames[i.toNat]!).replace "." "/" ++ ".lean"
-    unless body.contains s!"[`{name}`](../{source})" do
+    unless body.contains s!"[`{name}`]({source})" do
       throwError "the link for {name} should point to {source}"
   let index := names.foldl
     (fun s t => s.insert t.toName) {}

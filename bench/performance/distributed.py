@@ -40,7 +40,7 @@ def build():
     objects, recipes = epochs.kernels()
     flags = ["-O3", "-Wall", "-Wextra", "-Werror", "-std=c++17", "-fPIC",
              "-dynamiclib" if sys.platform == "darwin" else "-shared"]
-    subprocess.run(["clang++", *flags, "-iquote", ROOT/"clients", HERE/"distributed.cpp",
+    subprocess.run(["clang++", *flags, "-iquote", ROOT/"clients", HERE/"applications/distributed.cpp",
                     *objects, "-o", WORK/"epoch.so"], check=True)
     return dict(schedule=recipes[0]["name"], flags=flags, objects=[digest(p) for p in objects],
                 compiler=subprocess.check_output(["clang++", "--version"], text=True).splitlines()[0])

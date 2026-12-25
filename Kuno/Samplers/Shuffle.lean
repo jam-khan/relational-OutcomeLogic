@@ -1,4 +1,4 @@
-import Kuno.Samplers.Integers
+import Kuno.Samplers.Bounded
 import Mathlib.GroupTheory.Perm.Fin
 
 /-! # Fisher–Yates shuffling -/
@@ -180,14 +180,6 @@ def target (duo : Bool) (s : Stage) (t : S) : Result 64 :=
   reply v.1 (t.cursor + v.2)
 
 variable {s : Stage} {t u z : S} {duo p fast : Bool}
-
-theorem inert (c : Cmd) (off : t.active = false) : Exec c t t := by
-  induction c with
-  | op a => simpa [State.perform, off] using Exec.op a t
-  | read x tag fields => simpa [State.read, off] using Exec.read x tag fields t
-  | seq _ _ h k => exact .seq h k
-  | branch _ _ _ _ h => exact .no (by simp [Test.holds, off]) h
-  | loop => exact .stop (by simp [Test.holds, off])
 
 private def a : Expr 64 gccShuffleSig := .add v%0 (lit 1)
 private def b : Expr 64 gccShuffleSig := .add v%0 (lit 2)
@@ -378,7 +370,7 @@ private theorem ticket (h : Turn duo s p) (f : Bool) (hf : f → p) (ok : Range 
   | nil =>
     have off : (advance f t).active = false := by
       cases f <;> simp [advance, State.read, State.perform, State.active, he, ok.live]
-    refine ⟨_, .seq (tried f t) (inert _ off), .inl ⟨off, ?_⟩⟩
+    refine ⟨_, .seq (tried f t) (Exec.inert _ off), .inl ⟨off, ?_⟩⟩
     have idx : t.store.slot[0] = BitVec.ofNat 64 s.i := by
       rw [BitVec.toNat_eq, BitVec.toNat_ofNat, ← ok.idx, Nat.mod_eq_of_lt (t.store.slot[0].isLt)]
     cases f <;>
@@ -502,7 +494,7 @@ theorem turn (fast : Bool) (h : Turn duo s p) (ok : Ready s t) :
     range true (by simp)
   have prefixEq : target duo s (t.perform (setup p)) = target duo s t := by simp [target, ut, uc]
   rcases out with ⟨off,eq⟩ | ⟨r,lt,live,code,short,eq⟩
-  · exact ⟨v,.seq (.op ..) (.seq drawn (inert _ off)), .inl ⟨off, eq.trans prefixEq⟩⟩
+  · exact ⟨v,.seq (.op ..) (.seq drawn (Exec.inert _ off)), .inl ⟨off, eq.trans prefixEq⟩⟩
   · obtain ⟨z,applied,post,zt,zc⟩ := execute_moves h live lt code
     rw [ut] at short
     refine ⟨z, .seq (.op ..) (.seq drawn applied), .inr ⟨r,post,zt ▸ short,?_⟩⟩
@@ -605,7 +597,7 @@ private theorem loop (fast : Bool) {s : Stage} {t : S} (ok : Ready s t) (fit : s
     have beginStep {z : S} := prepend (z := z) fast _ ((guard_more ok fit).mpr lt)
       (guard_even ok fit lt) first
     rcases out with ⟨off,eq⟩ | ⟨r,next,short,eq⟩
-    · exact ⟨u, beginStep (inert _ off) (fun _ => by simp [Test.holds,off]), eq⟩
+    · exact ⟨u, beginStep (Exec.inert _ off) (fun _ => by simp [Test.holds,off]), eq⟩
     · have good : (s.draw (paired s.i s.a.size) r).a.size < M := by simpa
       obtain ⟨z,run,hz⟩ := loop fast next good
       refine ⟨z,beginStep run ?_,hz.trans eq⟩
@@ -649,7 +641,7 @@ private theorem lone {s : Stage} {t : S} (ok : Ready s t) (fit : s.a.size < M) :
       cases tail with
       | seq rest last => exact .seq (.step ((guard_more ok fit).mpr lt) first rest) last
     rcases out with ⟨off,eq⟩ | ⟨r,next,short,eq⟩
-    · exact ⟨u,beginStep (inert _ off),eq⟩
+    · exact ⟨u,beginStep (Exec.inert _ off),eq⟩
     · obtain ⟨z,run,hz⟩ := lone next (by simpa)
       exact ⟨z,beginStep run,hz.trans eq⟩
   · have off := Bool.eq_false_iff.mpr (mt (guard_more ok fit).mp lt)

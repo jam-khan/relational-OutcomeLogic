@@ -8,7 +8,7 @@ import subprocess
 from assembly import CONTRACTS, TRANSFER, PREFIXES, counts, parse_disassembly, save_csv
 from run import text_sizes
 from stress import RADIX, draw
-from x64_paths import Tracer, probes, transfer_probes, vectors
+from analysis.x64_paths import Tracer, probes, transfer_probes, vectors
 
 
 def trace(directory, all_inputs=False, shuffle_resumes=False, transfer=False):

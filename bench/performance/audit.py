@@ -13,7 +13,7 @@ import sys
 
 from paths import HERE, RESULTS, ROOT
 
-GUIDE = ROOT / "docs/evaluation/audit.md"
+GUIDE = ROOT / "GUIDE.md"
 
 
 def archived(script, study):

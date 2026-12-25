@@ -1,5 +1,5 @@
-import Kuno.Sampling.Cache
-import Kuno.Sampling.Digits
+import Kuno.Examples.Loops
+import Kuno.Examples.DependentPairs
 
 /-! Named programs, fresh laws and exact interoperability with word programs. -/
 

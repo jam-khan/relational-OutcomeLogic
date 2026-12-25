@@ -19,11 +19,11 @@ jobs:
           out=.lake/build/native-schedules
           mkdir -p "$out"
           lscpu > "$out/cpu.txt"
-          python3 bench/performance/schedules.py --phase98 > "$out/schedules.json"
+          python3 bench/performance/schedules.py --through write-back > "$out/schedules.json"
           cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
           echo "Pinned CPU $cpu" >> "$out/cpu.txt"
           taskset -c "$cpu" python3 bench/performance/optimize.py --native-x64 --rounds 32 \
-            --control phase97 --seed 98100 \
+            --control adaptive --seed 98100 \
             --schedules "$out/schedules.json" --output "$out"
           python3 bench/performance/report.py "$out"
           python3 bench/performance/optimize.py --apply "$out/selection.json" --output "$out/replay"

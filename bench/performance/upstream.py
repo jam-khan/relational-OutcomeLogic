@@ -96,7 +96,7 @@ def build(fetch, standard):
     exe = target / "release/kuno-upstream"
     files = [*libs, WORK / "selected.S", obj, exe, UPSTREAM / "Cargo.lock", UPSTREAM / "Cargo.toml",
              UPSTREAM / "main.rs", UPSTREAM / "ffi.rs", WORK / "api.rs", Path(__file__),
-             HERE / "arm64.py", HERE / "schedules.py", HERE / "run.py"]
+             HERE / "runner/arm64.py", HERE / "schedules.py", HERE / "run.py"]
     info = dict(platform=platform.platform(), numpy=np.__version__, gsl=URL, gsl_sha256=SHA256,
                 clang=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
                 rustc=subprocess.check_output(["rustc", "-V"], text=True).strip(),

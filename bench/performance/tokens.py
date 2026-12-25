@@ -39,13 +39,13 @@ def build(assets):
     obj, plans = choices.kernels()
     flags = ["-O3", "-std=c++17", "-Wall", "-Wextra", "-Werror"]
     subprocess.run(["clang++", *flags, "-iquote", BUILD, "-isystem", src/"include",
-                    "-isystem", src/"ggml/include", HERE/"tokens.cpp", obj,
+                    "-isystem", src/"ggml/include", HERE/"applications/tokens.cpp", obj,
                     "-L", lib, "-Wl,-rpath,"+str(lib), "-lllama", "-o", WORK/"tokens"], check=True)
     suffix = "dylib" if sys.platform == "darwin" else "so"
     return dict(revision=revision, model_sha256=MODEL, vocab=32000, steps=STEPS, prompts=3,
                 platform=platform.platform(), machine=platform.machine(), flags=flags,
                 compiler=subprocess.check_output(["clang++", "--version"], text=True).splitlines()[0],
-                library_sha256=digest(lib/f"libllama.{suffix}"), client_sha256=digest(HERE/"tokens.cpp"),
+                library_sha256=digest(lib/f"libllama.{suffix}"), client_sha256=digest(HERE/"applications/tokens.cpp"),
                 object_sha256=digest(obj), schedule=plans[0]["name"], threads=1, warmups=2)
 
 

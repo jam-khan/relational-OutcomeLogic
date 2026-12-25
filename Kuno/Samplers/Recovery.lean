@@ -1,5 +1,5 @@
-import Kuno.Samplers.Cumulative
-import Kuno.Schedule
+import Kuno.Samplers.Weighted.Cumulative
+import Kuno.Scheduling.Word
 
 /-! # Speculative decoding and token recovery -/
 

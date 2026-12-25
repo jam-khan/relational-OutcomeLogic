@@ -1,5 +1,5 @@
 import CompilerTests
-import Kuno.Sampling
+import Kuno.Examples.Compilation
 
 open CompilerTests
 open Kuno.Lang Kuno.Lang.Programs Kuno.Compiler

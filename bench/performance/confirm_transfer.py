@@ -27,7 +27,7 @@ def confirm(path, run, picks, seed, rounds):
     obj = ("candidates-arm64.o" if platform.machine() in ("arm64", "aarch64") else "candidates.o")
     flags = ["-fno-vectorize", "-fno-slp-vectorize"]
     aliases = [f"-Dc_{entry}=novec_{entry}" for entry in TRANSFER]
-    subprocess.run([*CC, "-fPIC", *flags, *aliases, "-c", HERE / "transfer.c",
+    subprocess.run([*CC, "-fPIC", *flags, *aliases, "-c", HERE / "references/transfer.c",
                     "-o", out / "novec.o"], check=True)
     objects = [path / obj, path / "kernels.o", out / "novec.o"]
     lines, groups, checks = [], [], {}
@@ -45,7 +45,7 @@ def confirm(path, run, picks, seed, rounds):
         [*lines, "static const Group groups[] = {", *groups, "};", ""]))
     replay(checks, objects, out, BUILD / "kuno-transfer.jsonl")
     subprocess.run([*CC, "-I", out, "-DKUNO_SEARCH", "-DKUNO_TRANSFER", "-DKUNO_SCRATCH",
-                    HERE / "measure.c", *objects, "-o", out / "compare"], check=True)
+                    HERE / "runner/measure.c", *objects, "-o", out / "compare"], check=True)
     data = subprocess.check_output([out / "compare", str(rounds), str(seed)])
     (path / "confirmation.csv.gz").write_bytes(gzip.compress(data, mtime=0))
     info = dict(seed_start=seed, rounds=rounds, extra_c_flags=flags, timing=run["timing"])

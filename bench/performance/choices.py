@@ -156,7 +156,7 @@ def build(obj, plans, fetch):
     exe = target / "release/kuno-choices"
     files = [WORK / "selected.S", WORK / "selected.o", obj, exe, HEADER, VECTORS, *libs,
              UPSTREAM / "Cargo.lock", UPSTREAM / "Cargo.toml", UPSTREAM / "choices.rs", UPSTREAM / "ffi.rs",
-             Path(__file__), HERE / "arm64.py", HERE / "schedules.py", HERE / "run.py",
+             Path(__file__), HERE / "runner/arm64.py", HERE / "schedules.py", HERE / "run.py",
              INPUT / "inputs.json", INPUT / "counts.bin.gz"]
     return exe, dict(platform=platform.platform(), machine=platform.machine(),
                      clang=subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],

@@ -1,5 +1,5 @@
 import Kuno.X64.Kernels
-import Kuno.Samplers.Recycling
+import Kuno.Word.Recycling
 
 /-!
 # Distributional contracts for the handwritten kernels

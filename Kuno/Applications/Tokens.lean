@@ -1,4 +1,4 @@
-import Kuno.Samplers.Weighted
+import Kuno.Samplers.Weighted.Tables
 import Mathlib.Algebra.Order.Floor.Semiring
 
 /-!

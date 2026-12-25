@@ -14,7 +14,7 @@ import sys
 import time
 
 from paths import BUILD, digest
-from positions import build, indices, native, plans
+from applications.positions import build, indices, native, plans
 
 WORK = BUILD / "database"
 K = (10, 100, 1000, 10000, 100000, 1000000)
